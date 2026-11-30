@@ -1,6 +1,6 @@
 ---
 name: start
-description: Sorts a task by type, records its evidence level in a handoff note, and names the next command to type.
+description: Sorts a task by type and names the next command to type. It also records the evidence level of the task in a handoff note.
 argument-hint: "[what you want done]"
 disable-model-invocation: true
 ---
@@ -13,7 +13,7 @@ disable-model-invocation: true
 
 - `start` reads and sorts. It does not edit repo files, create branches, or run commands that change anything. The handoff note is the only file that it writes. No fence yet
 - If the user asks you to skip the sort or the note, say in one line what is lost. Then skip it, and name the skipped step in your reply. No fence yet
-- `start` never calls another typed skill. It tells the user the command to type. The docs say that Claude Code blocks this. The agent cannot run a skill that has `disable-model-invocation: true` unless the user's message names it (to confirm in Claude Code). No fence yet
+- `start` never calls another typed skill. It tells the user the command to type. Some agent tools block an agent that starts a typed skill. [NOTES.md](NOTES.md) has what is confirmed. No fence yet
 
 ## Commands that exist today
 
@@ -95,7 +95,7 @@ At every level, `untested` is a valid result. Report it. Never report a pass tha
 
 ## Handoff note
 
-Save the note with the Write tool in the OS temp folder, outside the repo, at `$TMPDIR/sstack/start-<short-task-name>.md`. To find the folder, run `echo $TMPDIR` as a command of its own. If the output is empty, use `/tmp`. A note there travels to a new checkout or session. Nobody commits it by mistake.
+Save the note as a file in the OS temp folder, outside the repo, at `$TMPDIR/sstack/start-<short-task-name>.md`. Do not write it with a shell command. To find the folder, run `echo $TMPDIR` as a command of its own. If the output is empty, use `/tmp`. A note there travels to a new checkout or session. Nobody commits it by mistake.
 
 Use this template. It is strict: keep every field name.
 
@@ -129,7 +129,7 @@ Open questions: How many retries?
 ## Troubleshooting
 
 - Error: the user asks `start` to make the change. Cause: `start` only sorts. Fix: sort the task, name the next command, and tell the user to type it.
-- Error: the Write tool fails in `$TMPDIR`. Cause: the folder is not writable. Fix: save the note in `/tmp/sstack/` and give that path.
+- Error: the save of the note fails in `$TMPDIR`. Cause: the folder is not writable. Fix: save the note in `/tmp/sstack/` and give that path.
 
 ## Notes
 

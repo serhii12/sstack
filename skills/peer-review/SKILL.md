@@ -33,7 +33,7 @@ No fence yet
 
 ## 2. Find the sources
 
-- For Standards, read `AGENTS.md`, `CLAUDE.md`, CONTRIBUTING.md, CODING_STANDARDS.md, `GLOSSARY.md`, accepted decision records and any other file that says how to write code. If no file documents a standard, the Standards reviewer uses the baseline in [SMELLS.md](SMELLS.md). A documented repo rule always overrides the baseline. Also call the Skill tool with "code-craft". Give the Standards reviewer `.claude/skills/code-craft/RULES.md`. If the diff has a file that ends in `.ts`, `.tsx`, `.mts` or `.cts`, also give it `.claude/skills/code-craft/TYPESCRIPT.md`.
+- For Standards, read `AGENTS.md`, `CLAUDE.md`, CONTRIBUTING.md, CODING_STANDARDS.md, `GLOSSARY.md`, accepted decision records and any other file that says how to write code. If no file documents a standard, the Standards reviewer uses the baseline in [SMELLS.md](SMELLS.md). A documented repo rule always overrides the baseline. Also load the agent skill `code-craft`. Give the Standards reviewer `.claude/skills/code-craft/RULES.md`. If the diff has a file that ends in `.ts`, `.tsx`, `.mts` or `.cts`, also give it `.claude/skills/code-craft/TYPESCRIPT.md`.
 - For Spec, use the spec or ticket that the user named. If the user named none, look in `.artifacts/<task>/`. Then look for an issue number in the commit messages. Then look for a file under `docs/`, `specs/` or `.scratch/` that matches the branch. If you find nothing, ask. If the user says there is no spec, skip the Spec reviewer and record "no spec available". Do not write requirements from the code.
 - For agreed test boundaries, take them from the spec or ticket. If none are written, say "none agreed".
 
@@ -44,10 +44,10 @@ No fence yet
 
 In one step, start two subagents with fresh context, in the foreground. Then they run in parallel. Use the briefs in [BRIEFS.md](BRIEFS.md). Pass the review-range command (with its `--base`), the source files and the text of the spec. Do not pass your own summary of the change or your reason for the change.
 
-Every brief gives the reviewer four orders. The reviewer reads only. It never loads this skill. It never starts another review. It never starts a subagent. This guard matters. A user of the source skill reported reviewers that started more reviews, up to more than 50 agents.
+Every brief gives the reviewer four orders. The reviewer reads only. It never loads a skill. It never starts another review. It never starts a subagent. This guard matters. A user of the source skill reported reviewers that started more reviews, up to more than 50 agents.
 No fence yet
 
-Claude Code also has the environment variable `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`. Its default is 3, so nesting is on by default. A value of 1 turns nesting off. The user sets it before the session starts. Use it as a second guard. The brief is the first guard.
+Some agent tools also have a setting that limits how deep subagents can nest. In some tools, nesting is on by default. A limit of one level turns it off. The user sets it before the session starts. It is a second guard. The brief is the first guard. If your agent tool has this setting, `AGENTS.md` names it in the section for that tool.
 No fence yet
 
 ### When subagents are not available

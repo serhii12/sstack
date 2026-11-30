@@ -206,6 +206,7 @@ test("--tool codex: the starter docs name the Codex guard files", () => {
 // Check of PR 8: in a both install, the Edit tool of Claude Code could change the Codex guard files.
 const CLAUDE_SETTINGS = readFileSync(join(dirname(SCRIPT), "..", "templates", "claude-settings.json"), "utf8");
 const CODEX_DENY = [".codex/hooks/**", ".codex/hooks.json", ".codex/config.toml", ".codex/rules/**"];
+const GIT_ENV = { GIT_EDITOR: "true", GIT_SEQUENCE_EDITOR: "false", GIT_MERGE_AUTOEDIT: "no", GIT_TERMINAL_PROMPT: "0" };
 
 test("--tool both: the Claude settings name the Codex guard files, --tool claude does not, and no printed rule names a worktrees folder", () => {
   for (const [tool, wanted] of [["both", true], ["claude", false]]) {
@@ -216,6 +217,7 @@ test("--tool both: the Claude settings name the Codex guard files, --tool claude
       const settings = JSON.parse(readFileSync(join(target, ".claude/settings.json"), "utf8"));
       const template = JSON.parse(CLAUDE_SETTINGS);
       assert.deepEqual(settings.hooks, template.hooks, `${tool}: the hook entry is the template entry`);
+      assert.deepEqual(settings.env, GIT_ENV, `${tool}: the git env vars of the template are kept`);
       for (const r of template.permissions.deny) assert.ok(settings.permissions.deny.includes(r), `${tool}: ${r}`);
       const printed = out.join("\n");
       for (const g of CODEX_DENY) {
@@ -236,5 +238,6 @@ test("--tool both: an existing .claude/settings.json is not changed, and the pri
     const text = out.join("\n");
     assert.match(text, /\.claude\/settings\.json already exists, so it was not changed/);
     for (const g of CODEX_DENY) assert.ok(text.includes(`"Edit(/${g})"`), g);
+    for (const [k, v] of Object.entries(GIT_ENV)) assert.ok(text.includes(`"${k}": "${v}"`), k);
   });
 });

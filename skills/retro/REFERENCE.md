@@ -42,6 +42,6 @@ Every rule in this project and what holds it. `No fence yet` means nothing enfor
 
 | Error | Cause | Fix |
 | --- | --- | --- |
-| The log of the session is not under `~/.claude/projects/` | The session ran on another machine, or the user cleared the logs | Ask the user for the log file. If none exists, list only the mistakes that you can trace in this conversation. |
+| The log of the session is not in the log folder of the agent tool | The session ran on another machine, or the user cleared the logs | Ask the user for the log file. If none exists, list only the mistakes that you can trace in this conversation. |
 | A new check passes on the planted mistake | The check does not match the pattern | Do not wire it in. Fix the check until it fails on the mistake. |
 | An edit under `.githooks/` or `.stack/` is denied | The settings template protects those paths | Follow the rule under "Updating the enforcement list" in SKILL.md. |

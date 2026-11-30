@@ -1,4 +1,10 @@
 {
+  "env": {
+    "GIT_EDITOR": "true",
+    "GIT_SEQUENCE_EDITOR": "false",
+    "GIT_MERGE_AUTOEDIT": "no",
+    "GIT_TERMINAL_PROMPT": "0"
+  },
   "hooks": {
     "PreToolUse": [
       {

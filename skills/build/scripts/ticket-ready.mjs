@@ -19,18 +19,23 @@
 // names a ticket in the same folder. A name with a folder part, such as `../other/01-a.md`,
 // names a ticket in another folder.
 //
-// A closed blocker is done only when its work is in `origin/main`. `/build` closes a local ticket when
+// The base ref is the default branch of `origin`. In the folder of the blocker, the check uses the
+// first ref that resolves to a commit: the target of `origin/HEAD`, then `origin/main`, then
+// `origin/master`. A message names the ref that the check used, when one resolves.
+//
+// A closed blocker is done only when its work is in the base ref. `/build` closes a local ticket when
 // the branch is built, before anybody merges it, and writes `Built on branch <b>, last commit <sha>.`
 // under `## Comments`. So when a closed blocker has that line, the check runs
-// `git merge-base --is-ancestor <sha> origin/main` in the folder of the blocker. A squash or rebase
-// merge leaves the commit out of `origin/main`. Then a line that starts with `Merged` marks the blocker
+// `git merge-base --is-ancestor <sha> <base ref>` in the folder of the blocker. A squash or rebase
+// merge leaves the commit out of the base ref. Then a line that starts with `Merged` marks the blocker
 // done. A closed blocker with no `Built on branch` line was closed by a person and counts as done.
-// Run `git fetch origin` first, or the check reads an old `origin/main`.
+// When no base ref resolves, git cannot tell if the commit is merged, so the blocker counts as not done.
+// Run `git fetch origin` first, or the check reads an old base ref.
 //
 // Exit codes:
-//   0  ready: the ticket has no blocker, or every blocker is closed and its work is in `origin/main`
+//   0  ready: the ticket has no blocker, or every blocker is closed and its work is in the base ref
 //   1  a blocker is open (its `Status:` line is missing or is not `closed`), or it is closed and its
-//      built commit is not in `origin/main`
+//      built commit is not in the base ref, or no base ref resolves
 //   2  usage error
 //   3  a blocker file is missing or cannot be read
 //   4  the ticket file cannot be read, or its `Blocked by:` line is empty, mixed or repeated
@@ -130,16 +135,43 @@ export function saysMerged(text) {
   return proseLines(text).some((l) => MERGED.test(l.t));
 }
 
+// The base refs to try when `origin/HEAD` does not resolve. This order is the same as in
+// skills/land/scripts/land-risk.mjs. It is a copy, because a skill ships only its own folder.
+const FALLBACK_BASES = ["origin/main", "origin/master"];
+export const BASES_TRIED = "the target of `origin/HEAD`, `origin/main` and `origin/master`";
+
+const firstLine = (r) => (r.stderr ?? "").trim().split(/\r?\n/)[0] || `git exit ${r.status}`;
+
 /**
- * Is the commit in origin/main? Runs git in `dir`. Returns { merged: true } or { merged: false, why }.
+ * The default branch ref of `origin`, seen from `dir`. Returns { ref } or { ref: null, why }.
+ * It takes the first ref that resolves to a commit: the target of `origin/HEAD`, `origin/main`, `origin/master`.
  */
-export function inOriginMain(dir, commit) {
-  const r = spawnSync("git", ["-C", dir, "merge-base", "--is-ancestor", commit, "origin/main"], { encoding: "utf8" });
-  if (r.error) return { merged: false, why: `git did not run (${r.error.message})` };
-  if (r.status === 0) return { merged: true };
-  if (r.status === 1) return { merged: false, why: "that commit is not in `origin/main`" };
-  const err = (r.stderr ?? "").trim().split(/\r?\n/)[0] || `git exit ${r.status}`;
-  return { merged: false, why: `git cannot tell if that commit is in \`origin/main\` (${err})` };
+export function baseRef(dir) {
+  const sym = spawnSync("git", ["-C", dir, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"], { encoding: "utf8" });
+  if (sym.error) return { ref: null, why: `git did not run (${sym.error.message})` };
+  // Exit 1 means that `origin/HEAD` is not a symbolic ref. Any other failure means that git cannot read the repo.
+  if (sym.status !== 0 && sym.status !== 1) return { ref: null, why: `git cannot find a base ref (${firstLine(sym)})` };
+  const target = sym.status === 0 ? sym.stdout.trim() : "";
+  for (const c of [...new Set([target, ...FALLBACK_BASES])].filter((c) => c !== "")) {
+    const ok = spawnSync("git", ["-C", dir, "rev-parse", "--verify", "--quiet", `${c}^{commit}`], { encoding: "utf8" });
+    if (ok.status === 0) return { ref: c };
+  }
+  return { ref: null, why: `no base ref resolves (tried ${BASES_TRIED})` };
+}
+
+/**
+ * Is the commit in the base ref? Runs git in `dir`.
+ * Returns { merged: true, base } or { merged: false, base, why }. `base` is null when no base ref resolves.
+ */
+export function inBase(dir, commit) {
+  const b = baseRef(dir);
+  if (b.ref === null) return { merged: false, base: null, why: `git cannot tell if that commit is merged, because ${b.why}` };
+  const base = b.ref;
+  const r = spawnSync("git", ["-C", dir, "merge-base", "--is-ancestor", commit, base], { encoding: "utf8" });
+  if (r.error) return { merged: false, base, why: `git did not run (${r.error.message})` };
+  if (r.status === 0) return { merged: true, base };
+  if (r.status === 1) return { merged: false, base, why: `that commit is not in \`${base}\`` };
+  return { merged: false, base, why: `git cannot tell if that commit is in \`${base}\` (${firstLine(r)})` };
 }
 
 /**
@@ -198,12 +230,18 @@ export function checkTicket(ticketArg) {
         closed++;
         continue;
       }
-      const m = inOriginMain(dirname(file), built.commit);
+      const m = inBase(dirname(file), built.commit);
       if (m.merged) {
         closed++;
         continue;
       }
-      open.push(`Blocker ${name} is built on branch ${built.branch} at commit ${built.commit}, but ${m.why}. So its work is not in the base of a new task branch. Fix: merge ${built.branch} into main, run \`git fetch origin\`, then run this check again. After a squash merge, add a line \`Merged in <sha>.\` under \`## Comments\` of ${name}.`);
+      const squash = `After a squash merge, add a line \`Merged in <sha>.\` under \`## Comments\` of ${name}.`;
+      if (m.base === null) {
+        open.push(`Blocker ${name} is built on branch ${built.branch} at commit ${built.commit}, but ${m.why}. So it counts as not merged. Fix: in the repo of the blocker, make sure that the remote \`origin\` exists. Then run \`git fetch origin\` and \`git remote set-head origin --auto\`, and run this check again. ${squash}`);
+        continue;
+      }
+      const into = m.base.replace(/^origin\//, "");
+      open.push(`Blocker ${name} is built on branch ${built.branch} at commit ${built.commit}, but ${m.why}. So its work is not in the base of a new task branch. Fix: merge ${built.branch} into ${into}, run \`git fetch origin\`, then run this check again. ${squash}`);
       continue;
     }
     const seen = status === null ? "it has no `Status:` line" : `its \`Status:\` line says \`${status}\``;

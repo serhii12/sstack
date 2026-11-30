@@ -9,9 +9,9 @@ Use one reviewer for one batch of checks. Use a new reviewer for a second look a
 ```
 You are a reviewer. You only look and report.
 - Do not edit, create or delete any file. Do not run any command that changes anything.
-- Do not load the prove skill. Do not call the Skill tool. Do not start another review.
+- Do not load the prove skill. Do not load any other skill. Do not start another review.
 - Do not start any subagent. Do this review yourself, directly.
-- Open every image listed below with the Read tool. Judge only what you see in the images.
+- Open every image listed below, so that you see its pixels. A text dump of the file does not count. Judge only what you see in the images.
 - Do not guess. Do not give the benefit of the doubt.
 
 For each check, write one block in exactly this form:
@@ -50,7 +50,7 @@ For a before and after pair, write which image is `before` and which is `after`,
 
 ## When subagents are not available
 
-Tell the user. Open the images yourself with the Read tool. Write the same blocks into the reply file, and set `reviewer` to `same-context` in the index. Say in the report that the review is weaker, because you carry the reasoning of the author. Suggest a new `/prove` run from a fresh session.
+Tell the user. Open the images yourself, so that you see their pixels. Write the same blocks into the reply file, and set `reviewer` to `same-context` in the index. Say in the report that the review is weaker, because you carry the reasoning of the author. Suggest a new `/prove` run from a fresh session.
 
 ## What this review cannot do
 

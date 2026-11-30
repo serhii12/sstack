@@ -17,7 +17,7 @@ disable-model-invocation: true
 
 ## Steps
 
-1. **Read the session.** Read the primary sources for the session that the user names. If the user names a log file, read that file. A search of the session logs on this machine can help. Claude Code keeps them as JSONL files under `~/.claude/projects/`. If the user names no session, use the current one. If the current session is too long to review, say so. The user can clear it, type `/retro` again, and point it at the log of this session.
+1. **Read the session.** Read the primary sources for the session that the user names. If the user names a log file, read that file. A search of the session logs on this machine can help. Each agent tool keeps them in its own folder. For example, Claude Code uses `~/.claude/projects/` and Codex uses `~/.codex/sessions/`. If the user names no session, use the current one. If the current session is too long to review, say so. The user can clear it, type `/retro` again, and point it at the log of this session.
 2. **Read what already holds rules.** Read `docs/agents/enforcement.md` and the check command of the repo first. The check command has four parts. They are the `lint` and `check` scripts, `.stack/check`, `.githooks/`, and the CI workflow. If `docs/agents/enforcement.md` does not exist yet, there is no list to read. Continue. If a check exists but nothing runs it, or it is broken, report that as the finding. Do not build a second check.
 3. **List the mistakes.** Give one line for each mistake. Add the moment that it happened: the tool call, the message, or the command output. Each moment must show the agent getting something wrong, or a check missing a real mistake. Drop any candidate that you cannot trace to such a moment. A flaw in the repo that caused no mistake in the session is not a mistake. Advice made up to fill a category is worse than a short list. No fence yet
 4. **Sort each mistake into one class** (table below). If the session broke a rule, look it up in `docs/agents/enforcement.md`. A `No fence yet` rule that the session broke is the first candidate for a check.
@@ -74,8 +74,8 @@ Example of one filled item:
 
 ## Writing an approved check
 
-1. Make a new branch, as rule 1 of `AGENTS.md` says. Run `git fetch origin`. If the checkout is clean and on the default branch, run `git switch --no-track -c agent/<name> origin/main`. If the checkout holds other work, stop and tell the user.
-2. Call the Skill tool with "test-craft". It teaches how to prove a new check with a planted bug. If it will not load, tell the user and follow the steps below.
+1. Make a new branch, as rule 1 of `AGENTS.md` says. Run `git fetch origin`. Then find the base ref, the ref of the default branch on `origin`. Try three refs in this order: the ref that `git symbolic-ref --quiet --short refs/remotes/origin/HEAD` prints, `origin/main`, `origin/master`. The base ref is the first that `git rev-parse --verify --quiet <ref>` finds. If no ref resolves, stop. Tell the user to run `git fetch origin`, then `git remote set-head origin --auto`. If the checkout is clean and on the default branch, run `git switch --no-track -c agent/<name> <base ref>`. If the checkout holds other work, stop and tell the user.
+2. Load the agent skill `test-craft`. It teaches how to prove a new check with a planted bug. If it will not load, tell the user and follow the steps below.
 
 Then do these steps for each approved check:
 
@@ -83,7 +83,7 @@ Then do these steps for each approved check:
 2. Then fix every existing instance, so the rule starts at zero findings.
 3. If some findings must stay for now, record them as a baseline. Prefer to shrink the baseline. A baseline can grow only with a one-line reason in the pull request.
 4. Wire the check into the check command of the repo, so it runs on every commit and in CI.
-5. Write its message as `<what failed>. <why>. Fix: <step>.`, as rule 6 of `AGENTS.md` says.
+5. Write its message as `<what failed>. Fix: <step>.`, as rule 6 of `AGENTS.md` says. If the first part does not make the reason clear, add the reason before `Fix:`.
 
 If a check cannot catch the pattern, change the code so the wrong version is hard to write. If neither works, write a standards line.
 

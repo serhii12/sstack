@@ -35,7 +35,7 @@ If no boundary is named, propose boundaries before you write any test. For each 
 A function or module name in the request is not an agreed boundary. Propose it as a boundary, and wait for the confirm.
 Held by: evals/test-craft/04-named-function-not-agreed.md
 
-To choose where a test boundary goes, call the Skill tool with "code-craft". The interface of a module is what tests use. If no good test boundary exists yet, this is a design question. Tell the user. The user can type `/grill` to settle it.
+To choose where a test boundary goes, load the agent skill `code-craft`. The interface of a module is what tests use. If no good test boundary exists yet, this is a design question. Tell the user. The user can type `/grill` to settle it.
 
 ## 2. Pick the kind of test
 

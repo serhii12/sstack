@@ -15,7 +15,9 @@
 //   templates/AGENTS.md, GLOSSARY.md -> <target>/
 //   (built in)                 -> <target>/CLAUDE.md, a relative symlink to AGENTS.md
 //   templates/adr/*            -> <target>/docs/adr/
-//   templates/claude-settings.json -> <target>/.claude/settings.json (never merged)
+//   templates/claude-settings.json -> <target>/.claude/settings.json (never merged). Its "env" sets
+//                                 GIT_EDITOR, GIT_SEQUENCE_EDITOR, GIT_MERGE_AUTOEDIT and
+//                                 GIT_TERMINAL_PROMPT, so git does not wait for an editor or for its own login prompt.
 //   templates/githooks/*       -> <target>/.githooks/
 //   (built in)                 -> <target>/.stack/check, docs/agents/enforcement.md, docs/agents/permissions.md (starter files)
 //   (printed, never written)   -> the allow rules for Claude Code, to paste into .claude/settings.local.json
@@ -259,7 +261,7 @@ export function plan(source, target, tool = "claude") {
   items.push({ kind: "generate", content: STARTER_PERMISSIONS, mode: 0o644, dest: join(target, "docs", "agents", "permissions.md") });
 
   const settingsSrc = join(source, "templates", "claude-settings.json");
-  if (claude && existsSync(settingsSrc)) items.push({ kind: "settings", src: settingsSrc, dest: join(target, ".claude", "settings.json"), merge: '"hooks" and "permissions"', content: codex ? claudeSettingsText(readFileSync(settingsSrc, "utf8")) : undefined });
+  if (claude && existsSync(settingsSrc)) items.push({ kind: "settings", src: settingsSrc, dest: join(target, ".claude", "settings.json"), merge: '"env", "hooks" and "permissions"', content: codex ? claudeSettingsText(readFileSync(settingsSrc, "utf8")) : undefined });
   else if (claude) notes.push("nothing to copy: templates/claude-settings.json is missing in the source");
   // Codex: the git guard hook. Codex runs it only after the user trusts it in /hooks.
   const codexHooksSrc = join(source, "templates", "codex-hooks.json");
@@ -364,9 +366,9 @@ function fileHas(p, text) {
 
 /**
  * The steps that a person must do after the install, before the first /build. Returns the lines to print.
- * /build makes each task branch from origin/main, so the stack must be in origin/main first (run 1: the first
- * build ran with no AGENTS.md, no hook and no .stack/check). /setup comes before the commit, so its file
- * goes into the same commit.
+ * /build makes each task branch from the default branch of origin (origin/HEAD, else origin/main, else
+ * origin/master), so the stack must be there first (run 1: the first build ran with no AGENTS.md, no hook
+ * and no .stack/check). /setup comes before the commit, so its file goes into the same commit.
  */
 export function nextSteps(tgt, { checkIsPlaceholder = false, agentsHasPlaceholder = false, hooksOff = false, codex = false } = {}) {
   const lines = ["Next steps, before the first /build:"];
@@ -384,9 +386,9 @@ export function nextSteps(tgt, { checkIsPlaceholder = false, agentsHasPlaceholde
   }
   if (!existsSync(join(tgt, "docs", "agents", "tracker.md"))) step("Type /setup once to choose the issue tracker. It writes docs/agents/tracker.md, which goes into the commit of the next step.");
   if (git(tgt, ["remote", "get-url", "origin"]).status === 0) {
-    step("Commit the new files and get them into origin/main, with a pull request or a push by a person. /build makes each task branch from origin/main, so the stack must be there first.");
+    step("Commit the new files. Get them into the default branch of origin with a pull request or a push by a person. /build makes each task branch from that branch, so the stack must be there first.");
   } else {
-    step("This repo has no origin remote. /build makes each task branch from origin/main. Add a remote, then commit the new files and push them to origin/main.");
+    step("This repo has no origin remote. /build makes each task branch from the default branch of origin. Add a remote, then commit the new files and push them to that branch.");
   }
   // Codex skips an untrusted project hook, and `codex exec` says nothing about it (Codex CLI 0.172.0).
   if (codex) step('In Codex, trust this project, then trust the hook "sstack git guard" in /hooks. Until then, Codex skips the guard with no warning. Type $name where these steps say /name.');
@@ -460,7 +462,7 @@ export const STARTER_PERMISSIONS = `# Permissions
 
 The stack runs the commands below and writes the files below. If your agent tool asks before each command, allow these. If not, an unattended run stops at each one, and the first /build stops many times.
 
-With \`--tool claude\` or \`--tool both\`, the installer printed the same list in the syntax of Claude Code. It wrote no settings file. You decide what to allow.
+With \`--tool claude\` or \`--tool both\`, the installer printed the same list in the syntax of Claude Code. It wrote no allow rule into a settings file. You decide what to allow.
 
 ## Commands
 
@@ -472,6 +474,15 @@ ${ALLOW_RULES.filter(([r, plain]) => plain && r.startsWith("Bash(")).map(([, pla
 
 ${ALLOW_RULES.filter(([r, plain]) => plain && r.startsWith("Edit(")).map(([, plain]) => `- ${plain}`).join("\n")}
 - Write \`$TMPDIR/${TEMP_FOLDER}/\`: the /start note and the diagnose notebook.
+
+## Git variables
+
+The Claude Code settings file of the stack sets these variables. With them, git does not wait for an editor or for its own login prompt. If you use another agent tool, set them in its environment.
+
+- \`GIT_EDITOR=true\`
+- \`GIT_SEQUENCE_EDITOR=false\`
+- \`GIT_MERGE_AUTOEDIT=no\`
+- \`GIT_TERMINAL_PROMPT=0\`
 
 ## Never allow
 
@@ -491,7 +502,7 @@ export const CODEX_PERMISSION_LINES = [
 export function permissionLines(tgt, tmp = tmpdir()) {
   const { allow } = permissionRules(tgt, tmp);
   return [
-    "Permissions for Claude Code. The installer wrote no settings file. You decide.",
+    "Permissions for Claude Code. The installer wrote no allow rule into a settings file. You decide.",
     "Paste these rules into the \"permissions\" of .claude/settings.local.json. Without them, the first /build stops for permission many times.",
     "Add one rule for the test command of the project, for example Bash(npm test:*). docs/agents/permissions.md has the same list for other agent tools.",
     ...JSON.stringify({ allow }, null, 2).split("\n").map((l) => `    ${l}`),

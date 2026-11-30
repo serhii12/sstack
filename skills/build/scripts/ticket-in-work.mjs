@@ -97,7 +97,7 @@ export function parseWorktrees(text) {
 
 /**
  * Look for other work on the ticket from the repo at `cwd`.
- * Returns { code, messages, checked }. `messages` use the form "<what failed>. <why>. Fix: <step>."
+ * Returns { code, messages, checked }. `messages` use the form "<what failed>. Fix: <step>."
  */
 export function checkInWork(key, cwd = process.cwd()) {
   const top = git(cwd, ["rev-parse", "--show-toplevel"]);

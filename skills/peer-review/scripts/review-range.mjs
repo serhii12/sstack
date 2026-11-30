@@ -9,8 +9,10 @@
 // Matt Pocock): pin the base once, check it resolves, and fail early on an empty
 // diff. The script itself is new code. See NOTICE in the sstack repo.
 //
-// Base: `--base <ref>`, else the first of `origin/main`, `main`, `master` that
-// exists and shares history with HEAD. The diff starts at the merge base of that
+// Base: `--base <ref>`, else the first of these refs that resolves to a commit and shares
+// history with HEAD: the target of `origin/HEAD`, `origin/main`, `origin/master`, `main`,
+// `master`. The first three follow skills/land/scripts/land-risk.mjs, as a copy, because a
+// skill ships only its own folder. The diff starts at the merge base of that
 // ref and HEAD, so changes that landed on the base after you branched stay out.
 // Files under `.artifacts/` are left out. They hold review notes, not code.
 // Lockfiles stay in the file lists, but their diff is left out. A package manager writes them, and one
@@ -32,7 +34,9 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const USAGE = "Usage: node .claude/skills/peer-review/scripts/review-range.mjs [--base <ref>] [--stat] [--json] [--include-lockfiles] [repo]";
-const DEFAULT_BASES = ["origin/main", "main", "master"];
+// Tried after the target of `origin/HEAD`, in this order.
+const DEFAULT_BASES = ["origin/main", "origin/master", "main", "master"];
+const BASES_TRIED = "the target of origin/HEAD, origin/main, origin/master, main and master";
 const EXCLUDE = ":(exclude).artifacts";
 // Lockfiles that package managers write. Matched by file name, in any folder.
 export const LOCKFILES = ["package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb", "Cargo.lock", "poetry.lock", "uv.lock", "Gemfile.lock", "composer.lock", "go.sum"];
@@ -61,8 +65,15 @@ function listFiles(top, extra) {
   return names(r.out);
 }
 
+/** The default base candidates: the target of `origin/HEAD` when it is set, then DEFAULT_BASES. */
+function defaultCandidates(top) {
+  const sym = git(top, ["symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"]);
+  const target = sym.status === 0 ? sym.out.trim() : "";
+  return [...new Set([target, ...DEFAULT_BASES])].filter((c) => c !== "");
+}
+
 function findBase(top, wanted) {
-  const candidates = wanted ? [wanted] : DEFAULT_BASES;
+  const candidates = wanted ? [wanted] : defaultCandidates(top);
   for (const c of candidates) {
     const ok = git(top, ["rev-parse", "--verify", "--quiet", `${c}^{commit}`]);
     if (ok.status !== 0) continue;
@@ -73,7 +84,7 @@ function findBase(top, wanted) {
   if (wanted) {
     throw new UsageError(`base ref \`${wanted}\` does not resolve to a commit that shares history with HEAD. Fix: pass a branch, tag or commit that exists, for example \`--base main\`.`);
   }
-  throw new UsageError(`no base found (tried ${DEFAULT_BASES.join(", ")}). Fix: pass one with \`--base <ref>\`.`);
+  throw new UsageError(`no base found (tried ${BASES_TRIED}). Fix: run \`git fetch origin\`, or pass a base with \`--base <ref>\`.`);
 }
 
 /** Collect what to review. Throws UsageError or NothingToReview. */
@@ -175,7 +186,7 @@ export function main(argv, out = process.stdout, err = process.stderr) {
       return 3;
     }
     if (e instanceof UsageError) {
-      // Messages carry "<what>. Fix: <how>". Print them as `what  why  Fix: ...`.
+      // Messages carry "<what>. Fix: <how>". Print them as `review-range  <what>  Fix: <how>`.
       err.write(`review-range  ${e.message.replace(/\. Fix: /, "  Fix: ")}\n`);
       return 2;
     }

@@ -406,6 +406,20 @@ test("preflight exit 30, 32, 33, 0 and 31", { timeout: 120000 }, () => {
   }
 });
 
+test("preflight: an origin/HEAD that points to a ref that no longer exists falls back to origin/main", { timeout: 120000 }, () => {
+  const r = tmpGitRepo();
+  try {
+    // The default branch was renamed on the remote. `git fetch --prune` leaves origin/HEAD on the old name.
+    r.g("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/gone");
+    r.g("switch", "-q", "-c", "agent/t");
+    const p = preflight(r.dir);
+    assert.equal(p.code, EXIT.noCommits, p.message);
+    assert.equal(p.base, "origin/main");
+  } finally {
+    r.rm();
+  }
+});
+
 test("preflight exit 34: no base ref", { timeout: 120000 }, () => {
   const r = tmpGitRepo();
   try {

@@ -23,7 +23,7 @@ The subject can be a feature, a design, a business call or a piece of writing. I
 
 ## Before round 1
 
-If the grill runs in a project repo, call the Skill tool with "domain-memory" before round 1.
+If the grill runs in a project repo, load the agent skill `domain-memory` before round 1. Load it as your agent tool loads any skill. A line in your reply does not load it.
 Then write the line "Loaded domain-memory." just before or just after the round 1 status line. If the questions end before round 1, put the line before the summary.
 A project repo is a git repo, or a folder with `GLOSSARY.md` or `docs/adr/`.
 If the skill does not load, tell the user and keep grilling. List the terms and decisions in the summary so that nothing is lost.

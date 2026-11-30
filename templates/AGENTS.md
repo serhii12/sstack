@@ -47,7 +47,7 @@ Each rule ends with what enforces it. `Held by:` names the hook, script or test 
    Held by: .claude/hooks/guard-git.mjs (Claude Code), .codex/hooks/guard-git.mjs (Codex, after you trust it), .githooks/prepare-commit-msg (every tool)
 5. Report the real result. Say what you ran and what you saw. Never claim a success that you did not see. If you did not run a check, report it as `untested`.
    No fence yet
-6. Write every message from our scripts, hooks, lint rules and checks in one form. This covers the stack and the developer tools of this repo. It does not cover the messages that the product shows to its users. Use `<what failed>. <why>. Fix: <step>.` The step names a command, a file or a change, in a code span. Example: `Commit blocked on main. Work on main skips review. Fix: run git switch -c fix/login-timeout first.`
+6. Write every message from our scripts, hooks, lint rules and checks in one form. This covers the stack and the developer tools of this repo. It does not cover the messages that the product shows to its users. Use `<what failed>. Fix: <step>.` as the base form. If the first part does not make the reason clear, add the reason before `Fix:`. The step names a command, a file or a change. A message can put each part on its own line. A message can start with the name of the script. A usage error can end with the usage line in place of `Fix:`. Example: `Cannot read the ticket 01-login.md (ENOENT). Fix: pass the path of an existing ticket file.`
    No fence yet
 7. Never merge a `prototype/` branch into `main`. Prototype code has no tests. To keep its tested logic, take it into a task branch with `/build`, with tests.
    Held by: .claude/skills/prototype/scripts/prototype-check.mjs (Claude Code), .agents/skills/prototype/scripts/prototype-check.mjs (Codex). It finds a merge into `main` after the fact. A ruleset on the git host that blocks pull requests from `prototype/*` is the real fence.
@@ -73,4 +73,6 @@ For a TypeScript project, `TYPESCRIPT.md` in the `code-craft` skill lists compil
 - Claude Code reads `CLAUDE.md`, which is a symlink to this file. If the OS refused the symlink, `CLAUDE.md` holds one line, `@AGENTS.md`.
 - `.claude/hooks/guard-git.mjs` checks the git commands that the agent runs through Claude Code. It does not check other agent tools. It does not check a person in a terminal.
 - `.claude/settings.json` stops the agent from editing the hooks, `.githooks/` and `.stack/`.
+- `.claude/settings.json` also sets four git variables. With them, git does not wait for an editor or for its own login prompt. The installer does not add them if that file already exists.
+- `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` limits how deep subagents nest. Its default is 3. A value of 1 turns nesting off. Set it before the session starts.
 - `docs/agents/permissions.md` lists the commands that the stack runs. The installer printed them as Claude Code rules. Paste them into `.claude/settings.local.json` to stop a prompt for each command.

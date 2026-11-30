@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DEFAULT_LEVELS, builtinRule, computeRisk, globToRegExp, levelOf, parseConfigText, plainPath, readConfig } from "../../skills/land/scripts/land-lib.mjs";
-import { parseNameStatus, riskFromGit } from "../../skills/land/scripts/land-risk.mjs";
+import { defaultBase, parseNameStatus, riskFromGit } from "../../skills/land/scripts/land-risk.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SCRIPT = join(HERE, "..", "..", "skills", "land", "scripts", "land-risk.mjs");
@@ -208,5 +208,25 @@ test("CLI: --paths and --config mode prints JSON and exits 0; usage errors exit 
     assert.match(nb.stderr, /\. Fix: .+\.$/m);
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("defaultBase: the target of origin/HEAD wins, and a target that no longer exists is skipped", { timeout: 120000 }, () => {
+  const r = repo();
+  try {
+    assert.equal(defaultBase(r.dir), "origin/main", "no origin/HEAD: the first fallback that resolves");
+    r.g("update-ref", "refs/remotes/origin/trunk", "HEAD");
+    r.g("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk");
+    assert.equal(defaultBase(r.dir), "origin/trunk", "origin/HEAD names the default branch");
+    // The default branch was renamed on the remote. `git fetch --prune` leaves origin/HEAD on the old name.
+    r.g("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/gone");
+    assert.equal(defaultBase(r.dir), "origin/main", "a dangling origin/HEAD falls back");
+    r.g("update-ref", "-d", "refs/remotes/origin/main");
+    r.g("update-ref", "refs/remotes/origin/master", "HEAD");
+    assert.equal(defaultBase(r.dir), "origin/master");
+    r.g("update-ref", "-d", "refs/remotes/origin/master");
+    assert.throws(() => defaultBase(r.dir), /no base ref found/);
+  } finally {
+    r.rm();
   }
 });

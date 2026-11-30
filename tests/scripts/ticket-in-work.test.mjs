@@ -46,7 +46,7 @@ function run(args, cwd, { script = SCRIPT, bin = process.execPath } = {}) {
   return { code: r.status, out: r.stdout, err: r.stderr };
 }
 
-/** Every message has the form "<what failed>. <why>. Fix: <step>." */
+/** Every message has the form "<what failed>. Fix: <step>." */
 function assertMessageForm(text) {
   for (const line of text.split("\n").filter((l) => l.trim() !== "" && !l.startsWith("Usage:"))) {
     assert.match(line, /\. Fix: .+\.$/, `message does not follow "<what failed>. Fix: <step>.": ${line}`);
