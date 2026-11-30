@@ -923,7 +923,8 @@ test("next steps: an empty repo with no origin hears about AGENTS.md, the missin
     assert.match(steps[1], /^1\. Fill in the Project line .* AGENTS\.md\./);
     assert.match(steps[2], /^2\. This repo has no check command yet, so no commit runs a check\. That includes the commits of the first ticket\./);
     assert.match(steps[3], /^3\. Type \/setup once/);
-    assert.match(steps[4], /^4\. This repo has no origin remote\. \/build makes each task branch from origin\/main\./);
+    assert.match(steps[4], /^4\. This repo has no origin remote\. \/build makes each task branch from the default branch of origin\. Add a remote, then commit the new files and push them to that branch\.$/);
+    assert.doesNotMatch(steps.join("\n"), /origin\/main/, "the default branch can have another name");
     assert.match(steps[5], /^5\. Then type \/start/);
     assert.equal(steps.length, 6);
   } finally {
@@ -932,7 +933,7 @@ test("next steps: an empty repo with no origin hears about AGENTS.md, the missin
   }
 });
 
-test("next steps: a repo with an origin and a package.json is told to fill .stack/check and to get the files into origin/main", () => {
+test("next steps: a repo with an origin and a package.json is told to fill .stack/check and to get the files into the default branch of origin", () => {
   withGitTarget((source, target) => {
     write(target, "package.json", "{}\n");
     assert.equal(gitOut(target, "remote", "add", "origin", "https://example.invalid/r.git").status, 0);
@@ -940,7 +941,8 @@ test("next steps: a repo with an origin and a package.json is told to fill .stac
     const text = steps.join("\n");
     assert.match(text, /Put the check command of this repo in \.stack\/check/);
     assert.doesNotMatch(text, /no check command yet/);
-    assert.match(text, /Commit the new files and get them into origin\/main/);
+    assert.match(text, /Commit the new files\. Get them into the default branch of origin with a pull request or a push by a person\. \/build makes each task branch from that branch, so the stack must be there first\./);
+    assert.doesNotMatch(text, /origin\/main/, "the default branch can have another name");
     assert.doesNotMatch(text, /no origin remote/);
     assert.doesNotMatch(text, /AGENTS\.md/, "the template of makeSource has no placeholder line");
   });
@@ -1018,6 +1020,19 @@ test("permissions: the allow list is printed with where to paste it, and no sett
   });
 });
 
+// The installer writes .claude/settings.json (hooks, deny rules, env), so "wrote no settings file" is false.
+test("permissions: the printed text and permissions.md say that no allow rule went into a settings file, which is true", () => {
+  withDirs((source, target) => {
+    const out = [];
+    install({ source, target, log: (l) => out.push(l), claudeVersion: () => null });
+    assert.equal(present(join(target, ".claude", "settings.json")), true, "the installer writes a settings file");
+    assert.ok(out.includes("Permissions for Claude Code. The installer wrote no allow rule into a settings file. You decide."), out.join("\n"));
+    const doc = readFileSync(join(target, "docs", "agents", "permissions.md"), "utf8");
+    assert.match(doc, /the installer printed the same list in the syntax of Claude Code\. It wrote no allow rule into a settings file\. You decide what to allow\./);
+    for (const text of [out.join("\n"), doc]) assert.doesNotMatch(text, /wrote no settings file/);
+  });
+});
+
 test("permissions: the list never holds a rule that lets the agent run code the git guard cannot read", () => {
   const { allow } = permissionRules("/tmp/some/project", "/tmp/t");
   for (const bad of NEVER_ALLOW) assert.ok(!allow.includes(bad), bad);
@@ -1037,6 +1052,27 @@ test("permissions: the real settings template still denies edits to the guard fi
   const t = JSON.parse(readFileSync(join(REPO, "templates", "claude-settings.json"), "utf8"));
   assert.equal(t.permissions.allow, undefined);
   for (const r of ["Edit(/.stack/**)", "Edit(/.githooks/**)", "Edit(/.claude/hooks/**)"]) assert.ok(t.permissions.deny.includes(r), r);
+});
+
+// With these values git aborts or uses the default text. It never opens an editor or asks for a password.
+const GIT_ENV = { GIT_EDITOR: "true", GIT_SEQUENCE_EDITOR: "false", GIT_MERGE_AUTOEDIT: "no", GIT_TERMINAL_PROMPT: "0" };
+
+test("settings: the real template sets the git env vars that stop a git command from waiting for input", () => {
+  const t = JSON.parse(readFileSync(join(REPO, "templates", "claude-settings.json"), "utf8"));
+  assert.deepEqual(t.env, GIT_ENV);
+});
+
+test("settings: for an existing settings.json, the printed hint names env, and the printed entries hold the git env vars", () => {
+  withDirs((source, target) => {
+    write(source, "templates/claude-settings.json", readFileSync(join(REPO, "templates", "claude-settings.json"), "utf8"));
+    write(target, ".claude/settings.json", '{ "model": "x" }\n');
+    const out = [];
+    install({ source, target, log: (l) => out.push(l), claudeVersion: () => null });
+    assert.equal(readFileSync(join(target, ".claude/settings.json"), "utf8"), '{ "model": "x" }\n');
+    const text = out.join("\n");
+    assert.match(text, /\.claude\/settings\.json already exists, so it was not changed\. Add these entries by hand \(merge into the existing "env", "hooks" and "permissions"\):/);
+    for (const [k, v] of Object.entries(GIT_ENV)) assert.ok(text.includes(`"${k}": "${v}"`), k);
+  });
 });
 
 test("permissions: docs/agents/permissions.md names the same commands in plain words, for every agent tool", () => {
