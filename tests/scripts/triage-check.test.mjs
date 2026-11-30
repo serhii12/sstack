@@ -10,6 +10,9 @@ import { AI_LINE, EXIT, findBlocks, jsonIssue, localIssue, checkIssue, run, pars
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SCRIPT = join(HERE, "..", "..", "skills", "triage", "scripts", "triage-check.mjs");
 const GH_FIXTURE = join(HERE, "fixtures", "triage-check", "gh-ready-for-agent.json");
+// Bun resolves a symlink in argv[1] by itself and Node does not, so Node runs child checks.
+const NODE = process.versions.bun ? "node" : process.execPath;
+const spawnOut = (r) => `${r.error ? r.error.message + "\n" : ""}${r.stdout ?? ""}${r.stderr ?? ""}`;
 
 const BRIEF = [AI_LINE, "", "## Agent Brief", "", "Category: bug", "Summary: Fix the total.", "", "### Acceptance checks", "", "- [ ] The total is 36.", ""].join("\n");
 const HUMAN_BRIEF = [AI_LINE, "", "## Agent Brief", "", "Why a human: the fix needs access to the payment dashboard.", "", "### Acceptance checks", "", "- [ ] The refund shows.", ""].join("\n");
@@ -173,8 +176,10 @@ test("blocked-by: the real ticket-ready script agrees with the check", () => {
   for (const [line, ok] of [["Blocked by: none", true], ["Blocked by: 02-a.md", true], ["Blocked by:", false], ["Blocked by: 99-gone.md", false], ["Blocked by: #12", false], ["Blocked by: none, 02-a.md", false]]) {
     withFiles({ "02-a.md": "Status: closed\n", "03-r.md": report({ blockedBy: line }) }, (dir) => {
       const mine = checkIssue(localIssue(join(dir, "03-r.md"), report({ blockedBy: line }))).length === 0;
-      const theirs = spawnSync("node", [READY, join(dir, "03-r.md")], { encoding: "utf8" }).status === 0;
-      assert.equal(mine, theirs, line);
+      const r = spawnSync(NODE, [READY, join(dir, "03-r.md")], { encoding: "utf8" });
+      assert.equal(r.error, undefined, `${line}\n${spawnOut(r)}`);
+      const theirs = r.status === 0;
+      assert.equal(mine, theirs, `${line}\n${spawnOut(r)}`);
       assert.equal(mine, ok, line);
     });
   }
@@ -218,15 +223,6 @@ test("cli: deeply nested or huge JSON exits 3 or 1, never hangs", () => {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-});
-
-test("cli: a run through a symlinked script path still checks", () => {
-  withFiles({ "r.md": report({ labels: "Labels: bug" }) }, (dir) => {
-    const link = join(dir, "link.mjs");
-    symlinkSync(SCRIPT, link);
-    const r = spawnSync("node", [link, join(dir, "r.md")], { encoding: "utf8" });
-    assert.equal(r.status, EXIT.PROBLEMS, r.stdout + r.stderr);
-  });
 });
 
 test("disclaimer: a triage heading inside a code fence is ignored", () => {
@@ -383,7 +379,7 @@ const cli = (args, opts = {}) => spawnSync(process.execPath, [SCRIPT, ...args], 
 test("cli: clean files exit 0", () => {
   withFiles({ "a.md": report(), "b.md": report({ labels: "Labels: bug, needs-info", comments: [NOTES] }) }, (root) => {
     const r = cli(["a.md", "b.md"], { cwd: root });
-    assert.equal(r.status, EXIT.OK, r.stdout + r.stderr);
+    assert.equal(r.status, EXIT.OK, spawnOut(r));
     assert.match(r.stdout, /2 issue\(s\) checked, 0 problem\(s\)/);
   });
 });
@@ -451,15 +447,12 @@ test("cli: --help exits 0", () => {
   assert.match(r.stdout, /Usage:/);
 });
 
-// Bun resolves a symlink in argv[1] by itself and Node does not, so this test runs Node.
-const NODE = process.versions.bun ? "node" : process.execPath;
-
 test("cli: a run through a symlink still checks", () => {
   withFiles({ "a.md": report({ labels: "Labels: bug" }) }, (root) => {
     const link = join(root, "link.mjs");
     symlinkSync(SCRIPT, link);
     const r = spawnSync(NODE, [link, "a.md"], { cwd: root, encoding: "utf8" });
-    assert.equal(r.status, EXIT.PROBLEMS, r.stdout + r.stderr);
+    assert.equal(r.status, EXIT.PROBLEMS, spawnOut(r));
   });
 });
 
