@@ -17,12 +17,19 @@
 // Exit 0 clean, 1 problems found, 2 usage or read error.
 
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
-import { join, relative, resolve, dirname } from "node:path";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { openaiYaml } from "./openai-yaml.mjs";
 
 const REPO_PREFIXES = ["skills", "hooks", "scripts", "templates", "tests"];
 const MAX_LINES = 150;
+const MAX_NAME_LENGTH = 64;
+const NAME_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const MAX_DESCRIPTION_LENGTH = 1024;
+const REF_CONTENTS_LINE_LIMIT = 100;
+const REF_CONTENTS_TOP_LINES = 15;
+const REF_CONTENTS_RE = /^(?:#{2,3}\s+)?Contents\b/i;
+const INSTALLED_SKILL_RE = /(?:^|[\s"'=(])(\.(?:claude|agents)\/(skills\/[^\s"'`)|;&]+))/gm;
 // Files that a skill names because they live in the user's project, not here.
 const PROJECT_FILES = new Set(["AGENTS.md", "CLAUDE.md", "GLOSSARY.md", "GLOSSARY-MAP.md", "README.md", "CONTEXT.md"]);
 
@@ -161,6 +168,28 @@ export function lint(rootArg) {
       }
     }
   };
+  const checkInstalledSkillPointers = (file, lines, seen) => {
+    for (const l of lines) {
+      if (l.inFrontmatter) continue;
+      const scanText = l.fence ? l.t : inlineCodeSpans(l.t).join("\n");
+      for (const m of scanText.matchAll(INSTALLED_SKILL_RE)) {
+        if (PLACEHOLDER.test(m[1])) continue;
+        const raw = cleanPathToken(m[1]);
+        const target = cleanPathToken(m[2]);
+        if (!target || PLACEHOLDER.test(target)) continue;
+        const key = `${l.n}:${raw}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        if (target.split("/").includes("..")) {
+          add(file, l.n, "pointer", `path \`${raw}\` leaves skills/ through \`..\``, "write a path inside skills/ with no `..`.");
+          continue;
+        }
+        if (!pathExists(join(root, target))) {
+          add(file, l.n, "pointer", `path \`${raw}\` points to a file that does not exist`, `create ${target}, fix the path, or remove the pointer.`);
+        }
+      }
+    }
+  };
 
   const folders = readdirSync(skillsDir, { withFileTypes: true })
     .filter((e) => e.isDirectory() && !e.name.startsWith("."))
@@ -198,11 +227,22 @@ export function lint(rootArg) {
           add(file, 1, "frontmatter", `missing or empty \`${key}\``, `add \`${key}: ...\` to the frontmatter.`);
         }
       }
-      if (fm.data.name && BUILT_IN_COMMANDS.includes(fm.data.name)) {
-        add(file, 1, "name-builtin", `skill name \`${fm.data.name}\` is the same as a built-in command of the agent tool`, `rename the skill and its folder. The built-in commands are: ${BUILT_IN_COMMANDS.join(", ")}.`);
+      if (fm.data.name) {
+        if (fm.data.name.length > MAX_NAME_LENGTH) {
+          add(file, 1, "name-format", `skill name \`${fm.data.name}\` has ${fm.data.name.length} characters (limit ${MAX_NAME_LENGTH})`, `shorten the skill name and folder to ${MAX_NAME_LENGTH} characters or fewer.`);
+        }
+        if (!NAME_RE.test(fm.data.name)) {
+          add(file, 1, "name-format", `skill name \`${fm.data.name}\` must use only lowercase letters, numbers and single hyphens`, "rename the skill and its folder using lowercase letters, numbers and hyphens (for example `my-skill`).");
+        }
+        if (BUILT_IN_COMMANDS.includes(fm.data.name)) {
+          add(file, 1, "name-builtin", `skill name \`${fm.data.name}\` is the same as a built-in command of the agent tool`, `rename the skill and its folder. The built-in commands are: ${BUILT_IN_COMMANDS.join(", ")}.`);
+        }
       }
       if (/[<>]/.test(fm.data.description ?? "")) {
         add(file, 1, "description-brackets", "description contains an angle bracket (`<` or `>`)", "remove the angle brackets from the description. Use plain words instead.");
+      }
+      if ((fm.data.description ?? "").length > MAX_DESCRIPTION_LENGTH) {
+        add(file, 1, "description-length", `description has ${fm.data.description.length} characters (limit ${MAX_DESCRIPTION_LENGTH})`, `shorten the description to ${MAX_DESCRIPTION_LENGTH} characters or fewer.`);
       }
       if (fm.data.name && fm.data.name !== folder) {
         add(file, 1, "name-folder", `frontmatter name \`${fm.data.name}\` does not match folder \`${folder}\``, `set \`name: ${folder}\` in skills/${folder}/SKILL.md, or rename the folder.`);
@@ -284,6 +324,7 @@ export function lint(rootArg) {
         if (target && !PLACEHOLDER.test(target)) checkPointer(l, target, "path");
       }
     }
+    checkInstalledSkillPointers(file, lines, seen);
 
     // Rule 3: Held by.
     checkHeldBy(file, lines);
@@ -310,7 +351,7 @@ export function lint(rootArg) {
     }
   }
 
-  // Rule 2b and rule 3 for the other .md files of a skill, in subfolders too: relative links and `Held by:` paths must resolve.
+  // Rule 2b, rule 3 and CONVENTIONS.md reference rules for the other .md files of a skill, in subfolders too.
   for (const folder of folders) {
     const skillDir = join(skillsDir, folder);
     for (const e of readdirSync(skillDir, { withFileTypes: true, recursive: true })) {
@@ -323,15 +364,28 @@ export function lint(rootArg) {
         throw new LintError(`cannot read ${file}: ${err.message}`);
       }
       const lines = scanLines(text, 0);
+      if (lines.length > REF_CONTENTS_LINE_LIMIT) {
+        const hasContents = lines.slice(0, REF_CONTENTS_TOP_LINES).some((l) => !l.fence && REF_CONTENTS_RE.test(l.t.trim()));
+        if (!hasContents) {
+          add(file, 1, "ref-contents", `reference file has ${lines.length} lines (over ${REF_CONTENTS_LINE_LIMIT}) and no contents list near the top`, "add a `Contents:` list or `## Contents` section in the first 15 lines.");
+        }
+      }
       checkHeldBy(file, lines);
+      const seen = new Set();
+      checkInstalledSkillPointers(file, lines, seen);
       for (const l of lines) {
         if (l.fence) continue;
         for (const m of stripInlineCode(l.t).matchAll(/\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) {
           const href = m[1];
           if (/^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith("#") || href.startsWith("/")) continue;
           const target = cleanPathToken(href);
-          if (target && !PLACEHOLDER.test(target) && !pathExists(join(dirname(file), target))) {
-            add(file, l.n, "pointer", `link \`${target}\` points to a file that does not exist`, `create ${relative(root, join(dirname(file), target))}, fix the path, or remove the link.`);
+          if (!target || PLACEHOLDER.test(target)) continue;
+          const resolved = resolve(dirname(file), target);
+          if (!pathExists(resolved)) {
+            add(file, l.n, "pointer", `link \`${target}\` points to a file that does not exist`, `create ${relative(root, resolved)}, fix the path, or remove the link.`);
+          }
+          if (resolved.startsWith(skillsDir + sep) && resolved.endsWith(".md") && basename(resolved) !== "SKILL.md") {
+            add(file, l.n, "ref-chain", `reference file links to another reference file \`${target}\``, "link to reference files from `SKILL.md` only, or refer to the file name in backticks without a markdown link.");
           }
         }
       }

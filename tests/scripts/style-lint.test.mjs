@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync } from "node
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { BASIS, RULES, checkText, countWords, houseScan, lintStyle, splitSentences } from "../../scripts/style-lint.mjs";
+import { BASIS, RULES, StyleLintError, checkText, countWords, houseScan, lintStyle, splitSentences } from "../../scripts/style-lint.mjs";
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "scripts", "style-lint.mjs");
 
@@ -409,6 +409,28 @@ test("CLI: usage errors exit 2", () => {
   assert.equal(run(["--max-warn", "x"]).status, 2);
   assert.equal(run(["a", "b"]).status, 2);
   assert.equal(run(["/no/such/dir/anywhere"]).status, 2);
+});
+
+test("CLI and lintStyle: zero matching files fails with exit 2 and a clear Fix message", () => {
+  const empty = mkdtempSync(join(tmpdir(), "style-lint-empty-"));
+  const unmatched = repo({ "HANDOFF.md": "Plain text.\n" });
+  try {
+    assert.throws(() => lintStyle(empty), StyleLintError);
+    assert.throws(() => lintStyle(unmatched), StyleLintError);
+
+    const rEmpty = run([empty]);
+    assert.equal(rEmpty.status, 2, rEmpty.stdout + rEmpty.stderr);
+    assert.match(rEmpty.stderr, /no markdown files/i);
+    assert.match(rEmpty.stderr, /Fix:/);
+
+    const rUnmatched = run([unmatched]);
+    assert.equal(rUnmatched.status, 2, rUnmatched.stdout + rUnmatched.stderr);
+    assert.match(rUnmatched.stderr, /no markdown files/i);
+    assert.match(rUnmatched.stderr, /Fix:/);
+  } finally {
+    rmSync(empty, { recursive: true, force: true });
+    rmSync(unmatched, { recursive: true, force: true });
+  }
 });
 
 // The two bold checks must flag what slop_check.py flags, and no more. Each expected result below

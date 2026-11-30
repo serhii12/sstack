@@ -11,7 +11,7 @@ The prototype is one HTML file, `prototypes/<name>/index.html`. Anyone can open 
 - "I want to try the API before I write it."
 - Any question where a person wants to press buttons and watch the state change.
 
-If the question is about what a screen looks like, use [UI.md](UI.md).
+If the question is about what a screen looks like, use `UI.md`.
 
 ## Steps
 

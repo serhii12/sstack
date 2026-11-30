@@ -630,6 +630,9 @@ export function lintStyle(rootArg) {
   const root = resolve(rootArg ?? ".");
   if (!existsSync(root) || !statSync(root).isDirectory()) throw new StyleLintError(`no directory at ${root}`);
   const files = listFiles(root);
+  if (files.length === 0) {
+    throw new StyleLintError(`no markdown files found under ${root} (checked skills/, templates/, evals/, docs/, README.md, CONVENTIONS.md, AGENTS.md). Fix: pass the repo root directory or add markdown files to check.`);
+  }
   const findings = [];
   let escapes = 0;
   for (const f of files) {
