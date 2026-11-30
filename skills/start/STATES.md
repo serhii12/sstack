@@ -11,8 +11,9 @@ In the States column, a word in backticks is stored in a file, a label or a line
 - Task name: the last part of the branch name, for example `user-auth-0816a` in `agent/user-auth-0816a`.
 - Acceptance check: one item under `## Acceptance checks` of a ticket. Its result is `pass`, `fail` or `untested`.
 - CI check: a check run or a commit status on the head commit at the git host.
-- Built: a local ticket with `Status: closed` and a `Built on branch` line, whose commit is not in `origin/main` and that has no `Merged` line.
-- Merged: GitHub shows the merge. For a local ticket, its built commit is in `origin/main`, or it has a line that starts with `Merged`.
+- Base ref: the ref of the default branch on `origin`. The scripts take the first of these refs that resolves to a commit: the target of `origin/HEAD`, `origin/main`, `origin/master`.
+- Built: a local ticket with `Status: closed` and a `Built on branch` line, whose commit is not in the base ref and that has no `Merged` line.
+- Merged: GitHub shows the merge. For a local ticket, its built commit is in the base ref, or it has a line that starts with `Merged`.
 - Fresh: the review ranges make one chain from the merge base of the pull request to the head. After the last reviewed commit, only text files under `.artifacts/` changed.
 
 ## Task stage
@@ -53,7 +54,7 @@ A `ready-for-agent` issue of `/triage` enters at in work. A hand-made change goe
 | Thing | States | Stored in | Moved by | Read by | Travels |
 | --- | --- | --- | --- | --- | --- |
 | Ticket status | `open`, `closed` | The `Status:` line of a local ticket, or the state of the issue | `/tickets` writes `open`. `/build` and `land-check.mjs close-ticket` write `closed`. The host closes an issue at the merge. | `build/scripts/ticket-ready.mjs`, with the words of `REPORT_STATUSES` in `triage/scripts/triage-check.mjs` | Tracker: yes. `.scratch/`: one machine. |
-| Ticket | blocked, ready, in work, built, merged | Worked out from the `Status:`, `Built on branch` and `Merged` lines, the branches and `origin/main` | The moves of the status, the branch and the merge | `build/scripts/ticket-ready.mjs`, `build/scripts/ticket-in-work.mjs` | As the status and the pushed branch do |
+| Ticket | blocked, ready, in work, built, merged | Worked out from the `Status:`, `Built on branch` and `Merged` lines, the branches and the base ref | The moves of the status, the branch and the merge | `build/scripts/ticket-ready.mjs`, `build/scripts/ticket-in-work.mjs` | As the status and the pushed branch do |
 | Review finding | `open`, `fixed`, `won't fix: <reason>` | `.artifacts/<task>/review.md`, committed on the task branch | The agent fixes. The user agrees to each `won't fix`. | `FINDING_STATES` in `land/scripts/land-check.mjs` | Yes, in git |
 | Finding severity | `high`, `medium`, `low` | The `Severity:` line of each finding | The reviewer | `SEVERITIES` in `land/scripts/land-check.mjs` | Yes, in git |
 | Review mode | `parallel subagents`, `same context (weaker)` | The `Mode:` line of the review file | The agent | No script. The pull request body shows it. | Yes, in git |

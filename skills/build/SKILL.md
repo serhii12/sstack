@@ -1,6 +1,6 @@
 ---
 name: build
-description: Build one ticket on its own branch, test first, then review, fix and report.
+description: Build one ticket on its own branch, test first. Then review it, fix the findings and report.
 argument-hint: "[ticket reference]"
 disable-model-invocation: true
 ---
@@ -8,6 +8,8 @@ disable-model-invocation: true
 # Build
 
 `build` is a typed workflow. It runs only when the user types `/build`. It builds one ticket that the team already decided. It does not reopen the plan.
+
+The base ref is the ref of the default branch on `origin`, for example `origin/main` or `origin/master`. Step 2, item 1 finds it. Each task branch starts from it.
 
 ## Important
 
@@ -24,7 +26,7 @@ disable-model-invocation: true
 1. Read the text after `/build`. If there is no text and this conversation holds no plan, ask one question: "Which ticket?" If nobody can answer, stop. Report that no ticket was named. One run builds one ticket.
 2. Read the `AGENTS.md` of the project. Its rules apply to every step below.
 3. If the user passes a ticket reference, fetch it from the issue tracker. State its title before you start. If the reference is ambiguous, ask. If nobody can answer, stop and list the matches. `docs/agents/tracker.md` says where the tracker is. If that file does not exist, tell the user to type `/setup` or to paste the ticket text. If the plan lives only in this conversation, build from that.
-4. Read the whole ticket and its spec now. Keep the text. For a local ticket, note its absolute path. A local ticket under `.scratch/` is not in `origin/main`, so another checkout of the repo does not have it.
+4. Read the whole ticket and its spec now. Keep the text. For a local ticket, note its absolute path. A local ticket under `.scratch/` is not in the base ref. Another checkout of the repo does not have it.
 5. Check the blockers. Read the `Blocked by:` line of the ticket. If it says `none`, go on. If not, follow [BLOCKERS.md](BLOCKERS.md). Every blocker must be closed before you go on, unless the user says to build anyway.
    Held by: skills/build/scripts/ticket-ready.mjs (local tickets only)
 6. Restate in two or three lines what you will build. Name the Acceptance checks that the work will meet. If the ticket will not fit in one context window, stop. Tell the user to split it with `/tickets`.
@@ -35,18 +37,18 @@ disable-model-invocation: true
 
 Never build in a checkout that another task uses. Two sessions in one checkout share one index and one HEAD, so commits can land on the wrong branch. Do not switch, stash, reset or clean that checkout. Never use `git stash`. All checkouts that share one `.git` folder share one stash. No fence yet
 
-1. Sync: `git fetch origin`.
+1. Sync: `git fetch origin`. Then find the base ref. Try three refs in this order: the ref that `git symbolic-ref --quiet --short refs/remotes/origin/HEAD` prints, `origin/main`, `origin/master`. The base ref is the first that `git rev-parse --verify --quiet <ref>` finds. No fence yet
 2. In-work check: from the project root, run `node .claude/skills/build/scripts/ticket-in-work.mjs <ticket path or task key>`. Item 4 says what the task key is. If it exits 1 and the user did not say "rebuild", stop now. Make no branch. Start your reply with `Cannot build <ticket>. This ticket is already in work.` Print the message of the script. Tell the user the two ways on. To finish the work on its branch, switch a clean checkout to that branch and type `/build <ticket>` there. To start again, type `/build <ticket> rebuild`. If the user said "rebuild", say in one line that the new branch leaves the old commits behind. Print the branches that the user can delete. Then go on with a new task name. Never reuse, change or delete the branch of another session. If it exits 2 or 3, say in the report that the check did not run. Held by: skills/build/scripts/ticket-in-work.mjs, tests/scripts/ticket-in-work.test.mjs
 3. Scope check: run `gh pr list`. Skim the changed files of the open pull requests with `gh pr diff <n> --name-only`. For shared files, read the overlapping diffs. Independent edits can go ahead. Ask for direction in three cases. The changes conflict in behavior. The changes need the unfinished work of another task. The changes have no clear owner. If nobody can answer, stop and report. If `gh` does not run or the host is not GitHub, use the pull request tools of that host. If there are none, report that the scope check did not run. Then go on.
 4. Find the task key. The key of a local ticket is its file name with no number and no extension, for example `user-auth`. The key of a tracker ticket is `issue-<number>`. Item 5 sets the task name. `peer-review`, `prove` and `land` find the same name from the branch.
-5. Read the checkout: run `git status --short --untracked-files=all`, `git branch --show-current` and `git rev-list --count origin/main..HEAD`. Do the first case that fits. No fence yet
-   - `origin/main` does not exist: stop as blocked. Each task branch starts from `origin/main`.
+5. Read the checkout: run `git status --short --untracked-files=all`, `git branch --show-current` and `git rev-list --count <base ref>..HEAD`. Do the first case that fits. No fence yet
+   - Item 1 found no base ref: stop as blocked. Each task branch starts from the base ref. Give the user the fix: `git fetch origin`, then `git remote set-head origin --auto`.
    - `git status` lists a change: the checkout holds work that is not yours. Stop as blocked. Files under `.scratch/` and untracked files under `.artifacts/*/evidence/` do not count. They are local tickets and the evidence of earlier tasks.
-   - HEAD is on `main`, `master` or the default branch, or HEAD is detached: make a new branch. Its task name is the key plus a short suffix with a digit, for example `user-auth-0816a`. Run `git switch --no-track -c agent/<task-name> origin/main`. If the name exists, pick a new suffix. Never force or reuse.
+   - HEAD is on `main`, `master` or the default branch, or HEAD is detached: make a new branch. Its task name is the key plus a short suffix with a digit, for example `user-auth-0816a`. Run `git switch --no-track -c agent/<task-name> <base ref>`. If the name exists, pick a new suffix. Never force or reuse.
    - The in-work check said that this checkout matches the ticket: keep the branch. Its commits are earlier work on this ticket.
    - The count is 0, and `.artifacts/` has no folder with the task name of this branch: keep the branch. The agent tool or a runner made it for this session. Do not make a second branch. A merged task branch can also count 0, but it has that folder.
    - Any other branch holds the commits of another task. Stop as blocked.
-   When you keep a branch, the task name is the branch name after its last `/`. A name with no `/` is the task name as a whole, for example `worktree-user-auth`. If the count is 0 and `git rev-list --count HEAD..origin/main` is not 0, run `git merge --ff-only origin/main`.
+   When you keep a branch, the task name is the branch name after its last `/`. A name with no `/` is the task name as a whole, for example `worktree-user-auth`. If the count is 0 and `git rev-list --count HEAD..<base ref>` is not 0, run `git merge --ff-only <base ref>`.
    To stop as blocked, start your reply with `Cannot build <ticket>. Blocked: <why>.` Name the checkout path, the branch and what you found. Change no file and no branch.
 6. Push the task branch once: `git push -u origin <branch>`. The in-work check on another machine sees only pushed branches. If the repo has no `origin` remote, or the push fails, say so in the report and go on. No fence yet
 7. `git branch --show-current` must print the task branch. If it prints `main`, stop. Never use `git checkout <branch>` to make or change a branch. Make sure that the runtime version fits the repo. If the checks need dependencies, install them in this checkout.
@@ -81,7 +83,7 @@ If the range is empty, `peer-review` stops. Held by: skills/peer-review/scripts/
 
 Load the agent skill `peer-review`. Give it these items. Then it does not need to ask:
 
-- the base `origin/main`
+- the base ref from step 2
 - the task name from step 2, so the file is `.artifacts/<task-name>/review.md`
 - the full text of the ticket, and of the spec if there is one
 - the agreed test boundaries, or "none agreed"
@@ -113,11 +115,14 @@ A local ticket has no pull request, so nothing else closes it. An open ticket bl
 - The user can make a decision during the build that changes the spec. Then add it with the date under `## Comments` of the ticket and of the spec. A later ticket then reads it.
 No fence yet
 
+Before you write the report, run `git diff --shortstat <base ref>...HEAD`. Put its output on the `Size:` line. A person judges the size. No fence yet
+
 Write the report in this exact form:
 ```markdown
 ## Build report: <ticket title>
 Checkout: <path>   Branch: <branch>
 Commits: <short sha> <subject> (one per line)
+Size: <output of git diff --shortstat>
 Failing test first: <test>. Failed with: <message>. Passes now: yes | no
 Boundary chosen by build: <interface> (or "none, the ticket named them")
 Acceptance checks: <check>: pass | fail | untested (one per line)
@@ -134,6 +139,6 @@ Ticket: closed in <path> | issue #<n>, open, closes when the pull request merges
 
 Tell the user to type `/land` next, in this checkout. It pushes the branch and opens the pull request with the evidence. Then it waits for the checks and merges through the merge gate. If the user asked `build` for a pull request, say that `/land` opens it. `build` opens no pull request. Never push to `main`. Held by: hooks/guard-git.mjs
 
-After the merge, the user can type `/build <next ticket>` in a fresh session. If this session was harder than it needed to be, tell the user to type `/retro` first. The next task branch starts from `origin/main`. If the next ticket needs this work, it must merge first.
+After the merge, the user can type `/build <next ticket>` in a fresh session. If this session was harder than it needed to be, tell the user to type `/retro` first. The next task branch starts from the base ref. If the next ticket needs this work, it must merge first.
 
 `build` never runs another typed workflow. It tells the user the next command to type. No fence yet

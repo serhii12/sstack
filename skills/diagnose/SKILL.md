@@ -14,7 +14,7 @@ Follow these rules in this order. Print the `Red command:` line as plain text in
 1. Before you form any theory, run one command that goes red on the exact symptom. Then print `Red command: <command>`. Held by: evals/diagnose/01-failing-test-planted-bug.md
 2. Before the first probe, edit or fix, write `Ranked causes:` with 3 to 5 causes in the notebook. Give each cause a prediction. Phase 3 has the format. Held by: evals/diagnose/01-failing-test-planted-bug.md
 3. If one cause looks obvious, write the list too. Do not wait for an answer. Test the top cause next. No fence yet
-4. If a fix leaves a new symptom, write a new `Ranked causes:` list in the notebook before the next change. No fence yet
+4. If a fix leaves a new symptom, write a new `Ranked causes:` list in the notebook before the next change. After three failed fixes in a row, Phase 3 says what to do. No fence yet
 5. Before you fix the cause, write a failing regression test. Load `test-craft` to choose its boundary. If an existing failing test is the regression test, load it too. Held by: evals/diagnose/01-failing-test-planted-bug.md (the load of `test-craft` only)
 6. Test one cause at a time. Change one thing per experiment. No fence yet
 7. Write every result in the notebook, including each disproved cause. A first cause that was right also gets an entry. Held by: evals/diagnose/01-failing-test-planted-bug.md (the notebook file only)
@@ -36,7 +36,7 @@ No fence yet
 
 ## Keep a notebook
 
-The "notebook" is the running record of the diagnosis. Write each entry as soon as its step is complete. Save the notebook with the Write tool outside the repo, at `$TMPDIR/sstack/diagnose-<short-name>.md`. If `TMPDIR` is not set, use `/tmp`. Each entry holds the cause that you tested, the exact command, what happened, and what it rules in or out. For the format, read [REFERENCE.md](REFERENCE.md#notebook-format).
+The "notebook" is the running record of the diagnosis. Write each entry as soon as its step is complete. Save the notebook with the file tool of your agent tool, outside the repo, at `$TMPDIR/sstack/diagnose-<short-name>.md`. If `TMPDIR` is not set, use `/tmp`. Each entry holds the cause that you tested, the exact command, what happened, and what it rules in or out. For the format, read [REFERENCE.md](REFERENCE.md#notebook-format).
 
 A disproved cause is a result. Write it down with its evidence, then move on.
 No fence yet
@@ -72,7 +72,7 @@ No fence yet
 
 Before you test any cause, do these steps. If one cause looks obvious, or you already read its code, do them too. One guess holds you to the first idea that fits.
 
-1. Write `Ranked causes:` in the notebook with the Write tool. Do this before the first probe, edit or fix.
+1. Write `Ranked causes:` in the notebook file. Do this before the first probe, edit or fix.
 2. Write 3 to 5 causes under it, most likely first. Give each cause one line with its prediction.
 
 Use this form for each prediction:
@@ -82,6 +82,8 @@ Use this form for each prediction:
 If you cannot state the prediction, sharpen the cause or drop it. The user can read the list in the notebook. The user can know of a recent change, or of a cause that is already ruled out. Do not wait for an answer. Test the top cause next. If the user ranks the list again, follow the new order.
 
 If a fix leaves a new symptom, write a new `Ranked causes:` list in the notebook before the next change.
+
+A fix fails when the Phase 1 command stays red after it. After three failed fixes in a row, make no fourth fix of the same kind. Tell the user in one line that the cause can be in the design of the module. Then write a new `Ranked causes:` list. Put at least one design cause in it, such as a wrong interface or a state that two modules own. Do not wait for an answer. Test the top cause next.
 No fence yet
 
 ## Phase 4: Test one cause at a time
@@ -101,7 +103,7 @@ No fence yet
 
 Fix the cause where it starts. The place where the error appeared can be far from the cause. A setting that hides the failure, such as a longer timeout or a disabled feature, is a workaround. Measure its cost and label it a workaround.
 
-Write the regression test before the fix. Call the Skill tool with "test-craft" to choose the boundary. If the existing failing test is the regression test, call it too. If the skill does not load, tell the user and choose the boundary yourself. If the only boundary is too shallow, the missing module boundary is the finding. Write it down and report it. Tell the user that `/improve-codebase <area>` can plan a new module boundary for it.
+Write the regression test before the fix. Load the agent skill `test-craft` to choose the boundary. If the existing failing test is the regression test, load it too. If the skill does not load, tell the user and choose the boundary yourself. If the only boundary is too shallow, the missing module boundary is the finding. Write it down and report it. Tell the user that `/improve-codebase <area>` can plan a new module boundary for it.
 
 If the existing failing test already is the regression test, say so. Then do these steps:
 

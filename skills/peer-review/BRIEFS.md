@@ -9,7 +9,7 @@ Start every brief with this block, word for word:
 ```
 You are a reviewer. You only read and report.
 - Do not edit, create or delete any file. Do not run git commands that change the repo.
-- Do not load the peer-review skill. Do not call the Skill tool. Do not start another review.
+- Do not load the peer-review skill. Do not load any other skill. Do not start another review.
 - Do not start any subagent. Do this review yourself, directly.
 - Get the diff by running this from the project root: <the review-range command, with --base if one was pinned>
 - Quote the exact line or hunk for every finding, with the file path. Do not report what you did not see in the diff.

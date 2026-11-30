@@ -1,6 +1,6 @@
 # Generated from SKILL.md by scripts/openai-yaml.mjs. Do not edit. Run: bun run gen:codex
 interface:
   display_name: "start"
-  short_description: "Sorts a task by type, records its evidence level"
+  short_description: "Sorts a task by type and names the next command to type"
 policy:
   allow_implicit_invocation: false

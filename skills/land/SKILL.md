@@ -1,6 +1,6 @@
 ---
 name: land
-description: Push a finished ticket branch, open its pull request, wait for the checks, and merge it when the merge check passes.
+description: Push a finished ticket branch and open its pull request. Then wait for the checks, and merge it when the merge check passes.
 argument-hint: "[ticket path or issue number, or: <pull request number> merge it]"
 disable-model-invocation: true
 ---
