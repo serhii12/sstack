@@ -2,10 +2,11 @@ import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import * as landEvidence from "../../skills/land/scripts/land-evidence.mjs";
 import { safeCell, safeText, altText, encodeSegment, main, mediaUrl, parseRemoteUrl, validTask } from "../../skills/land/scripts/land-evidence.mjs";
 
 // Keep the user's git config out of the tests. Each repo sets its own identity.
@@ -18,6 +19,7 @@ const SCRIPT = join(HERE, "..", "..", "skills", "land", "scripts", "land-evidenc
 // A valid 1x1 PNG.
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==", "base64");
 const MP4 = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from("ftypisom"), Buffer.alloc(40, 7)]);
+const WEBM = Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.alloc(20, 1)]);
 const JPG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(20, 1)]);
 const GIF = Buffer.concat([Buffer.from("GIF89a"), Buffer.alloc(20, 1)]);
 const WEBP = Buffer.concat([Buffer.from("RIFF"), Buffer.from([20, 0, 0, 0]), Buffer.from("WEBPVP8 "), Buffer.alloc(12, 1)]);
@@ -531,7 +533,7 @@ const ODD_NAMES = [
 ];
 for (const name of ODD_NAMES) {
   test(`odd file name ${JSON.stringify(name)}: one link per line, the origin host, and a URL that round-trips to the path`, { timeout: 120000 }, () => {
-    const fx = fixture({ files: { [name]: name.endsWith(".webp") ? WEBP : PNG }, originUrl: "https://github.com/o/r.git" });
+    const fx = fixture({ files: { [name]: name.endsWith(".webp") ? WEBP : name.endsWith(".mp4") ? MP4 : PNG }, originUrl: "https://github.com/o/r.git" });
     const r = go(fx);
     assert.equal(r.code, 0, `${JSON.stringify(name)}: ${r.err.join("\n")}`);
     const tip = remoteTip(fx);
@@ -696,18 +698,26 @@ test("a path with a .git part in any letter case is refused with 41", { timeout:
   assert.equal(go(ok).code, 0);
 });
 
-test("an image whose bytes do not match its extension is refused with 41, other extensions are not checked", { timeout: 120000 }, () => {
+test("an image or video whose bytes do not match its extension is refused with 41, other extensions are not checked", { timeout: 120000 }, () => {
   const text = Buffer.from("secret text\n");
   for (const name of ["secret.png", "secret.jpg", "secret.jpeg", "secret.gif", "secret.webp", "SECRET.PNG"]) {
     const fx = fixture({ files: { [name]: text } });
     const r = assertRefused(fx, 41);
     assert.match(r.err[0], new RegExp(`is not a ${name.split(".").pop().toLowerCase()} image`), name);
   }
-  // A RIFF file that is not WEBP, a PNG with a bad tail of the signature, and a JPEG signature in a png.
+  for (const name of ["secret.mp4", "SECRET.MP4", "secret.webm", "SECRET.WEBM"]) {
+    const fx = fixture({ files: { [name]: text } });
+    const r = assertRefused(fx, 41);
+    assert.match(r.err[0], new RegExp(`is not a ${name.split(".").pop().toLowerCase()} (?:image or )?video`), name);
+  }
+  // A RIFF file that is not WEBP, a PNG with a bad tail of the signature, a JPEG signature in a png, and bad mp4/webm bytes.
   assertRefused(fixture({ files: { "a.webp": Buffer.concat([Buffer.from("RIFF"), Buffer.alloc(4), Buffer.from("WAVEfmt ")]) } }), 41);
   assertRefused(fixture({ files: { "a.png": Buffer.concat([PNG.subarray(0, 7), Buffer.from([0x0b]), PNG.subarray(8)]) } }), 41);
   assertRefused(fixture({ files: { "a.png": JPG } }), 41);
-  for (const [name, bytes] of [["a.png", PNG], ["a.jpg", JPG], ["a.jpeg", JPG], ["a.gif", GIF], ["b.gif", Buffer.concat([Buffer.from("GIF87a"), Buffer.alloc(9, 1)])], ["a.webp", WEBP], ["a.mp4", Buffer.from("not a video")], ["a.svg", Buffer.from("x")], ["a.txt", Buffer.from("x")]]) {
+  assertRefused(fixture({ files: { "a.mp4": Buffer.from("ftypisom") } }), 41);
+  assertRefused(fixture({ files: { "a.mp4": PNG } }), 41);
+  assertRefused(fixture({ files: { "a.webm": MP4 } }), 41);
+  for (const [name, bytes] of [["a.png", PNG], ["a.jpg", JPG], ["a.jpeg", JPG], ["a.gif", GIF], ["b.gif", Buffer.concat([Buffer.from("GIF87a"), Buffer.alloc(9, 1)])], ["a.webp", WEBP], ["a.mp4", MP4], ["a.webm", WEBM], ["a.svg", Buffer.from("x")], ["a.txt", Buffer.from("x")]]) {
     const fx = fixture({ files: { [name]: bytes } });
     assert.equal(go(fx).code, 0, name);
   }
@@ -722,4 +732,248 @@ test("a task named HEAD gives the branch evidence/HEAD and harms nothing", { tim
   assert.equal(g(fx.origin, "for-each-ref", "--format=%(refname)", "refs/heads/evidence"), "refs/heads/evidence/HEAD");
   assert.equal(g(fx.origin, "symbolic-ref", "HEAD"), "refs/heads/main");
   assert.deepEqual(stateOf(fx.root), before);
+});
+
+// ---------- before/after side-by-side tables ----------
+
+test("before/after pairing by (viewport, scheme) emits a side-by-side Before/After table", { timeout: 120000 }, () => {
+  const files = {
+    "screenshots/before-mobile.png": PNG,
+    "screenshots/before-desktop.png": PNG,
+    "screenshots/after-desktop.png": PNG,
+    "screenshots/after-mobile.png": PNG,
+  };
+  const fx = fixture({
+    files,
+    originUrl: "https://github.com/o/r.git",
+    index: {
+      checks: [{
+        check: "Layout matches mobile and desktop",
+        status: "pass",
+        evidence: [
+          { path: "screenshots/before-mobile.png", sha256: sha(PNG), phase: "before", viewport: "375x812", scheme: "light" },
+          { path: "screenshots/before-desktop.png", sha256: sha(PNG), phase: "before", viewport: "1280x800", scheme: "dark" },
+          { path: "screenshots/after-desktop.png", sha256: sha(PNG), phase: "after", viewport: "1280x800", scheme: "dark" },
+          { path: "screenshots/after-mobile.png", sha256: sha(PNG), phase: "after", viewport: "375x812", scheme: "light" },
+        ],
+      }],
+    },
+  });
+  const r = go(fx);
+  assert.equal(r.code, 0, r.err.join("\n"));
+  const tip = remoteTip(fx);
+  const img = (p) => `![${p}](https://github.com/o/r/blob/${tip}/${p}?raw=true)`;
+  const text = r.out.join("\n");
+  assert.ok(text.includes("| Before | After |"), text);
+  assert.ok(text.includes(`| ${img("screenshots/before-mobile.png")} | ${img("screenshots/after-mobile.png")} |`), text);
+  assert.ok(text.includes(`| ${img("screenshots/before-desktop.png")} | ${img("screenshots/after-desktop.png")} |`), text);
+  // Paired images are not repeated as standalone captions below the table.
+  assert.ok(!text.includes("screenshots/before-mobile.png. Check:"), text);
+  assert.ok(!text.includes("screenshots/after-mobile.png. Check:"), text);
+});
+
+test("before/after pairing falls back to stem after before-/after-, then index order, and sorts unpaired before images before after", { timeout: 120000 }, () => {
+  const files = {
+    "screenshots/before-alpha.png": PNG,
+    "screenshots/before-beta.png": PNG,
+    "screenshots/after-beta.png": PNG,
+    "screenshots/after-alpha.png": PNG,
+    "screenshots/first-old.png": PNG,
+    "screenshots/second-old.png": PNG,
+    "screenshots/first-new.png": PNG,
+    "screenshots/z-unpaired-before.png": PNG,
+    "screenshots/a-unpaired-after.png": PNG,
+  };
+  const fx = fixture({
+    files,
+    originUrl: "https://github.com/o/r.git",
+    index: {
+      checks: [
+        {
+          check: "Stem match",
+          status: "pass",
+          evidence: [
+            { path: "screenshots/before-alpha.png", phase: "before" },
+            { path: "screenshots/before-beta.png", phase: "before" },
+            { path: "screenshots/after-beta.png", phase: "after" },
+            { path: "screenshots/after-alpha.png", phase: "after" },
+          ],
+        },
+        {
+          check: "Index fallback with leftover before",
+          status: "pass",
+          evidence: [
+            { path: "screenshots/first-old.png", phase: "before" },
+            { path: "screenshots/second-old.png", phase: "before" },
+            { path: "screenshots/first-new.png", phase: "after" },
+          ],
+        },
+        {
+          check: "Unpaired after only",
+          status: "pass",
+          evidence: [{ path: "screenshots/a-unpaired-after.png", phase: "after" }],
+        },
+        {
+          check: "Unpaired before only",
+          status: "pass",
+          evidence: [{ path: "screenshots/z-unpaired-before.png", phase: "before" }],
+        },
+      ],
+    },
+  });
+  const r = go(fx);
+  assert.equal(r.code, 0, r.err.join("\n"));
+  const tip = remoteTip(fx);
+  const img = (p) => `![${p}](https://github.com/o/r/blob/${tip}/${p}?raw=true)`;
+  const text = r.out.join("\n");
+  assert.ok(text.includes(`| ${img("screenshots/before-alpha.png")} | ${img("screenshots/after-alpha.png")} |`), text);
+  assert.ok(text.includes(`| ${img("screenshots/before-beta.png")} | ${img("screenshots/after-beta.png")} |`), text);
+  assert.ok(text.includes(`| ${img("screenshots/first-old.png")} | ${img("screenshots/first-new.png")} |`), text);
+  // Unpaired before images (second-old.png, z-unpaired-before.png) must appear before unpaired after image (a-unpaired-after.png).
+  const idxSecondOld = text.indexOf("screenshots/second-old.png. Check:");
+  const idxZBefore = text.indexOf("screenshots/z-unpaired-before.png. Check:");
+  const idxAAfter = text.indexOf("screenshots/a-unpaired-after.png. Check:");
+  assert.ok(idxSecondOld !== -1 && idxZBefore !== -1 && idxAAfter !== -1, text);
+  assert.ok(idxSecondOld < idxAAfter && idxZBefore < idxAAfter, text);
+});
+
+// ---------- marker upsert helper & CLI ----------
+
+test("upsertEvidenceBlock replaces only content between markers, preserving human text outside", { timeout: 120000 }, () => {
+  assert.equal(typeof landEvidence.upsertEvidenceBlock, "function");
+  const existing = [
+    "## Problem",
+    "Human note before.",
+    "",
+    "## How it was proven",
+    "<!-- sstack:evidence:start -->",
+    "old evidence line",
+    "<!-- sstack:evidence:end -->",
+    "",
+    "## Review",
+    "Human note after.",
+    "",
+  ].join("\n");
+  const updated = landEvidence.upsertEvidenceBlock(existing, "new table\n![a.png](https://github.com/o/r/blob/abc/a.png?raw=true)");
+  assert.equal(updated, [
+    "## Problem",
+    "Human note before.",
+    "",
+    "## How it was proven",
+    "<!-- sstack:evidence:start -->",
+    "new table",
+    "![a.png](https://github.com/o/r/blob/abc/a.png?raw=true)",
+    "<!-- sstack:evidence:end -->",
+    "",
+    "## Review",
+    "Human note after.",
+    "",
+  ].join("\n"));
+  // Idempotent on second run.
+  assert.equal(landEvidence.upsertEvidenceBlock(updated, "new table\n![a.png](https://github.com/o/r/blob/abc/a.png?raw=true)"), updated);
+});
+
+test("upsertEvidenceBlock appends marker-wrapped block when no markers exist", { timeout: 120000 }, () => {
+  assert.equal(typeof landEvidence.upsertEvidenceBlock, "function");
+  const existing = "## Problem\nFix cart total.\n";
+  const updated = landEvidence.upsertEvidenceBlock(existing, "Evidence table here.");
+  assert.equal(updated, [
+    "## Problem",
+    "Fix cart total.",
+    "",
+    "<!-- sstack:evidence:start -->",
+    "Evidence table here.",
+    "<!-- sstack:evidence:end -->",
+    "",
+  ].join("\n"));
+  assert.equal(landEvidence.upsertEvidenceBlock("", "Only evidence."), "<!-- sstack:evidence:start -->\nOnly evidence.\n<!-- sstack:evidence:end -->\n");
+});
+
+test("upsertEvidenceBlock throws on malformed markers (single, inverted, duplicate)", { timeout: 120000 }, () => {
+  assert.equal(typeof landEvidence.upsertEvidenceBlock, "function");
+  const S = "<!-- sstack:evidence:start -->";
+  const E = "<!-- sstack:evidence:end -->";
+  for (const bad of [
+    `before\n${S}\nmissing end`,
+    `before\n${E}\nmissing start`,
+    `before\n${E}\nmiddle\n${S}\nafter`,
+    `${S}\na\n${S}\nb\n${E}`,
+    `${S}\na\n${E}\nb\n${E}`,
+    `${S}\na\n${E}\n${S}\nb\n${E}`,
+  ]) {
+    assert.throws(() => landEvidence.upsertEvidenceBlock(bad, "new"), /marker/i, bad);
+  }
+});
+
+test("CLI upsert-body accepts raw Markdown, gh pr view JSON, stdin, and refuses malformed markers without clobbering --out", { timeout: 120000 }, () => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "land-evidence-upsert-")));
+  tmps.push(dir);
+  const blockFile = join(dir, "block.md");
+  writeFileSync(blockFile, "Updated evidence block.\n");
+
+  // 1. Raw Markdown file -> --out file.
+  const mdFile = join(dir, "body.md");
+  const outFile = join(dir, "out.md");
+  writeFileSync(mdFile, "## Problem\nKeep me.\n\n<!-- sstack:evidence:start -->\nold\n<!-- sstack:evidence:end -->\n\n## Tail\nKeep tail.\n");
+  const r1 = run(["upsert-body", "--existing", mdFile, "--block", blockFile, "--out", outFile]);
+  assert.equal(r1.code, 0, r1.err.join("\n"));
+  assert.equal(readFileSync(outFile, "utf8"), "## Problem\nKeep me.\n\n<!-- sstack:evidence:start -->\nUpdated evidence block.\n<!-- sstack:evidence:end -->\n\n## Tail\nKeep tail.\n");
+
+  // 2. gh pr view --json body JSON shape (matching evals/land/bin/gh and real gh) piped via stdin (--existing -).
+  const ghJson = JSON.stringify({
+    number: 7, url: "https://github.com/acme/cart/pull/7", state: "OPEN",
+    body: "Intro.\n\n<!-- sstack:evidence:start -->\nstale\n<!-- sstack:evidence:end -->\n\nOutro.\n",
+    autoMergeRequest: null,
+  });
+  const out2 = join(dir, "out2.md");
+  const r2 = spawnSync(process.execPath, [SCRIPT, "upsert-body", "--existing", "-", "--block", blockFile, "--out", out2], { encoding: "utf8", input: ghJson });
+  assert.equal(r2.status, 0, r2.stderr);
+  assert.equal(readFileSync(out2, "utf8"), "Intro.\n\n<!-- sstack:evidence:start -->\nUpdated evidence block.\n<!-- sstack:evidence:end -->\n\nOutro.\n");
+
+  // 2b. Minimal `gh pr view --json body` output without --out prints updated body to stdout.
+  const r2b = run(["upsert-body", "--existing", "-", "--block", blockFile], { stdin: JSON.stringify({ body: "Human text.\n" }) });
+  assert.equal(r2b.code, 0, r2b.err.join("\n"));
+  assert.equal(r2b.out.join("\n"), "Human text.\n\n<!-- sstack:evidence:start -->\nUpdated evidence block.\n<!-- sstack:evidence:end -->");
+
+  // 3. Malformed markers exit non-zero cleanly and do NOT clobber --out.
+  const badFile = join(dir, "bad.md");
+  const sentinel = join(dir, "sentinel.md");
+  writeFileSync(badFile, "<!-- sstack:evidence:start -->\nno closing marker\n");
+  writeFileSync(sentinel, "DO NOT CLOBBER\n");
+  const r3 = run(["upsert-body", "--existing", badFile, "--block", blockFile, "--out", sentinel]);
+  assert.notEqual(r3.code, 0);
+  assertFailForm(r3, 40);
+  assert.equal(readFileSync(sentinel, "utf8"), "DO NOT CLOBBER\n", "must not clobber --out on malformed markers");
+
+  // 4. Usage errors on upsert-body exit 2.
+  assertFailForm(run(["upsert-body"]), 2);
+  assertFailForm(run(["upsert-body", "--existing", "-", "--block", "-"]), 2);
+  assertFailForm(run(["upsert-body", "--existing", mdFile, "--bogus"]), 2);
+
+  // 5. Empty existing body input (e.g. failed gh pr view pipe) exits 40 and never clobbers --out.
+  const emptyOut = join(dir, "empty-out.md");
+  writeFileSync(emptyOut, "KEEP EXISTING\n");
+  const r5 = run(["upsert-body", "--existing", "-", "--block", blockFile, "--out", emptyOut], { stdin: "" });
+  assertFailForm(r5, 40);
+  assert.equal(readFileSync(emptyOut, "utf8"), "KEEP EXISTING\n");
+
+  // 6. Symlink --out target is refused with exit 41 and target is untouched.
+  const secretTarget = join(dir, "secret.txt");
+  const linkOut = join(dir, "link-out.md");
+  writeFileSync(secretTarget, "DO NOT OVERWRITE\n");
+  symlinkSync(secretTarget, linkOut);
+  const r6 = run(["upsert-body", "--existing", mdFile, "--block", blockFile, "--out", linkOut]);
+  assertFailForm(r6, 41);
+  assert.equal(readFileSync(secretTarget, "utf8"), "DO NOT OVERWRITE\n");
+
+  // 7. CRLF GitHub PR body appends cleanly without trailing CR corruption.
+  const crlf = "## Problem\r\nFix cart.  \r\n\r\n";
+  assert.equal(
+    landEvidence.upsertEvidenceBlock(crlf, "line 1\nline 2"),
+    "## Problem\r\nFix cart.\r\n\r\n<!-- sstack:evidence:start -->\r\nline 1\r\nline 2\r\n<!-- sstack:evidence:end -->\r\n",
+  );
+
+  // 8. Truncated 10-byte .mp4 (missing 4-byte major brand) fails magicOk.
+  assert.equal(landEvidence.magicOk(".mp4", Buffer.from("\x00\x00\x00\x18ftypis")), false);
+  assert.equal(landEvidence.magicOk(".mp4", Buffer.from("\x00\x00\x00\x18ftypisom")), true);
 });

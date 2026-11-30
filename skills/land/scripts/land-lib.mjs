@@ -501,7 +501,7 @@ export function restList(fetcher, path, { key = null, maxPages = MAX_PAGES } = {
 }
 
 export const THREADS_QUERY =
-  "query($owner:String!,$name:String!,$number:Int!,$cursor:String){repository(owner:$owner,name:$name){pullRequest(number:$number){reviewThreads(first:100,after:$cursor){pageInfo{hasNextPage endCursor}nodes{id isResolved isOutdated path line}}}}}";
+  "query($owner:String!,$name:String!,$number:Int!,$cursor:String){repository(owner:$owner,name:$name){pullRequest(number:$number){reviewThreads(first:100,after:$cursor){pageInfo{hasNextPage endCursor}nodes{id isResolved isOutdated path line originalLine comments(first:1){nodes{author{login}}}}}}}}";
 
 /** Read every review thread through GraphQL, page by page. */
 export function reviewThreads(fetcher, owner, name, number, { maxPages = MAX_PAGES } = {}) {

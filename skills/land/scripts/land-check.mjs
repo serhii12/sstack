@@ -501,7 +501,20 @@ export function decide(state, { review = { state: "missing" }, branch = null, ow
   // 19: threads.
   const threads = Array.isArray(state.threads) ? state.threads : [];
   const open = threads.filter((t) => !t?.isResolved && !(config.ignoreOutdatedThreads && t?.isOutdated));
-  if (open.length) fail(EXIT.unresolvedThreads, `${open.length} review thread(s) are unresolved`, "stop and report them. A person resolves them or says what to change");
+  if (open.length) {
+    const shown = open.slice(0, 5).map((t) => {
+      const hasPath = typeof t?.path === "string" && t.path !== "";
+      const rawLine = t?.line ?? t?.originalLine;
+      const line = Number.isInteger(rawLine) ? rawLine : null;
+      const login = t?.comments?.nodes?.[0]?.author?.login;
+      const author = typeof login === "string" && login !== "" ? login : null;
+      if (!hasPath && line === null && !author) return null;
+      const where = hasPath ? quoteName(t.path) : '"(no path)"';
+      return `${where}${line !== null ? `:${line}` : ""}${author ? ` by ${quoteName(author)}` : ""}`;
+    }).filter(Boolean);
+    const detail = shown.length ? `: ${shown.join(", ")}${open.length > 5 ? ", more" : ""}` : "";
+    fail(EXIT.unresolvedThreads, `${open.length} review thread(s) are unresolved${detail}`, "stop and report them. A person resolves them or says what to change");
+  }
   // 20: review evidence. REVIEW_STATES has one row per state.
   const rv = review ?? { state: "missing" };
   const row = REVIEW_STATES[rv.state] ?? REVIEW_STATES.unknown;
