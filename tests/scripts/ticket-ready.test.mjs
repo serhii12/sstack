@@ -5,7 +5,7 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync, 
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { checkTicket, parseBlockedBy, parseBuilt, parseStatus, saysMerged, EXIT } from "../../skills/build/scripts/ticket-ready.mjs";
+import { BASES_TRIED, baseRef, checkTicket, parseBlockedBy, parseBuilt, parseStatus, saysMerged, EXIT } from "../../skills/build/scripts/ticket-ready.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SCRIPT = join(HERE, "..", "..", "skills", "build", "scripts", "ticket-ready.mjs");
@@ -253,25 +253,30 @@ function git(cwd, ...args) {
   return r.stdout.trim();
 }
 
-/** A repo with a bare origin, `main` pushed, a built branch `agent/one-1a` that is not merged, and two local tickets. */
-function withBuiltBlocker(fn, { closeLine } = {}) {
+/**
+ * A repo with a bare origin, `branch` pushed, a built branch `agent/one-1a` that is not merged, and two local tickets.
+ * With `remote: false` the repo has no origin.
+ */
+function withBuiltBlocker(fn, { closeLine, branch = "main", remote = true } = {}) {
   const root = mkdtempSync(join(tmpdir(), "ticket-ready-git-"));
   try {
     const origin = join(root, "origin.git");
     const repo = join(root, "repo");
-    spawnSync("git", ["init", "-q", "--bare", "-b", "main", origin]);
-    spawnSync("git", ["init", "-q", "-b", "main", repo]);
+    if (remote) spawnSync("git", ["init", "-q", "--bare", "-b", branch, origin]);
+    spawnSync("git", ["init", "-q", "-b", branch, repo]);
     writeFileSync(join(repo, "a.txt"), "a\n");
     git(repo, "add", "a.txt");
     git(repo, "commit", "-q", "-m", "base");
-    git(repo, "remote", "add", "origin", origin);
-    git(repo, "push", "-q", "origin", "main");
+    if (remote) {
+      git(repo, "remote", "add", "origin", origin);
+      git(repo, "push", "-q", "origin", branch);
+    }
     git(repo, "switch", "-q", "-c", "agent/one-1a");
     writeFileSync(join(repo, "b.txt"), "b\n");
     git(repo, "add", "b.txt");
     git(repo, "commit", "-q", "-m", "ticket one");
     const sha = git(repo, "rev-parse", "--short", "HEAD");
-    git(repo, "switch", "-q", "main");
+    git(repo, "switch", "-q", branch);
     const tickets = join(repo, ".scratch", "f", "tickets");
     mkdirSync(tickets, { recursive: true });
     const line = (closeLine ?? "Built on branch agent/one-1a, last commit <sha>. Merge the branch before you build a ticket that this one blocks.").replace("<sha>", sha);
@@ -327,6 +332,84 @@ test("exit 1: the built commit is unknown to git, and the message says that git 
     assert.match(r.err, /git cannot tell if that commit is in `origin\/main`/);
     assertMessageForm(r.err);
   }, { closeLine: "Built on branch agent/gone-9z, last commit 0000000. Merge the branch first." });
+});
+
+// ---- the base ref is the default branch of origin, with no built-in name ----
+
+/** Merge the built branch into `branch`, push it and fetch. */
+function mergeAndFetch(repo, branch) {
+  git(repo, "merge", "-q", "--no-ff", "-m", "merge one", "agent/one-1a");
+  git(repo, "push", "-q", "origin", branch);
+  git(repo, "fetch", "-q", "origin");
+}
+
+test("a repo with only origin/master: the check uses origin/master and names it", () => {
+  withBuiltBlocker(({ ticket, sha }) => {
+    const r = run([ticket]);
+    assert.equal(r.code, 1);
+    assert.match(r.err, new RegExp(`at commit ${sha}, but that commit is not in \`origin/master\``));
+    assert.match(r.err, /Fix: merge agent\/one-1a into master, run `git fetch origin`/);
+    assert.doesNotMatch(r.err, /origin\/main|into main/);
+    assertMessageForm(r.err);
+  }, { branch: "master" });
+  withBuiltBlocker(({ repo, ticket }) => {
+    mergeAndFetch(repo, "master");
+    const r = run([ticket]);
+    assert.equal(r.code, 0, r.err);
+    assert.match(r.out, /1 blocker\(s\) closed/);
+  }, { branch: "master" });
+});
+
+test("origin/HEAD that points to origin/trunk wins over a stale origin/main", () => {
+  withBuiltBlocker(({ repo, ticket, sha }) => {
+    // A stale origin/main at the first commit, which does not hold the built commit.
+    git(repo, "push", "-q", "origin", "trunk:refs/heads/main");
+    git(repo, "fetch", "-q", "origin");
+    git(repo, "remote", "set-head", "origin", "trunk");
+    const r = run([ticket]);
+    assert.equal(r.code, 1);
+    assert.match(r.err, new RegExp(`at commit ${sha}, but that commit is not in \`origin/trunk\``));
+    assert.match(r.err, /Fix: merge agent\/one-1a into trunk,/);
+    assertMessageForm(r.err);
+    mergeAndFetch(repo, "trunk");
+    const ok = run([ticket]);
+    assert.equal(ok.code, 0, ok.err);
+  }, { branch: "trunk" });
+});
+
+test("baseRef: a dangling origin/HEAD falls back to origin/main, then origin/master", () => {
+  withBuiltBlocker(({ repo }) => {
+    assert.deepEqual(baseRef(repo), { ref: "origin/main" });
+    git(repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/gone");
+    assert.deepEqual(baseRef(repo), { ref: "origin/main" });
+    git(repo, "update-ref", "refs/remotes/origin/master", "HEAD");
+    git(repo, "update-ref", "-d", "refs/remotes/origin/main");
+    assert.deepEqual(baseRef(repo), { ref: "origin/master" });
+  });
+});
+
+test("exit 1: no base ref resolves, and the message says that git cannot tell", () => {
+  withBuiltBlocker(({ ticket, sha }) => {
+    const r = run([ticket]);
+    assert.equal(r.code, 1);
+    assert.match(r.err, new RegExp(`at commit ${sha}, but git cannot tell if that commit is merged, because no base ref resolves \\(tried ${BASES_TRIED.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\)\\. So it counts as not merged\\.`));
+    assert.match(r.err, /Fix: run `git fetch origin` and `git remote set-head origin --auto`/);
+    assertMessageForm(r.err);
+  }, { remote: false });
+});
+
+test("exit 1: a built blocker outside a git repo, and the message gives the git error", () => {
+  const dir = mkdtempSync(join(tmpdir(), "ticket-ready-nogit-"));
+  try {
+    writeFileSync(join(dir, "01-one.md"), "# 01\n\nBlocked by: none\nStatus: closed\n\n## Comments\n\nBuilt on branch agent/one-1a, last commit abc1234.\n");
+    writeFileSync(join(dir, "02-two.md"), "# 02\n\nBlocked by: 01-one.md\nStatus: open\n");
+    const r = run([join(dir, "02-two.md")]);
+    assert.equal(r.code, 1);
+    assert.match(r.err, /git cannot tell if that commit is merged, because git cannot find a base ref \(fatal: not a git repository/i);
+    assertMessageForm(r.err);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("parseBuilt reads the close line of build step 9, the newer form without `last`, and takes the last line", () => {

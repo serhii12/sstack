@@ -159,8 +159,66 @@ test("no base found: exit 2 and the message says how to pass one", () => {
     write(repo, "x.txt", "x\n");
     const r = run([], repo);
     assert.equal(r.code, 2);
-    assert.match(r.err, /no base found/);
+    assert.match(r.err, /no base found \(tried the target of origin\/HEAD, origin\/main, origin\/master, main and master\)/);
     assert.match(r.err, /--base/);
+  });
+});
+
+/** Add the commit `later` on top of HEAD. Returns the sha of the commit before it. */
+function twoCommits(repo) {
+  const first = git(repo, "rev-parse", "HEAD");
+  write(repo, "later.txt", "later\n");
+  git(repo, "add", "-A");
+  git(repo, "commit", "-q", "-m", "later");
+  return first;
+}
+
+test("a repo with only origin/master: origin/master is the base", () => {
+  withRepo({ branch: "work" }, (repo) => {
+    git(repo, "update-ref", "refs/remotes/origin/master", twoCommits(repo));
+    const r = run(["--json"], repo);
+    assert.equal(r.code, 0, r.err);
+    const j = JSON.parse(r.out);
+    assert.equal(j.base.ref, "origin/master");
+    assert.deepEqual(j.committed, ["later.txt"]);
+  });
+});
+
+test("origin/master is preferred over a local master", () => {
+  withRepo({ branch: "master" }, (repo) => {
+    git(repo, "update-ref", "refs/remotes/origin/master", twoCommits(repo));
+    const r = run(["--json"], repo);
+    assert.equal(r.code, 0, r.err);
+    const j = JSON.parse(r.out);
+    assert.equal(j.base.ref, "origin/master");
+    assert.deepEqual(j.committed, ["later.txt"]);
+  });
+});
+
+test("origin/HEAD that points to origin/trunk wins over origin/main, and --base still wins over both", () => {
+  withRepo({ branch: "trunk" }, (repo) => {
+    const first = twoCommits(repo);
+    git(repo, "update-ref", "refs/remotes/origin/trunk", first);
+    // origin/main is at HEAD, so a base of origin/main gives nothing to review.
+    git(repo, "update-ref", "refs/remotes/origin/main", "HEAD");
+    git(repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk");
+    const r = run(["--json"], repo);
+    assert.equal(r.code, 0, r.err);
+    const j = JSON.parse(r.out);
+    assert.equal(j.base.ref, "origin/trunk");
+    assert.deepEqual(j.committed, ["later.txt"]);
+    assert.match(run([], repo).out, /^# review-range: base origin\/trunk /);
+    assert.equal(run(["--base", "origin/main"], repo).code, 3);
+  });
+});
+
+test("a dangling origin/HEAD is skipped, and the next ref is the base", () => {
+  withRepo({}, (repo) => {
+    git(repo, "update-ref", "refs/remotes/origin/main", twoCommits(repo));
+    git(repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/gone");
+    const r = run(["--json"], repo);
+    assert.equal(r.code, 0, r.err);
+    assert.equal(JSON.parse(r.out).base.ref, "origin/main");
   });
 });
 
