@@ -11,7 +11,10 @@ permissions:
 jobs:
   # CI pins a stable Bun release. Development can use Bun canary.
   bun:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
@@ -27,9 +30,10 @@ jobs:
   # The hooks and the installed scripts run on Node in a project repo.
   # This job proves that they work there. Node 20 reached end of life in April 2026.
   node:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     strategy:
       matrix:
+        os: [ubuntu-latest, macos-latest]
         node-version: [22, 24]
     steps:
       - uses: actions/checkout@v7
