@@ -186,7 +186,7 @@ export function main(argv, out = process.stdout, err = process.stderr) {
       return 3;
     }
     if (e instanceof UsageError) {
-      // Messages carry "<what>. Fix: <how>". Print them as `what  why  Fix: ...`.
+      // Messages carry "<what>. Fix: <how>". Print them as `review-range  <what>  Fix: <how>`.
       err.write(`review-range  ${e.message.replace(/\. Fix: /, "  Fix: ")}\n`);
       return 2;
     }

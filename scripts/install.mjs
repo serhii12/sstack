@@ -17,7 +17,7 @@
 //   templates/adr/*            -> <target>/docs/adr/
 //   templates/claude-settings.json -> <target>/.claude/settings.json (never merged). Its "env" sets
 //                                 GIT_EDITOR, GIT_SEQUENCE_EDITOR, GIT_MERGE_AUTOEDIT and
-//                                 GIT_TERMINAL_PROMPT, so a git command never waits for an editor or a password.
+//                                 GIT_TERMINAL_PROMPT, so git does not wait for an editor or for its own login prompt.
 //   templates/githooks/*       -> <target>/.githooks/
 //   (built in)                 -> <target>/.stack/check, docs/agents/enforcement.md, docs/agents/permissions.md (starter files)
 //   (printed, never written)   -> the allow rules for Claude Code, to paste into .claude/settings.local.json

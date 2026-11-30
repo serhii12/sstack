@@ -393,7 +393,7 @@ test("exit 1: no base ref resolves, and the message says that git cannot tell", 
     const r = run([ticket]);
     assert.equal(r.code, 1);
     assert.match(r.err, new RegExp(`at commit ${sha}, but git cannot tell if that commit is merged, because no base ref resolves \\(tried ${BASES_TRIED.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\)\\. So it counts as not merged\\.`));
-    assert.match(r.err, /Fix: run `git fetch origin` and `git remote set-head origin --auto`/);
+    assert.match(r.err, /make sure that the remote `origin` exists\. Then run `git fetch origin` and `git remote set-head origin --auto`/);
     assertMessageForm(r.err);
   }, { remote: false });
 });

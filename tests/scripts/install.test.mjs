@@ -1054,7 +1054,7 @@ test("permissions: the real settings template still denies edits to the guard fi
   for (const r of ["Edit(/.stack/**)", "Edit(/.githooks/**)", "Edit(/.claude/hooks/**)"]) assert.ok(t.permissions.deny.includes(r), r);
 });
 
-// With these values git aborts or uses the default text. It never opens an editor or asks for a password.
+// With these values git aborts or uses the default text. It opens no editor, and git shows no login prompt of its own.
 const GIT_ENV = { GIT_EDITOR: "true", GIT_SEQUENCE_EDITOR: "false", GIT_MERGE_AUTOEDIT: "no", GIT_TERMINAL_PROMPT: "0" };
 
 test("settings: the real template sets the git env vars that stop a git command from waiting for input", () => {

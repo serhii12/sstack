@@ -21,7 +21,7 @@
 //
 // The base ref is the default branch of `origin`. In the folder of the blocker, the check uses the
 // first ref that resolves to a commit: the target of `origin/HEAD`, then `origin/main`, then
-// `origin/master`. Every message names the ref that the check used.
+// `origin/master`. A message names the ref that the check used, when one resolves.
 //
 // A closed blocker is done only when its work is in the base ref. `/build` closes a local ticket when
 // the branch is built, before anybody merges it, and writes `Built on branch <b>, last commit <sha>.`
@@ -237,7 +237,7 @@ export function checkTicket(ticketArg) {
       }
       const squash = `After a squash merge, add a line \`Merged in <sha>.\` under \`## Comments\` of ${name}.`;
       if (m.base === null) {
-        open.push(`Blocker ${name} is built on branch ${built.branch} at commit ${built.commit}, but ${m.why}. So it counts as not merged. Fix: run \`git fetch origin\` and \`git remote set-head origin --auto\`, then run this check again. ${squash}`);
+        open.push(`Blocker ${name} is built on branch ${built.branch} at commit ${built.commit}, but ${m.why}. So it counts as not merged. Fix: in the repo of the blocker, make sure that the remote \`origin\` exists. Then run \`git fetch origin\` and \`git remote set-head origin --auto\`, and run this check again. ${squash}`);
         continue;
       }
       const into = m.base.replace(/^origin\//, "");
