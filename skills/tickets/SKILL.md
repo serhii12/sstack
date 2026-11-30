@@ -1,6 +1,6 @@
 ---
 name: tickets
-description: Split one spec or agreed plan into small tickets. The plan can come from this conversation. Each ticket has acceptance checks and named blockers. Shows the breakdown first.
+description: Split one spec or agreed plan into small tickets. The plan must be agreed in this conversation. Each ticket has acceptance checks and named blockers. Shows the breakdown first.
 argument-hint: "[spec issue number, URL or path]"
 disable-model-invocation: true
 ---

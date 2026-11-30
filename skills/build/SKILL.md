@@ -51,7 +51,7 @@ Never build in a checkout that another task uses. Two sessions in one checkout s
    When you keep a branch, the task name is the branch name after its last `/`. A name with no `/` is the task name as a whole, for example `worktree-user-auth`. If the count is 0 and `git rev-list --count HEAD..<base ref>` is not 0, run `git merge --ff-only <base ref>`.
    To stop as blocked, start your reply with `Cannot build <ticket>. Blocked: <why>.` Name the checkout path, the branch and what you found. Change no file and no branch.
 6. Push the task branch once: `git push -u origin <branch>`. The in-work check on another machine sees only pushed branches. If the repo has no `origin` remote, or the push fails, say so in the report and go on. No fence yet
-7. `git branch --show-current` must print the task branch. If it prints `main`, stop. Never use `git checkout <branch>` to make or change a branch. Make sure that the runtime version fits the repo. If the checks need dependencies, install them in this checkout.
+7. `git branch --show-current` must print the task branch. If it prints `main`, `master` or the default branch, stop. Never use `git checkout <branch>` to make or change a branch. Make sure that the runtime version fits the repo. If the checks need dependencies, install them in this checkout.
 
 ## 3. Write the failing test first
 
@@ -115,7 +115,7 @@ A local ticket has no pull request, so nothing else closes it. An open ticket bl
 - The user can make a decision during the build that changes the spec. Then add it with the date under `## Comments` of the ticket and of the spec. A later ticket then reads it.
 No fence yet
 
-Before you write the report, run `git diff --shortstat <base ref>...HEAD`. Put its output on the `Size:` line. A person judges the size. No fence yet
+Before you write the report, run `git diff --shortstat <base ref>...HEAD -- . ':(exclude).artifacts'`. Put its output on the `Size:` line. If it prints nothing, write `no change`. A person judges the size. No fence yet
 
 Write the report in this exact form:
 ```markdown
@@ -137,7 +137,7 @@ Ticket: closed in <path> | issue #<n>, open, closes when the pull request merges
 
 ## 10. Next command
 
-Tell the user to type `/land` next, in this checkout. It pushes the branch and opens the pull request with the evidence. Then it waits for the checks and merges through the merge gate. If the user asked `build` for a pull request, say that `/land` opens it. `build` opens no pull request. Never push to `main`. Held by: hooks/guard-git.mjs
+Tell the user to type `/land` next, in this checkout. It pushes the branch and opens the pull request with the evidence. Then it waits for the checks and merges through the merge gate. If the user asked `build` for a pull request, say that `/land` opens it. `build` opens no pull request. Never push to `main` or `master`. Held by: hooks/guard-git.mjs
 
 After the merge, the user can type `/build <next ticket>` in a fresh session. If this session was harder than it needed to be, tell the user to type `/retro` first. The next task branch starts from the base ref. If the next ticket needs this work, it must merge first.
 

@@ -1,6 +1,6 @@
 # Generated from SKILL.md by scripts/openai-yaml.mjs. Do not edit. Run: bun run gen:codex
 interface:
   display_name: "land"
-  short_description: "Push a finished ticket branch and open its pull request"
+  short_description: "Push a finished ticket branch and merge its pull request"
 policy:
   allow_implicit_invocation: false

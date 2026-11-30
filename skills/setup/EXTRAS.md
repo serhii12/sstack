@@ -19,15 +19,17 @@ On GitHub, write this body to a file in the OS temp folder:
 }
 ```
 
-Then show this command and say what it does: it makes `main` take changes only through a pull request with no force push.
+Find the default branch. Run `gh repo view --json defaultBranchRef -q .defaultBranchRef.name`. Use its name in place of `<default>`.
+
+Then show this command and say what it does: it makes the default branch take changes only through a pull request with no force push.
 
 ```bash
-gh api --method PUT repos/<owner>/<name>/branches/main/protection --input <file>
+gh api --method PUT repos/<owner>/<name>/branches/<default>/protection --input <file>
 ```
 
 Run it only after the user says yes. If it fails, show the error. A private repo on a free plan can refuse it. The user can also set it in the settings page of the repo. This command was not run when this file was written. No fence yet
 
-On GitLab, show the command `glab api --method POST "projects/:id/protected_branches" -f name=main -f push_access_level=0`. Run it only after a yes. This command was not run when this file was written. Run `glab api --help` first. No fence yet
+On GitLab, show the command `glab api --method POST "projects/:id/protected_branches" -f name=<default> -f push_access_level=0`. Use the name of the default branch in place of `<default>`. Run it only after a yes. This command was not run when this file was written. Run `glab api --help` first. No fence yet
 
 ## The git hooks
 

@@ -11,7 +11,7 @@ In the States column, a word in backticks is stored in a file, a label or a line
 - Task name: the last part of the branch name, for example `user-auth-0816a` in `agent/user-auth-0816a`.
 - Acceptance check: one item under `## Acceptance checks` of a ticket. Its result is `pass`, `fail` or `untested`.
 - CI check: a check run or a commit status on the head commit at the git host.
-- Base ref: the ref of the default branch on `origin`. The scripts take the first of these refs that resolves to a commit: the target of `origin/HEAD`, `origin/main`, `origin/master`.
+- Base ref: the ref of the default branch on `origin`. The scripts take the first of these refs that resolves to a commit: the target of `origin/HEAD`, `origin/main`, `origin/master`. `review-range.mjs` then also tries the local `main` and `master`.
 - Built: a local ticket with `Status: closed` and a `Built on branch` line, whose commit is not in the base ref and that has no `Merged` line.
 - Merged: GitHub shows the merge. For a local ticket, its built commit is in the base ref, or it has a line that starts with `Merged`.
 - Fresh: the review ranges make one chain from the merge base of the pull request to the head. After the last reviewed commit, only text files under `.artifacts/` changed.

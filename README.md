@@ -151,7 +151,7 @@ Use `--tool claude`, `--tool codex` or `--tool both` to choose the agent tool. T
 
 The installer does these steps:
 
-- It copies the skills to `.claude/skills/`, the git guard to `.claude/hooks/`, and the templates to the project. `.claude/settings.json` gets the hook entry and the deny rules for the guard files.
+- It copies the skills to `.claude/skills/`, the git guard to `.claude/hooks/`, and the templates to the project. `.claude/settings.json` gets the hook entry, the deny rules for the guard files and four git variables. With them, git does not wait for an editor or for its own login prompt.
 - It creates `CLAUDE.md` as a symlink to `AGENTS.md`.
 - It creates a starter `.stack/check`, a starter `docs/agents/enforcement.md` and `docs/agents/permissions.md`. The last file lists the commands that the stack runs and the files that it writes, for any agent tool.
 - It prints the allow rules for Claude Code. It writes them into no settings file. To run `/build` with no prompt for each command, paste them into `.claude/settings.local.json`.

@@ -23,7 +23,7 @@ git fetch origin
 git worktree add --no-track -b agent/<task> ../<repo>-worktrees/<task> origin/main
 ```
 
-If the default branch is not `main`, use its ref in place of `origin/main`. `git symbolic-ref --short refs/remotes/origin/HEAD` prints it.
+If the default branch is not `main`, use its ref in place of `origin/main`. Run `git remote set-head origin --auto` once. Then `git symbolic-ref --short refs/remotes/origin/HEAD` prints it.
 
 Start the agent in the new folder and type `/build <ticket>`. A local ticket under `.scratch/` is not in the new folder, so give its absolute path.
 

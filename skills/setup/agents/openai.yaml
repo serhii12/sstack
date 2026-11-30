@@ -1,6 +1,6 @@
 # Generated from SKILL.md by scripts/openai-yaml.mjs. Do not edit. Run: bun run gen:codex
 interface:
   display_name: "setup"
-  short_description: "Find the issue tracker of this repo and set up triage labels"
+  short_description: "Find the issue tracker of this repo"
 policy:
   allow_implicit_invocation: false

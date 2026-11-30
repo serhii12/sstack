@@ -74,7 +74,7 @@ Example of one filled item:
 
 ## Writing an approved check
 
-1. Make a new branch, as rule 1 of `AGENTS.md` says. Run `git fetch origin`. Then find the base ref, the ref of the default branch on `origin`. Try three refs in this order: the ref that `git symbolic-ref --quiet --short refs/remotes/origin/HEAD` prints, `origin/main`, `origin/master`. The base ref is the first that `git rev-parse --verify --quiet <ref>` finds. If the checkout is clean and on the default branch, run `git switch --no-track -c agent/<name> <base ref>`. If the checkout holds other work, stop and tell the user.
+1. Make a new branch, as rule 1 of `AGENTS.md` says. Run `git fetch origin`. Then find the base ref, the ref of the default branch on `origin`. Try three refs in this order: the ref that `git symbolic-ref --quiet --short refs/remotes/origin/HEAD` prints, `origin/main`, `origin/master`. The base ref is the first that `git rev-parse --verify --quiet <ref>` finds. If no ref resolves, stop. Tell the user to run `git fetch origin`, then `git remote set-head origin --auto`. If the checkout is clean and on the default branch, run `git switch --no-track -c agent/<name> <base ref>`. If the checkout holds other work, stop and tell the user.
 2. Load the agent skill `test-craft`. It teaches how to prove a new check with a planted bug. If it will not load, tell the user and follow the steps below.
 
 Then do these steps for each approved check:
