@@ -75,7 +75,7 @@ export function defaultBase(dir) {
   for (const c of new Set([target, "origin/main", "origin/master"])) {
     if (c !== "" && git(dir, ["rev-parse", "--verify", "--quiet", `${c}^{commit}`]).ok) return c;
   }
-  throw new UsageError(msg("no base ref found (tried origin/HEAD, origin/main and origin/master)", "run git fetch origin, or pass --base <default branch ref>"));
+  throw new UsageError(msg("no base ref found (tried the target of origin/HEAD, origin/main and origin/master)", "run git fetch origin, or pass --base <default branch ref>"));
 }
 
 /** The risk for a parsed config. A config with an error cannot lower anything: the level is high. */

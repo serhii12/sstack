@@ -5,7 +5,7 @@ import { chmodSync, existsSync, lstatSync, mkdtempSync, mkdirSync, readFileSync,
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ALLOW_RULES, ensureGitignore, GITIGNORE_HEADER, GITIGNORE_RULES, install, InstallRefusal, isOlderVersion, lookupClaudeVersion, NEVER_ALLOW, permissionLines, permissionRules } from "../../scripts/install.mjs";
+import { ALLOW_RULES, ensureGitignore, GITIGNORE_HEADER, GITIGNORE_RULES, install, InstallRefusal, isOlderVersion, lookupClaudeVersion, NEVER_ALLOW, permissionLines, permissionRules, STARTER_PERMISSIONS } from "../../scripts/install.mjs";
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "scripts", "install.mjs");
 
@@ -1060,6 +1060,10 @@ const GIT_ENV = { GIT_EDITOR: "true", GIT_SEQUENCE_EDITOR: "false", GIT_MERGE_AU
 test("settings: the real template sets the git env vars that stop a git command from waiting for input", () => {
   const t = JSON.parse(readFileSync(join(REPO, "templates", "claude-settings.json"), "utf8"));
   assert.deepEqual(t.env, GIT_ENV);
+});
+
+test("permissions.md: the starter text names each git env var of the template, for agent tools other than Claude Code", () => {
+  for (const [k, v] of Object.entries(GIT_ENV)) assert.ok(STARTER_PERMISSIONS.includes(`\`${k}=${v}\``), k);
 });
 
 test("settings: for an existing settings.json, the printed hint names env, and the printed entries hold the git env vars", () => {

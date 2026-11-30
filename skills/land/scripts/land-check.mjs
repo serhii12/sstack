@@ -623,7 +623,7 @@ export function preflight(dir = ".", baseArg) {
     const target = sym.ok ? sym.out.trim() : "";
     base = [...new Set([target, "origin/main", "origin/master"])].find((c) => c !== "" && git(root, ["rev-parse", "--verify", "--quiet", `${c}^{commit}`]).ok);
   }
-  if (!base || !git(root, ["rev-parse", "--verify", "--quiet", `${base}^{commit}`]).ok) return { code: EXIT.noBase, message: msg("no base ref found (tried origin/HEAD, origin/main and origin/master)", "run git fetch origin, or pass --base <default branch ref>"), branch };
+  if (!base || !git(root, ["rev-parse", "--verify", "--quiet", `${base}^{commit}`]).ok) return { code: EXIT.noBase, message: msg("no base ref found (tried the target of origin/HEAD, origin/main and origin/master)", "run git fetch origin, or pass --base <default branch ref>"), branch };
   const defaultName = base.replace(/^origin\//, "");
   if (["main", "master", defaultName].includes(branch)) return { code: EXIT.onDefault, message: msg(`the current branch is ${branch}`, "land only a task branch. Type /build to make one"), branch, base };
   if (branch.startsWith(EVIDENCE_PREFIX)) return { code: EXIT.onDefault, message: msg(`the current branch ${quoteName(branch)} is an evidence branch`, "land only a task branch. An evidence branch never merges"), branch, base };

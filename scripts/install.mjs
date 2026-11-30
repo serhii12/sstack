@@ -475,6 +475,15 @@ ${ALLOW_RULES.filter(([r, plain]) => plain && r.startsWith("Bash(")).map(([, pla
 ${ALLOW_RULES.filter(([r, plain]) => plain && r.startsWith("Edit(")).map(([, plain]) => `- ${plain}`).join("\n")}
 - Write \`$TMPDIR/${TEMP_FOLDER}/\`: the /start note and the diagnose notebook.
 
+## Git variables
+
+The Claude Code settings file of the stack sets these variables. With them, git does not wait for an editor or for its own login prompt. If you use another agent tool, set them in its environment.
+
+- \`GIT_EDITOR=true\`
+- \`GIT_SEQUENCE_EDITOR=false\`
+- \`GIT_MERGE_AUTOEDIT=no\`
+- \`GIT_TERMINAL_PROMPT=0\`
+
 ## Never allow
 
 - \`node\`, \`npm\`, \`npx\`, \`sh\`, \`bash\` or \`python3\` with any argument. They run code that the git guard cannot read.
