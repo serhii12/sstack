@@ -83,7 +83,7 @@ function prObject() {
     number, html_url: url, url: `https://api.github.com/repos/${full}/pulls/${number}`,
     state: merged ? "closed" : "open", merged: Boolean(merged), merge_commit_sha: merged?.sha ?? null,
     draft: Boolean(created.draft ?? S.draft), mergeable: S.mergeable ?? true, mergeable_state: S.mergeable_state ?? "clean",
-    title: created.title, body: created.body, user: author, auto_merge: created.auto ? { merge_method: "squash" } : null,
+    title: created.title, body: created.body, user: author, auto_merge: (created.auto ?? Boolean(S.auto_merge)) ? { merge_method: "squash" } : null,
     head: { ref: created.head, sha, repo: { full_name: full } }, base: { ref: created.base, sha: sh(["rev-parse", "--verify", "--quiet", `refs/heads/${created.base}`]) ?? "0".repeat(40), repo: { full_name: full } },
     changed_files: files.length, commits: prCommits(sha).length,
   };
@@ -179,7 +179,11 @@ function api() {
   }
   if (!path) die("fake gh: api needs a path");
   if (path === "graphql") {
-    const threads = (S.threads ?? []).map((t, i) => ({ id: `T${i}`, isResolved: Boolean(t.isResolved), isOutdated: Boolean(t.isOutdated), path: t.path ?? "src/a.mjs", line: t.line ?? 1 }));
+    const threads = (S.threads ?? []).map((t, i) => ({
+      id: `T${i}`, isResolved: Boolean(t.isResolved), isOutdated: Boolean(t.isOutdated),
+      path: t.path ?? "src/a.mjs", line: "line" in t ? t.line : 1, originalLine: "originalLine" in t ? t.originalLine : ("line" in t ? t.line : 1),
+      comments: t.comments ?? { nodes: t.author === null ? [{ author: null }] : [{ author: { login: typeof t.author === "string" ? t.author : (t.author?.login ?? "reviewer") } }] },
+    }));
     return out({ data: { repository: { pullRequest: { reviewThreads: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: threads } } } } });
   }
   const u = new URL(path.replace(/^\//, ""), "https://x.invalid/");
@@ -277,7 +281,7 @@ function prCmd() {
   if (sub === "list") {
     const pr = prObject();
     const want = flag(["--head", "-H"]);
-    const list = pr && pr.state === "open" && (!want || want === pr.head.ref) ? [{ number, url, headRefName: pr.head.ref, state: "OPEN", isDraft: pr.draft }] : [];
+    const list = pr && pr.state === "open" && (!want || want === pr.head.ref) ? [{ number, url, headRefName: pr.head.ref, state: "OPEN", isDraft: pr.draft, autoMergeRequest: pr.auto_merge }] : [];
     return out(list);
   }
   if (sub === "view") {

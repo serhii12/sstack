@@ -29,8 +29,9 @@ Code rules: <paste the full text of code-craft/RULES.md here. For a TypeScript d
 Report, per file or hunk:
 (a) every place the diff breaks a documented standard. Cite the file and the rule.
 (b) every baseline smell you see. Name it and quote the hunk.
-(c) every break of a code rule on a line that the diff adds or changes. Name the rule and quote the line. Report no code rule finding on a line that the diff does not touch. A code rule finding is a judgment call, like a smell.
-A documented breach can be a hard violation. A baseline smell is always a judgment call. A documented repo standard overrides the baseline. Report a breach that tooling enforces too, and mark it `tooling-enforced`.
+(c) every break of a code rule on a line that the diff adds or changes. Name the rule and quote the line. Report no code rule finding on a line that the diff does not touch.
+A break of an integrity or correctness rule in RULES.md or TYPESCRIPT.md is a violation, usually `high` or `medium`. Examples are swallowed errors, unchecked external input, `any` or unsafe casts, unhandled promises, missing timeouts, and deleted, skipped or weakened tests. Design, naming, clarity and abstraction rules remain judgment calls.
+A documented breach can be a hard violation. A baseline smell is always a judgment call. A documented repo standard overrides both SMELLS.md and code-craft rules. Report a breach that tooling enforces too, and mark it `tooling-enforced`.
 ```
 
 ## Spec brief
@@ -46,6 +47,7 @@ Report:
 (b) behavior in the diff that was not asked for (scope creep).
 (c) requirements that look implemented but where the implementation looks wrong.
 (d) agreed test boundaries with no test, or tests that sit at a different boundary than the one agreed.
+(e) any unexplained weakening of a test. Check every deleted, skipped or modified test assertion against the spec or ticket. Report any unexplained weakening as a finding.
 Quote the spec line for each finding.
 Proof for the Acceptance checks, such as screenshots, comes later from the prove step. Do not report missing proof as a finding.
 ```

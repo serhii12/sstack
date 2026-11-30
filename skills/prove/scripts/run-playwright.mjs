@@ -53,17 +53,43 @@ export function installLine(version, tmp, cache) {
   return `run-playwright: installs playwright@${version} with npm ci in ${tmp} (deleted at the end), and Chromium in ${cache} (kept). Nothing goes into the project.`;
 }
 
-function step(cmd, args, opts) {
-  const r = spawnSync(cmd, args, { stdio: ["ignore", "inherit", "inherit"], ...opts });
+const WIN_UNSAFE = /[\r\n"&|<>^%!]/;
+
+function winQuote(s) {
+  if (WIN_UNSAFE.test(s)) throw new Error(`unsafe Windows command token: ${s}`);
+  return /\s/.test(s) ? `"${s}"` : s;
+}
+
+/** Build spawn arguments for setup commands. Routes child stdout to stderr and runs `.cmd` via cmd.exe on Windows without DEP0190. */
+export function stepInvocation(cmd, args, os = platform(), opts = {}, env = process.env) {
+  if (os === "win32") {
+    const line = [winQuote(cmd), ...args.map(winQuote)].join(" ");
+    return {
+      file: env.ComSpec || "cmd.exe",
+      args: ["/d", "/s", "/c", `"${line}"`],
+      opts: { stdio: ["ignore", 2, 2], shell: false, windowsVerbatimArguments: true, ...opts },
+    };
+  }
+  return { file: cmd, args, opts: { stdio: ["ignore", 2, 2], shell: false, ...opts } };
+}
+
+function step(cmd, args, opts, { os = platform(), spawn = spawnSync } = {}) {
+  let inv;
+  try {
+    inv = stepInvocation(cmd, args, os, opts);
+  } catch (e) {
+    return { ok: false, why: e.message };
+  }
+  const r = spawn(inv.file, inv.args, inv.opts);
   if (r.error) return { ok: false, why: r.error.message };
   return { ok: r.status === 0, status: r.status, why: `exit ${r.status ?? r.signal}` };
 }
 
 /**
  * Run the capture. Returns the exit code.
- * `npm` and `tmpRoot` exist for the tests. The skill never passes them.
+ * `npm`, `tmpRoot`, `os` and `spawn` exist for the tests. The skill never passes them.
  */
-export function runCapture({ script, args = [], cwd = process.cwd(), npm = "npm", tmpRoot = tmpdir(), manifestDir = MANIFEST_DIR, log = (m) => console.error(m) }) {
+export function runCapture({ script, args = [], cwd = process.cwd(), npm = "npm", tmpRoot = tmpdir(), manifestDir = MANIFEST_DIR, log = (m) => console.error(m), os = platform(), spawn = spawnSync }) {
   const src = resolve(cwd, script);
   let isFile = false;
   try {
@@ -82,27 +108,28 @@ export function runCapture({ script, args = [], cwd = process.cwd(), npm = "npm"
   process.once("SIGINT", onSignal);
   process.once("SIGTERM", onSignal);
   try {
-    log(installLine(pinnedVersion(manifestDir), tmp, browserCache()));
+    log(installLine(pinnedVersion(manifestDir), tmp, browserCache(process.env, os)));
     copyFileSync(join(manifestDir, "package.json"), join(tmp, "package.json"));
     copyFileSync(join(manifestDir, "package-lock.json"), join(tmp, "package-lock.json"));
-    let r = step(npm, ["ci", "--no-audit", "--no-fund", "--ignore-scripts"], { cwd: tmp });
+    let r = step(npm, ["ci", "--no-audit", "--no-fund", "--ignore-scripts"], { cwd: tmp }, { os, spawn });
     if (!r.ok) {
       log(`run-playwright: npm ci failed (${r.why}). Fix: check the network and npm, then run again. Mark the visual checks untested if it still fails.`);
       return EXIT.INSTALL;
     }
-    const bin = join(tmp, "node_modules", ".bin", platform() === "win32" ? "playwright.cmd" : "playwright");
+    const bin = join(tmp, "node_modules", ".bin", os === "win32" ? "playwright.cmd" : "playwright");
     if (!existsSync(bin)) {
       log(`run-playwright: npm ci did not install the playwright command at ${bin}. Fix: run again. Mark the visual checks untested if it still fails.`);
       return EXIT.INSTALL;
     }
-    r = step(bin, ["install", "chromium"], { cwd: tmp });
+    const playwrightCmd = os === "win32" ? "node_modules\\.bin\\playwright.cmd" : bin;
+    r = step(playwrightCmd, ["install", "chromium"], { cwd: tmp }, { os, spawn });
     if (!r.ok) {
       log(`run-playwright: playwright install chromium failed (${r.why}). Fix: on Linux the browser can need system libraries. Read CAPTURE.md section 7.`);
       return EXIT.INSTALL;
     }
     const record = join(tmp, "record.mjs");
     copyFileSync(src, record);
-    const run = spawnSync(process.execPath, [record, ...args], { cwd, stdio: "inherit" });
+    const run = spawn(process.execPath, [record, ...args], { cwd, stdio: "inherit" });
     if (run.error) {
       log(`run-playwright: node could not start the capture script (${run.error.message}).`);
       return EXIT.INSTALL;

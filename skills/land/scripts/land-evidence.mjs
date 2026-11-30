@@ -18,7 +18,7 @@
 //                  folder, or a path that resolves outside the evidence folder is refused.
 //   no-dot-git     a path part named `.git` in any letter case is refused.
 //   real-file      the file must exist, be a regular file and not be empty.
-//   image-magic    a png, jpg, jpeg, gif or webp file must start with the bytes of its type.
+//   image-magic    a png, jpg, jpeg, gif, webp, mp4 or webm file must start with the bytes of its type.
 //   same-bytes     when the index entry has a `sha256`, the file must hash to it.
 //   size           10 MB for each file and 50 MB in total (options can lower the limits).
 //   no-force       the push has no force flag. The new commit has the old branch tip as its parent.
@@ -31,6 +31,7 @@
 //
 // Usage (from the project root):
 //   node .claude/skills/land/scripts/land-evidence.mjs <task> [--repo <dir>] [--remote origin] [--dry-run] [--json]
+//   node .claude/skills/land/scripts/land-evidence.mjs upsert-body --existing <file|-> --block <file|-> [--out <file>]
 //
 // Output on success, in this order:
 //   1. `Evidence branch: evidence/<task> at <sha> (<n> file(s)).`
@@ -63,17 +64,24 @@
 
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { lstatSync, readFileSync, realpathSync } from "node:fs";
+import { lstatSync, readFileSync, realpathSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { join, posix, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { git, msg, plainPath, quoteName } from "./land-lib.mjs";
 
-const USAGE = "Usage: node .claude/skills/land/scripts/land-evidence.mjs <task> [--repo <dir>] [--remote origin] [--dry-run] [--json]";
+const USAGE = [
+  "Usage: node .claude/skills/land/scripts/land-evidence.mjs <task> [--repo <dir>] [--remote origin] [--dry-run] [--json]",
+  "       node .claude/skills/land/scripts/land-evidence.mjs upsert-body --existing <file|-> --block <file|-> [--out <file>]",
+].join("\n");
+const USAGE_HINT = "run with --help to see the usage lines";
 
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
 export const MAX_TOTAL_BYTES = 50 * 1024 * 1024;
 export const IMAGE_EXT = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp"]);
 export const OTHER_MEDIA_EXT = new Set([".mp4", ".mov", ".webm", ".mkv", ".avi", ".m4v", ".svg", ".avif", ".bmp", ".tif", ".tiff"]);
+export const PHASES = new Set(["before", "after", "single"]);
+export const EVIDENCE_START = "<!-- sstack:evidence:start -->";
+export const EVIDENCE_END = "<!-- sstack:evidence:end -->";
 
 export class UsageError extends Error {}
 
@@ -215,7 +223,8 @@ function lstatOrNull(p) {
 }
 
 /**
- * Parse the index. Returns { entries: Map(path -> [sha256]), checks: [{ check, status, reason, files }], first: Map(path -> check text) }.
+ * Parse the index. Returns { entries: Map(path -> [sha256]), checks: [{ check, status, reason, files }],
+ * first: Map(path -> check text), meta: Map(path -> { phase, viewport, scheme }) }.
  * Every path of `checks[].evidence[]` is named. Throws code 40 when the shape is wrong.
  */
 export function namedFiles(index) {
@@ -224,6 +233,7 @@ export function namedFiles(index) {
   if (!Array.isArray(index.checks)) throw shape("the index has no `checks` list");
   const entries = new Map();
   const first = new Map();
+  const meta = new Map();
   const checks = [];
   index.checks.forEach((c, i) => {
     if (c === null || typeof c !== "object" || Array.isArray(c)) throw shape(`checks[${i}] is not an object`);
@@ -237,19 +247,26 @@ export function namedFiles(index) {
       if (!entries.has(e.path)) entries.set(e.path, []);
       if (e.sha256 !== undefined) entries.get(e.path).push(e.sha256.toLowerCase());
       if (!first.has(e.path)) first.set(e.path, rec.check);
+      const cur = meta.get(e.path) ?? { phase: null, viewport: null, scheme: null };
+      if (!cur.phase && typeof e.phase === "string" && PHASES.has(e.phase)) cur.phase = e.phase;
+      if (!cur.viewport && typeof e.viewport === "string" && e.viewport !== "") cur.viewport = e.viewport;
+      if (!cur.scheme && typeof e.scheme === "string" && e.scheme !== "") cur.scheme = e.scheme;
+      meta.set(e.path, cur);
       if (!rec.files.includes(e.path)) rec.files.push(e.path);
     });
   });
-  return { entries, checks, first };
+  return { entries, checks, first, meta };
 }
 
-/** True when the bytes start like a file of this image extension. Other extensions are not checked. */
+/** True when the bytes start like a file of this image or video extension. Other extensions are not checked. */
 export function magicOk(ext, buf) {
-  const at = (bytes, off = 0) => bytes.every((b, i) => buf[off + i] === b);
+  const at = (bytes, off = 0) => buf.length >= off + bytes.length && bytes.every((b, i) => buf[off + i] === b);
   if (ext === ".png") return at([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
   if (ext === ".jpg" || ext === ".jpeg") return at([0xff, 0xd8, 0xff]);
-  if (ext === ".gif") return ["GIF87a", "GIF89a"].includes(buf.toString("latin1", 0, 6));
-  if (ext === ".webp") return buf.toString("latin1", 0, 4) === "RIFF" && buf.toString("latin1", 8, 12) === "WEBP";
+  if (ext === ".gif") return buf.length >= 6 && ["GIF87a", "GIF89a"].includes(buf.toString("latin1", 0, 6));
+  if (ext === ".webp") return buf.length >= 12 && buf.toString("latin1", 0, 4) === "RIFF" && buf.toString("latin1", 8, 12) === "WEBP";
+  if (ext === ".mp4") return buf.length >= 12 && buf.toString("latin1", 4, 8) === "ftyp";
+  if (ext === ".webm") return at([0x1a, 0x45, 0xdf, 0xa3]);
   return true;
 }
 
@@ -276,14 +293,14 @@ export function collectFiles(root, task, { maxFile = MAX_FILE_BYTES, maxTotal = 
   for (const part of [".artifacts", task, "evidence"]) {
     cur = join(cur, part);
     const st = lstatOrNull(cur);
-    if (!st) return { files: [], checks: [], first: new Map() };
+    if (!st) return { files: [], checks: [], first: new Map(), meta: new Map() };
     if (st.isSymbolicLink()) throw fail(41, `the folder ${quoteName(posix.relative(root.split(sep).join("/"), cur.split(sep).join("/")))} is a symlink`, "make it a real folder in the project and copy the files into it");
     if (!st.isDirectory()) throw fail(41, `${quoteName(part)} is not a folder`, "make it a real folder");
   }
   const evDir = realpathSync(cur);
   const indexAbs = join(evDir, "index.json");
   const ist = lstatOrNull(indexAbs);
-  if (!ist) return { files: [], checks: [], first: new Map() };
+  if (!ist) return { files: [], checks: [], first: new Map(), meta: new Map() };
   if (ist.isSymbolicLink()) throw fail(41, "index.json is a symlink", "write the index as a real file in the evidence folder");
   if (!ist.isFile()) throw fail(40, "index.json is not a regular file", "write the index as a real file");
   let index;
@@ -292,7 +309,7 @@ export function collectFiles(root, task, { maxFile = MAX_FILE_BYTES, maxTotal = 
   } catch (e) {
     throw fail(40, `index.json cannot be read as JSON (${safeText(e.message)})`, "write valid JSON as described in skills/prove/INDEX-FORMAT.md");
   }
-  const { entries, checks, first } = namedFiles(index);
+  const { entries, checks, first, meta } = namedFiles(index);
 
   const problems = [];
   const files = [];
@@ -342,8 +359,9 @@ export function collectFiles(root, task, { maxFile = MAX_FILE_BYTES, maxTotal = 
       continue;
     }
     const buf = readFileSync(abs);
-    if (isImage(path) && !magicOk(extOf(path), buf)) {
-      refuse(`${q} is not a ${extOf(path).slice(1)} image`, "capture the file again, or fix the extension and the path in the index");
+    const ext = extOf(path);
+    if (isMedia(path) && !magicOk(ext, buf)) {
+      refuse(`${q} is not a ${ext.slice(1)} ${isImage(path) ? "image" : "video"}`, "capture the file again, or fix the extension and the path in the index");
       continue;
     }
     const digest = sha256(buf);
@@ -356,7 +374,7 @@ export function collectFiles(root, task, { maxFile = MAX_FILE_BYTES, maxTotal = 
   }
   if (total > maxTotal) problems.push({ code: 43, what: `the files have ${total} bytes in total, over the limit of ${maxTotal}`, fix: "shrink the files, or leave some out of the index" });
   if (problems.length) throw new EvidenceFail(problems);
-  return { files, checks, first };
+  return { files, checks, first, meta };
 }
 
 // ---------- the core ----------
@@ -375,7 +393,7 @@ export function publishEvidence({ dir = ".", task, remote = "origin", dryRun = f
   const branch = `evidence/${task}`;
   const ref = `refs/heads/${branch}`;
 
-  const { files, checks, first } = collectFiles(root, task, { maxFile, maxTotal });
+  const { files, checks, first, meta } = collectFiles(root, task, { maxFile, maxTotal });
   if (files.length === 0) return { task, branch, commit: null, pushed: false, files: [], checks: [], lines: [], empty: true };
 
   const url = git(root, ["remote", "get-url", remote]);
@@ -441,12 +459,67 @@ export function publishEvidence({ dir = ".", task, remote = "origin", dryRun = f
     const url = parsed ? mediaUrl({ ...parsed, sha: commit, path: f.path }) : null;
     const cell = url ? `[${alt}](${url})` : `${alt} (commit ${commit})`;
     const markdown = !url ? `- ${alt}: ${f.path.split("/").map(encodeSegment).join("/")} (commit ${commit} on branch ${branch})` : kind === "image" ? `!${cell}` : cell;
-    return { path: f.path, kind, bytes: f.bytes, url, markdown, check: first.get(f.path) ?? null, alt, cell };
+    const m = meta.get(f.path) ?? { phase: null, viewport: null, scheme: null };
+    return { path: f.path, kind, bytes: f.bytes, url, markdown, check: first.get(f.path) ?? null, alt, cell, phase: m.phase, viewport: m.viewport, scheme: m.scheme };
   });
   return { task, branch, commit, pushed, files: out, checks, lines: renderLines({ branch, commit, files: out, checks }), empty: false };
 }
 
-/** The text of the pull request section: the headline, the table of checks, then a caption and a line for each media file. */
+/** The stem after a leading `before-` or `after-` on the basename, lower-cased, or null. */
+function phaseStem(path) {
+  const base = path.slice(path.lastIndexOf("/") + 1);
+  const ext = extOf(path);
+  const stem = ext ? base.slice(0, -ext.length) : base;
+  const m = /^(?:before|after)-(.+)$/i.exec(stem);
+  return m ? m[1].toLowerCase() : null;
+}
+
+/** Pair before and after images by (viewport, scheme), then stem after before-/after-, then index order. */
+function pairBeforeAfter(befores, afters) {
+  const pairs = [];
+  const remB = [...befores];
+  const remA = [...afters];
+  const take = (bi, ai) => {
+    pairs.push([remB[bi], remA[ai]]);
+    remB.splice(bi, 1);
+    remA.splice(ai, 1);
+  };
+  for (let bi = 0; bi < remB.length; ) {
+    const b = remB[bi];
+    if (!b.viewport && !b.scheme) {
+      bi++;
+      continue;
+    }
+    const matches = [];
+    for (let ai = 0; ai < remA.length; ai++) {
+      if (remA[ai].viewport === b.viewport && remA[ai].scheme === b.scheme) matches.push(ai);
+    }
+    if (matches.length === 0) {
+      bi++;
+      continue;
+    }
+    const bs = phaseStem(b.path);
+    const pick = (bs ? matches.find((ai) => phaseStem(remA[ai].path) === bs) : undefined) ?? matches[0];
+    take(bi, pick);
+  }
+  for (let bi = 0; bi < remB.length; ) {
+    const bs = phaseStem(remB[bi].path);
+    if (!bs) {
+      bi++;
+      continue;
+    }
+    const ai = remA.findIndex((a) => phaseStem(a.path) === bs);
+    if (ai === -1) {
+      bi++;
+      continue;
+    }
+    take(bi, ai);
+  }
+  while (remB.length && remA.length) take(0, 0);
+  return pairs;
+}
+
+/** The text of the pull request section: the headline, the table of checks, any Before/After tables, then unpaired media. */
 export function renderLines({ branch, commit, files, checks }) {
   const byPath = new Map(files.map((f) => [f.path, f]));
   const lines = [`Evidence branch: ${branch} at ${commit} (${files.length} file(s)).`, "", "| Acceptance check | Result | Evidence |", "| --- | --- | --- |"];
@@ -454,22 +527,122 @@ export function renderLines({ branch, commit, files, checks }) {
     const cell = c.files.length ? c.files.map((p) => byPath.get(p).cell).join(", ") : safeCell(c.reason) || "none";
     lines.push(`| ${safeCell(c.check) || "(no text)"} | ${safeCell(c.status) || "unknown"} | ${cell} |`);
   }
-  const shown = [...files.filter((f) => f.kind === "image"), ...files.filter((f) => f.kind === "media")];
+  const pairedPaths = new Set();
+  for (const c of checks) {
+    const imgs = c.files.map((p) => byPath.get(p)).filter((f) => f && f.kind === "image");
+    const befores = imgs.filter((f) => f.phase === "before");
+    const afters = imgs.filter((f) => f.phase === "after");
+    if (!befores.length || !afters.length) continue;
+    const pairs = pairBeforeAfter(befores, afters);
+    lines.push("", `Check: ${safeCell(c.check) || "(no text)"}`, "", "| Before | After |", "| --- | --- |");
+    for (const [b, a] of pairs) {
+      pairedPaths.add(b.path);
+      pairedPaths.add(a.path);
+      lines.push(`| ${b.url ? b.markdown : b.cell} | ${a.url ? a.markdown : a.cell} |`);
+    }
+  }
+  const phaseRank = (f) => (f.phase === "before" ? 0 : f.phase === "after" ? 1 : 2);
+  const unpairedImages = files.filter((f) => f.kind === "image" && !pairedPaths.has(f.path)).sort((a, b) => phaseRank(a) - phaseRank(b));
+  const shown = [...unpairedImages, ...files.filter((f) => f.kind === "media")];
   if (shown.length) lines.push("");
   for (const f of shown) lines.push(`${f.alt}. Check: ${safeCell(f.check) || "(no text)"}`, f.markdown);
   return lines;
 }
 
+// ---------- PR body marker upsert ----------
+
+function allIndices(text, needle) {
+  const out = [];
+  for (let from = 0; ; ) {
+    const i = text.indexOf(needle, from);
+    if (i === -1) return out;
+    out.push(i);
+    from = i + needle.length;
+  }
+}
+
+/** Extract the body string from raw Markdown or `gh pr view --json body` JSON. */
+export function extractExistingBody(raw) {
+  const text = String(raw ?? "");
+  const trimmed = text.trim();
+  if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
+    try {
+      const obj = JSON.parse(trimmed);
+      if (obj && typeof obj === "object" && !Array.isArray(obj)) {
+        if (typeof obj.body === "string") return obj.body;
+        if (obj.body === null) return "";
+      }
+    } catch {
+      // Not JSON: treat as raw Markdown.
+    }
+  }
+  return text;
+}
+
+/**
+ * Replace only the content between `<!-- sstack:evidence:start -->` and `<!-- sstack:evidence:end -->`,
+ * preserving all text outside. Appends a marker-wrapped block when no markers exist. Throws EvidenceFail(40)
+ * when markers are malformed (single, inverted or duplicate).
+ */
+export function upsertEvidenceBlock(existingBody, block) {
+  const body = existingBody === null || existingBody === undefined ? "" : String(existingBody);
+  const fixMarkers = `fix the ${EVIDENCE_START} and ${EVIDENCE_END} markers in the pull request body by hand, then run again`;
+  let inner = String(block ?? "").replace(/\r\n?/g, "\n").trim();
+  const blockStarts = allIndices(inner, EVIDENCE_START);
+  const blockEnds = allIndices(inner, EVIDENCE_END);
+  if (blockStarts.length === 1 && blockEnds.length === 1 && inner.startsWith(EVIDENCE_START) && inner.endsWith(EVIDENCE_END)) {
+    inner = inner.slice(EVIDENCE_START.length, inner.length - EVIDENCE_END.length).trim();
+  } else if (blockStarts.length > 0 || blockEnds.length > 0) {
+    throw fail(40, "the new evidence block contains malformed evidence markers", "remove the evidence markers from the block file and run again");
+  }
+  const wrapped = inner === "" ? `${EVIDENCE_START}\n${EVIDENCE_END}` : `${EVIDENCE_START}\n${inner}\n${EVIDENCE_END}`;
+
+  const starts = allIndices(body, EVIDENCE_START);
+  const ends = allIndices(body, EVIDENCE_END);
+  if (starts.length === 0 && ends.length === 0) {
+    if (body.trim() === "") return `${wrapped}\n`;
+    const eol = body.includes("\r\n") ? "\r\n" : "\n";
+    const blockOut = eol === "\r\n" ? wrapped.replace(/\n/g, "\r\n") : wrapped;
+    return `${body.replace(/[ \t\r\n]*$/, "")}${eol}${eol}${blockOut}${eol}`;
+  }
+  if (starts.length === 1 && ends.length === 0) throw fail(40, "the pull request body has an evidence start marker without an end marker", fixMarkers);
+  if (starts.length === 0 && ends.length === 1) throw fail(40, "the pull request body has an evidence end marker without a start marker", fixMarkers);
+  if (starts.length > 1 || ends.length > 1) throw fail(40, "the pull request body has duplicate evidence markers", fixMarkers);
+  if (starts[0] > ends[0]) throw fail(40, "the evidence end marker comes before the start marker", fixMarkers);
+  return `${body.slice(0, starts[0])}${wrapped}${body.slice(ends[0] + EVIDENCE_END.length)}`;
+}
+
 // ---------- command line ----------
 
 function parseArgs(argv) {
-  const o = { remote: "origin" };
+  if (argv[0] === "upsert-body") {
+    const o = { cmd: "upsert-body" };
+    for (let i = 1; i < argv.length; i++) {
+      const a = argv[i];
+      const val = (allowDash = false) => {
+        const v = argv[++i];
+        if (v === undefined || (v.startsWith("-") && !(allowDash && v === "-"))) throw new UsageError(msg(`${a} needs a value`, USAGE_HINT));
+        return v;
+      };
+      if (a === "--existing") o.existing = val(true);
+      else if (a === "--block") o.block = val(true);
+      else if (a === "--out") o.out = val(false);
+      else if (a === "-h" || a === "--help") o.help = true;
+      else throw new UsageError(msg(`unknown argument ${quoteName(a)}`, "use only the arguments in the usage line"));
+    }
+    if (!o.help) {
+      if (!o.existing || !o.block) throw new UsageError(msg("upsert-body needs --existing and --block", USAGE_HINT));
+      if (o.existing === "-" && o.block === "-") throw new UsageError(msg("--existing and --block cannot both read from stdin", "pass a file path for one of them"));
+    }
+    return o;
+  }
+  const o = { cmd: "publish", remote: "origin" };
   const rest = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const val = () => {
       const v = argv[++i];
-      if (v === undefined || v.startsWith("-")) throw new UsageError(msg(`${a} needs a value`, USAGE));
+      if (v === undefined || v.startsWith("-")) throw new UsageError(msg(`${a} needs a value`, USAGE_HINT));
       return v;
     };
     if (a === "--repo") o.repo = val();
@@ -481,22 +654,63 @@ function parseArgs(argv) {
     else rest.push(a);
   }
   if (!o.help) {
-    if (rest.length !== 1) throw new UsageError(msg("the script needs exactly one task name", USAGE));
+    if (rest.length !== 1) throw new UsageError(msg("the script needs exactly one task name", USAGE_HINT));
     o.task = rest[0];
   }
   return o;
 }
 
-export function main(argv, { out = (s) => process.stdout.write(s + "\n"), err = (s) => process.stderr.write(s + "\n"), maxFile = MAX_FILE_BYTES, maxTotal = MAX_TOTAL_BYTES, beforePush = null } = {}) {
+function readInput(pathArg, stdin) {
+  try {
+    if (pathArg === "-") return stdin !== null ? stdin : readFileSync(0, "utf8");
+    return readFileSync(resolve(pathArg), "utf8");
+  } catch (e) {
+    throw fail(40, `cannot read ${quoteName(pathArg)} (${safeText(e.message)})`, "check the file path and run again");
+  }
+}
+
+function writeOutAtomic(outArg, content) {
+  const target = resolve(outArg);
+  const st = lstatOrNull(target);
+  if (st && st.isSymbolicLink()) throw fail(41, `the output path ${quoteName(outArg)} is a symlink`, "write the pull request body to a new regular file path");
+  if (st && st.isDirectory()) throw fail(41, `the output path ${quoteName(outArg)} is a folder`, "pass a file path to --out");
+  const tmp = `${target}.tmp-${process.pid}-${Date.now()}`;
+  try {
+    writeFileSync(tmp, content, { flag: "wx", mode: 0o600 });
+    renameSync(tmp, target);
+  } catch (e) {
+    try { unlinkSync(tmp); } catch {}
+    throw fail(40, `cannot write ${quoteName(outArg)} (${safeText(e.message)})`, "check the output path and run again");
+  }
+}
+
+export function main(argv, { out = (s) => process.stdout.write(s + "\n"), err = (s) => process.stderr.write(s + "\n"), maxFile = MAX_FILE_BYTES, maxTotal = MAX_TOTAL_BYTES, beforePush = null, stdin = null } = {}) {
   try {
     const o = parseArgs(argv);
     if (o.help) {
       out(USAGE);
       return 0;
     }
+    if (o.cmd === "upsert-body") {
+      const existingRaw = readInput(o.existing, stdin);
+      if (existingRaw.trim() === "") throw fail(40, "the existing pull request body input is empty", "save `gh pr view <n> --json body` to a file, verify it exited 0, and pass that file to --existing");
+      const blockRaw = readInput(o.block, stdin);
+      const updated = upsertEvidenceBlock(extractExistingBody(existingRaw), blockRaw);
+      if (o.out) {
+        writeOutAtomic(o.out, updated);
+      } else {
+        out(updated.endsWith("\n") ? updated.slice(0, -1) : updated);
+      }
+      return 0;
+    }
     const r = publishEvidence({ dir: o.repo ?? ".", task: o.task, remote: o.remote, dryRun: !!o.dryRun, maxFile, maxTotal, beforePush });
     if (o.json) {
-      const files = r.files.map(({ path, kind, bytes, url, markdown, check }) => ({ path, kind, bytes, url, markdown, check }));
+      const files = r.files.map(({ path, kind, bytes, url, markdown, check, phase, viewport, scheme }) => ({
+        path, kind, bytes, url, markdown, check,
+        ...(phase ? { phase } : {}),
+        ...(viewport ? { viewport } : {}),
+        ...(scheme ? { scheme } : {}),
+      }));
       out(JSON.stringify({ task: r.task, branch: r.branch, commit: r.commit, pushed: r.pushed, checks: r.checks, files }, null, 2));
     } else if (r.empty) {
       out(`No evidence files for ${r.task}.`);

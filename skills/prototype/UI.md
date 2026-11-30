@@ -10,7 +10,7 @@ The prototype shows a few very different versions of one screen on one route. A 
 - "Show me a few options for this dashboard before I choose."
 - "Try a different layout for the settings screen."
 
-If the question is about logic or state, use [LOGIC.md](LOGIC.md).
+If the question is about logic or state, use `LOGIC.md`.
 
 ## Where the versions go
 

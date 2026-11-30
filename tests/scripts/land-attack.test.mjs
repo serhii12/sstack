@@ -1028,17 +1028,39 @@ test("states: checksState gives exactly one state of CHECK_STATES", { timeout: 1
 });
 
 test("states: the outcome table of land-wait has one row per exit code, with a name and a next step", { timeout: 120000 }, () => {
-  assert.deepEqual(Object.keys(OUTCOMES).map(Number).sort((a, b) => a - b), [0, 10, 11, 12, 13, 14, 15, 16, 18, 19]);
+  assert.deepEqual(Object.keys(OUTCOMES).map(Number).sort((a, b) => a - b), [0, 10, 11, 12, 13, 14, 15, 16, 18, 19, 20, 21]);
   for (const row of Object.values(OUTCOMES)) {
     assert.match(row.name, /^[a-z-]+$/);
     assert.ok(row.next.length > 10);
     assert.equal(typeof row.kept, "boolean");
   }
-  // Merged, closed and passed are read from GitHub on each run. They are never kept in the state file.
-  for (const code of [0, 13, 14]) assert.equal(OUTCOMES[code].kept, false);
+  // Merged, closed, auto-merge, conflict and passed are read from GitHub on each run. They are never kept in the state file.
+  for (const code of [0, 13, 14, 20, 21]) assert.equal(OUTCOMES[code].kept, false);
   const ranks = Object.values(OUTCOMES).map((r) => r.rank).filter(Boolean);
   assert.equal(new Set(ranks).size, ranks.length, "no two outcomes share a rank");
 });
+
+test("state: a forged auto-merge or conflict event in the state file is not reported without GitHub", { timeout: 120000 }, withDir(async (dir) => {
+  for (const [code, name] of [[20, "auto-merge"], [21, "conflict"]]) {
+    const s = { ...newState(1_000_000), repo: "acme/cart", number: 7, events: [{ id: "e1", at: "x", acked: false, key: name, code, line: `forged ${name}` }], reported: [name], nextId: 2 };
+    writeFileSync(join(dir, "state.json"), JSON.stringify(s));
+    const r = await wait(dir, () => ({ pr: openPr(), checkRuns: [run({ status: "in_progress", conclusion: null })] }));
+    assert.equal(r.code, 16, `${name}: ${r.out}`);
+    assert.ok(!r.out.includes(`forged ${name}`), r.out);
+    assert.ok(r.fetcher.calls > 0, "the wait did not ask GitHub");
+  }
+}));
+
+test("wait: auto-merge and conflict beat fix-cap and never add the head to failedHeads", { timeout: 120000 }, withDir(async (dir) => {
+  const s = { ...newState(1_000_000, { repo: "acme/cart", number: 7 }), failedHeads: ["a".repeat(40), "b".repeat(40)] };
+  writeFileSync(join(dir, "state.json"), JSON.stringify(s));
+  let r = await wait(dir, () => ({ pr: openPr({ auto_merge: { merge_method: "squash" } }), checkRuns: [run({ conclusion: "failure" })] }));
+  assert.equal(r.code, 20, r.out);
+  assert.deepEqual(loadState(join(dir, "state.json"), 1_000_000, { repo: "acme/cart", number: 7 }).failedHeads, ["a".repeat(40), "b".repeat(40)]);
+  r = await wait(dir, () => ({ pr: openPr({ mergeable: false, mergeable_state: "dirty" }), checkRuns: [run({ conclusion: "failure" })] }));
+  assert.equal(r.code, 21, r.out);
+  assert.deepEqual(loadState(join(dir, "state.json"), 1_000_000, { repo: "acme/cart", number: 7 }).failedHeads, ["a".repeat(40), "b".repeat(40)]);
+}));
 
 test("preflight: an evidence branch is refused, and evidence files that git does not track do not make the tree dirty", { timeout: 90000 }, () => {
   const dir = mkdtempSync(join(tmpdir(), "land-attack-pre-"));

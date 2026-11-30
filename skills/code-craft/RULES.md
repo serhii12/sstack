@@ -20,6 +20,7 @@ The examples use pseudocode, so they read the same in any language.
 - Describe the data and how each step changes it. If you cannot, stop and find the missing facts.
 - Look at how the repo and proven systems solve the same problem. Follow the patterns that the repo already has.
 - Build the smallest version that works end to end. Add to it after it works.
+- Do not mix an unasked refactor into a bug fix. Fix the bug first. Make the refactor a separate ticket.
 - A stopgap that you plan to replace later is a delayed cost. A delayed cost is cheap now and expensive later. Name each one in the report.
 
 No fence yet
@@ -29,7 +30,7 @@ No fence yet
 - An error is handled when three things are true. It is recorded once. The system is fully correct again. Nothing reports it again.
 - Until an error is handled, add context to it and pass it up.
 - Handle an error at the level that has the context to act on it.
-- Never swallow an error. A dropped return value and a `catch` that only logs are swallowed errors.
+- Never swallow an error. A dropped return value and a `catch` that only logs are swallowed errors. The one exception is an optional dependency in section 6, where the system stays correct without it and logs context.
 - An error message says what failed and what to do.
 - If a caller handles an error type in its own way, make a custom error type. If not, use the standard one.
 - Check external input at the system boundary. Trust the types inside.
@@ -67,7 +68,7 @@ No fence yet
 - A function changes state or returns data. It does not do both.
 - Put the error cases first, with an early return each. Keep the main path flat.
 - Keep error handling apart from the main logic.
-- A function does one thing. If the name of a part says more than its body, extract that part.
+- A function does one thing. If a part can move out under a clear name that hides steps instead of restating them, extract it. If you use "and" or "or" to say what it does, split it.
 - Ask for the data that the function reads. If the function uses all the fields of a bundle, pass the bundle.
 - Do not pass a positional boolean flag. Use a named option.
 - A comment says why. It does not repeat the code.
@@ -91,6 +92,7 @@ No fence yet
   3. You know a part that will change, and the abstraction isolates that part.
 - With none of the three reasons, stay concrete. A wish to mock is never a reason for an abstraction. The code that uses a dependency declares the small contract that it needs.
 - Keep a contract to one or two methods.
+- Accept dependencies. Do not create them inside the module. Inject only what varies or crosses a system boundary. Add no parameter that only a test uses.
 - Do not make a base type only to share fields. Copy the fields.
 - If a second real caller needs a capability, build it as shared code. The copies must be one concern that changes together.
 - To fix a wrong abstraction, inline it back into each caller. Then look at the callers again.

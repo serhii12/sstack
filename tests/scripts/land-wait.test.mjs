@@ -362,3 +362,42 @@ test("not green while one of two required checks has not run", { timeout: 120000
   const r = await go([snap({ checkRuns: [runOf("success"), runOf(null, { id: 30, name: "other-job" })] })], { config: { requiredChecks: [...REQ, { name: "lint", app: "github-actions" }] } });
   assert.equal(r.code, EXIT.stillWaiting);
 });
+
+test("exit 20: auto-merge on stops as a live event and does not record failedHeads", { timeout: 120000 }, async () => {
+  const r = await go([snap({ pr: pr({ auto_merge: { merge_method: "squash" } }), checkRuns: [runOf("failure")] })]);
+  assert.equal(r.code, EXIT.autoMerge);
+  assert.equal(EXIT.autoMerge, 20);
+  assert.match(r.out, /EVENT now auto-merge: .*gh pr merge 7 --disable-auto/);
+  assert.match(r.out, /RESULT 20 auto-merge:/);
+  assert.deepEqual(r.state.failedHeads, []);
+  assert.deepEqual(r.state.events, []);
+});
+
+test("exit 21: mergeable false or mergeable_state dirty stops as a live event and does not record failedHeads", { timeout: 120000 }, async () => {
+  for (const patch of [{ mergeable: false, mergeable_state: "dirty" }, { mergeable: false }, { mergeable: null, mergeable_state: "dirty" }]) {
+    const r = await go([snap({ pr: pr(patch), checkRuns: [runOf("failure")] })]);
+    assert.equal(r.code, EXIT.conflict, JSON.stringify(patch));
+    assert.equal(EXIT.conflict, 21);
+    assert.match(r.out, /EVENT now conflict: .*git fetch origin.*git merge origin\/<default branch>.*Do not rebase/);
+    assert.match(r.out, /RESULT 21 conflict:/);
+    assert.deepEqual(r.state.failedHeads, []);
+    assert.deepEqual(r.state.events, []);
+  }
+});
+
+test("mergeable null, undefined or unknown never triggers exit 21", { timeout: 120000 }, async () => {
+  for (const patch of [{ mergeable: null, mergeable_state: "unknown" }, { mergeable: undefined, mergeable_state: undefined }, { mergeable: true, mergeable_state: "behind" }, { mergeable: true, mergeable_state: "clean" }]) {
+    const r = await go([snap({ pr: pr(patch), checkRuns: [runOf(null)] })]);
+    assert.equal(r.code, EXIT.stillWaiting, JSON.stringify(patch));
+  }
+});
+
+test("auto-merge beats conflict, and both return early without touching failedHeads or passing", { timeout: 120000 }, () => {
+  const s = newState(0, { repo: "acme/cart", number: 7 });
+  s.passing = { head: HEAD, key: "11" };
+  const ev = poll(s, snap({ pr: pr({ auto_merge: { merge_method: "squash" }, mergeable: false, mergeable_state: "dirty" }), checkRuns: [runOf("failure")] }), ctx());
+  assert.equal(ev.length, 1);
+  assert.equal(ev[0].code, EXIT.autoMerge);
+  assert.deepEqual(s.failedHeads, []);
+  assert.equal(s.passing, null);
+});

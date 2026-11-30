@@ -413,10 +413,10 @@ test("pointers: a broken link in a file beside SKILL.md fails, links in code fen
   assert.equal(hits[0].path, "skills/helper/REFERENCE.md");
   assert.equal(hits[0].line, 1);
   const ok = run({
-    "skills/helper/OTHER.md": "x\n",
-    "skills/helper/REFERENCE.md": ["See [other](OTHER.md).", "```md", "- [example](./src/none/GLOSSARY.md)", "```", ""].join("\n"),
+    "skills/helper/REFERENCE.md": ["See [the skill](SKILL.md).", "```md", "- [example](./src/none/GLOSSARY.md)", "```", ""].join("\n"),
   });
   assert.deepEqual(rules(ok, "pointer"), []);
+  assert.deepEqual(rules(ok, "ref-chain"), []);
 });
 
 test("cli: run through a symlink still lints (exit 1 on a known problem)", () => {
@@ -425,9 +425,10 @@ test("cli: run through a symlink still lints (exit 1 on a known problem)", () =>
   try {
     const link = join(links, "lint.mjs");
     symlinkSync(SCRIPT, link);
-    // Spawn `node`, not process.execPath. Under `bun test` that is Bun, and Bun resolves a symlink in
-    // argv[1] by itself, so a script that lost its realpathSync call would still pass here.
-    const r = spawnSync("node", [link, dirty], { encoding: "utf8" });
+    // Spawn `node`, not process.execPath under `bun test`, because Bun resolves a symlink in
+    // argv[1] by itself, so a script that lost its realpathSync call would still pass under Bun.
+    const nodeBin = process.versions.bun ? "node" : process.execPath;
+    const r = spawnSync(nodeBin, [link, dirty], { encoding: "utf8" });
     assert.equal(r.status, 1, r.stderr);
     assert.match(r.stdout, /semicolon/);
   } finally {
@@ -465,4 +466,163 @@ test("description: an angle bracket is an error", () => {
   }
   const ok = run({ "skills/helper/SKILL.md": skillText({ name: "helper", description: "Plain words only.", body: "Help. No fence yet" }) });
   assert.equal(rules(ok, "description-brackets").length, 0);
+});
+
+// ---- installed .claude/skills and .agents/skills pointers ----
+
+test("pointers: missing .claude/skills and .agents/skills paths fail in inline code, fenced bash and sibling ref files", () => {
+  const r = run({
+    "skills/helper/SKILL.md": skillText({
+      name: "helper",
+      body: [
+        "Run `node .claude/skills/land/scripts/missing.mjs` from root.",
+        "```bash",
+        "node .claude/skills/land/scripts/missing.mjs --flag",
+        "node .agents/skills/land/scripts/missing-agents.mjs",
+        "```",
+      ].join("\n"),
+    }),
+    "skills/helper/REFERENCE.md": [
+      "# Reference",
+      "",
+      "Inline: `node .claude/skills/land/scripts/missing.mjs`.",
+      "```bash",
+      "node .agents/skills/land/scripts/missing-ref.mjs",
+      "```",
+      "",
+    ].join("\n"),
+  });
+  const hits = rules(r, "pointer");
+  assert.equal(hits.length, 5);
+  assert.deepEqual(
+    hits.map((h) => [h.path, h.message.match(/`([^`]+)`/)[1]]),
+    [
+      ["skills/helper/REFERENCE.md", ".claude/skills/land/scripts/missing.mjs"],
+      ["skills/helper/REFERENCE.md", ".agents/skills/land/scripts/missing-ref.mjs"],
+      ["skills/helper/SKILL.md", ".claude/skills/land/scripts/missing.mjs"],
+      ["skills/helper/SKILL.md", ".claude/skills/land/scripts/missing.mjs"],
+      ["skills/helper/SKILL.md", ".agents/skills/land/scripts/missing-agents.mjs"],
+    ],
+  );
+  for (const h of hits) assert.match(h.fix, /skills\/land\/scripts\//);
+});
+
+test("pointers: existing .claude/skills and .agents/skills paths pass, and non-skills .claude paths are ignored", () => {
+  const r = run({
+    "skills/helper/scripts/ok.mjs": "// ok\n",
+    "skills/helper/SKILL.md": skillText({
+      name: "helper",
+      body: [
+        "Run `node .claude/skills/helper/scripts/ok.mjs` and `.agents/skills/helper/scripts/ok.mjs`.",
+        "Edit `.claude/settings.json` and `.claude/hooks/guard-git.mjs` and `.agents/config.json`.",
+        "Placeholder `.claude/skills/<name>/SKILL.md` is ignored.",
+        "```bash",
+        "node .claude/skills/helper/scripts/ok.mjs",
+        "cat .claude/settings.json",
+        "```",
+      ].join("\n"),
+    }),
+    "skills/helper/REFERENCE.md": [
+      "# Reference",
+      "",
+      "Run `node .claude/skills/helper/scripts/ok.mjs` and check `.claude/settings.json`.",
+      "```bash",
+      "node .agents/skills/helper/scripts/ok.mjs",
+      "```",
+      "",
+    ].join("\n"),
+  });
+  assert.deepEqual(rules(r, "pointer"), []);
+});
+
+// ---- CONVENTIONS.md frontmatter and reference file rules ----
+
+test("name-format: 64 lowercase letters, numbers and hyphens pass, over 64 or invalid characters fail", () => {
+  const ok64 = "a".repeat(64);
+  const bad65 = "a".repeat(65);
+  assert.deepEqual(rules(run({ [`skills/${ok64}/SKILL.md`]: skillText({ name: ok64, body: "x" }) }), "name-format"), []);
+  assert.equal(rules(run({ [`skills/${bad65}/SKILL.md`]: skillText({ name: bad65, body: "x" }) }), "name-format").length, 1);
+
+  for (const good of ["a", "skill-2", "my-long-skill-99"]) {
+    assert.deepEqual(rules(run({ [`skills/${good}/SKILL.md`]: skillText({ name: good, body: "x" }) }), "name-format"), [], good);
+  }
+  for (const bad of ["Helper", "my_skill", "-leading", "trailing-", "double--dash"]) {
+    const r = run({ [`skills/${bad}/SKILL.md`]: skillText({ name: bad, body: "x" }) });
+    assert.equal(rules(r, "name-format").length, 1, bad);
+  }
+});
+
+test("description-length: 1024 characters pass, 1025 fail", () => {
+  const d510 = "a".repeat(510);
+  const d1024 = "a".repeat(1024);
+  const d1025 = "a".repeat(1025);
+  assert.deepEqual(rules(run({ "skills/helper/SKILL.md": skillText({ name: "helper", description: d510, body: "x" }) }), "description-length"), []);
+  assert.deepEqual(rules(run({ "skills/helper/SKILL.md": skillText({ name: "helper", description: d1024, body: "x" }) }), "description-length"), []);
+  const hits = rules(run({ "skills/helper/SKILL.md": skillText({ name: "helper", description: d1025, body: "x" }) }), "description-length");
+  assert.equal(hits.length, 1);
+  assert.match(hits[0].message, /1025/);
+});
+
+test("ref-contents: reference files over 100 lines need a contents list in the first 15 lines", () => {
+  const pad = (n) => Array.from({ length: n }, (_, i) => `line ${i + 1}`).join("\n") + "\n";
+
+  // 100 lines without Contents passes.
+  assert.deepEqual(rules(run({ "skills/helper/REF.md": pad(100) }), "ref-contents"), []);
+
+  // 101 lines without Contents fails.
+  const noContents = rules(run({ "skills/helper/REF.md": pad(101) }), "ref-contents");
+  assert.equal(noContents.length, 1);
+  assert.equal(noContents[0].path, "skills/helper/REF.md");
+
+  // 101 lines with `Contents:` on line 5 passes.
+  assert.deepEqual(rules(run({ "skills/helper/REF.md": "# Title\n\nIntro.\n\nContents: One. Two.\n\n" + pad(95) }), "ref-contents"), []);
+
+  // 101 lines with `## Contents` on line 15 passes.
+  assert.deepEqual(rules(run({ "skills/helper/REF.md": pad(14) + "## Contents\n" + pad(86) }), "ref-contents"), []);
+
+  // 101 lines with `Contents:` on line 16 fails.
+  assert.equal(rules(run({ "skills/helper/REF.md": pad(15) + "Contents: Late.\n" + pad(85) }), "ref-contents").length, 1);
+});
+
+test("ref-chain: reference files cannot link to other reference files, backlinks to SKILL.md and backticks pass", () => {
+  const bad = run({
+    "skills/helper/OTHER.md": "# Other\n",
+    "skills/helper/sub/DETAIL.md": "# Detail\n",
+    "skills/deliver/REF.md": "# Deliver ref\n",
+    "skills/helper/REF.md": [
+      "# Ref",
+      "",
+      "See [other](OTHER.md).",
+      "See [detail](sub/DETAIL.md).",
+      "See [deliver ref](../deliver/REF.md).",
+      "",
+    ].join("\n"),
+  });
+  const hits = rules(bad, "ref-chain");
+  assert.equal(hits.length, 3);
+  assert.deepEqual(hits.map((h) => h.line), [3, 4, 5]);
+
+  const ok = run({
+    "skills/helper/OTHER.md": "# Other\n",
+    "skills/helper/REF.md": [
+      "# Ref",
+      "",
+      "Back to [SKILL.md](SKILL.md) and [steps](SKILL.md#steps) and [deliver](../deliver/SKILL.md).",
+      "Plain backticks `OTHER.md` are allowed.",
+      "```md",
+      "Example [other](OTHER.md) inside code fence is allowed.",
+      "```",
+      "",
+    ].join("\n"),
+    "skills/helper/sub/NESTED.md": "# Nested\n\nSee [the skill](../SKILL.md).\n",
+  });
+  assert.deepEqual(rules(ok, "ref-chain"), []);
+  assert.deepEqual(rules(ok, "pointer"), []);
+
+  // Traversal out of skills/ via .claude/skills/../ is refused.
+  const trav = run({
+    "skills/helper/SKILL.md": skillText({ name: "helper", body: "Run `node .claude/skills/../scripts/skill-lint.mjs`.\n" }),
+  });
+  assert.equal(rules(trav, "pointer").length, 1);
+  assert.match(rules(trav, "pointer")[0].message, /\.\./);
 });

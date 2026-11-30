@@ -79,7 +79,7 @@ No fence yet
 
 ## 4. Async code
 
-- Handle every promise. Await it, return it, or attach a `.catch` that logs.
+- Handle every promise. Await it, return it, or handle its error. For optional or fire-and-forget work where the system stays correct without it, you can attach a `.catch` that only logs. Never use one for required work.
 - Do not pass an async function where the caller expects a function that returns nothing.
 - Keep dependent work in order. If a measurement shows that the wait matters, run independent work together with `Promise.all`.
 - Give each `fetch` a timeout, for example with `AbortSignal.timeout(ms)`.

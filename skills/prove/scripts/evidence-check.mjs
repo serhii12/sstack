@@ -666,12 +666,13 @@ export function reportMarkdown(index, task) {
 // ---------- CLI ----------
 
 function parseArgs(argv) {
-  const o = { cmd: "check", task: undefined, repo: undefined, ticket: undefined, strictHead: false, requireFresh: false, json: false, write: false };
+  const o = { cmd: "check", task: undefined, repo: undefined, ticket: undefined, strictHead: false, requireFresh: false, json: false, write: false, help: false };
   const rest = [...argv];
   if (rest[0] === "fill-hashes" || rest[0] === "hash") o.cmd = (rest.shift(), "hash");
   else if (rest[0] === "report") o.cmd = rest.shift();
   for (let i = 0; i < rest.length; i++) {
     const a = rest[i];
+    if (a === "-h" || a === "--help") return { ...o, help: true };
     const val = () => {
       const v = rest[++i];
       if (v === undefined || v === "" || v.startsWith("-")) throw new UsageError(`\`${a}\` needs a value. ${USAGE}`);
@@ -697,6 +698,10 @@ const line = (p) => `${p.path}  ${p.rule}  ${p.message}  Fix: ${p.fix}\n`;
 export function main(argv, out = process.stdout, err = process.stderr) {
   try {
     const o = parseArgs(argv);
+    if (o.help) {
+      out.write(`${USAGE}\n`);
+      return 0;
+    }
     if (o.cmd === "hash") {
       hashCommand(o, out);
       return 0;

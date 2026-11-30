@@ -21,16 +21,18 @@ Use this form:
 <one to three sentences from the ticket>
 
 ## What changed
-<one short paragraph>
+<one short paragraph. If an existing test assertion changed or was deleted, explain why here.>
 
 ## How it was proven
+<!-- sstack:evidence:start -->
 <the table that land-evidence.mjs printed, word for word. Each file name in it is a link>
 
 Not tested: <each untested check and its reason, or "None">
 
 ### Screenshots and video
-<the caption lines and the image and video lines that land-evidence.mjs printed, word for word>
+<the caption lines, any Before/After tables, and the image and video lines that land-evidence.mjs printed, word for word>
 The files are on the branch `evidence/<task>` of this repo, at commit <sha>.
+<!-- sstack:evidence:end -->
 
 ## Review
 peer-review: <n> findings, <n> open (<ids and severities>, or none). Mode: <mode>. Reviewed commit: <sha>.
@@ -42,9 +44,11 @@ Closes #<issue number>
 Made with <agent tool> and <model>.
 ```
 
+- If the diff changed or deleted an existing test assertion, explain why under `## What changed`. No fence yet
+- Wrap the evidence section in `<!-- sstack:evidence:start -->` and `<!-- sstack:evidence:end -->`. Step 7 uses `land-evidence.mjs upsert-body` to update only that block and keep human text outside it. Held by: skills/land/scripts/land-evidence.mjs (the block upsert only)
 - Take the table from the output of `land-evidence.mjs <task>`. Its rows come from the evidence index. Each file name is a link to the file on the evidence branch. A reviewer can open it.
 - If `evidence-check.mjs report <task>` failed in step 2, the evidence is not sound. Then write every check as `untested` with the reason, and do not use the table.
-- Copy the caption lines and the image lines below the heading. Do not change a link. Each caption names the file and the check that it proves. An image line starts with `![`, so GitHub shows the image in the body. A video line is a plain link.
+- Copy the caption lines, any Before/After tables, and the image lines below the heading. Do not change a link. When a check has `before` and `after` images, `land-evidence.mjs` prints a side-by-side `| Before | After |` table. Each caption names the file and the check that it proves. An image line starts with `![`, so GitHub shows the image in the body. A video line is a plain link.
 - If `land-evidence.mjs` printed `No evidence files`, write the table by hand from the output of `evidence-check.mjs report <task>`, and write `No screenshots or video.` under the heading. If it failed, write `Evidence: not pushed (<reason>)`.
 - Never put an image on a host outside the repo. Never paste a link to an outside host. No fence yet
 - Copy the risk line from the output of `land-risk.mjs`. Never write a level that the script did not print.

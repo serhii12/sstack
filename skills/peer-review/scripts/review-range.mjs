@@ -138,9 +138,10 @@ export function header(r) {
 }
 
 function parseArgs(argv) {
-  const o = { json: false, stat: false, base: undefined, repo: undefined, includeLockfiles: false };
+  const o = { json: false, stat: false, base: undefined, repo: undefined, includeLockfiles: false, help: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
+    if (a === "-h" || a === "--help") return { ...o, help: true };
     if (a === "--json") o.json = true;
     else if (a === "--stat") o.stat = true;
     else if (a === "--include-lockfiles") o.includeLockfiles = true;
@@ -159,6 +160,10 @@ export function main(argv, out = process.stdout, err = process.stderr) {
   let o;
   try {
     o = parseArgs(argv);
+    if (o.help) {
+      out.write(`${USAGE}\n`);
+      return 0;
+    }
     const r = collect(o.repo, o.base, { withDiff: !o.stat, includeLockfiles: o.includeLockfiles });
     if (o.json) out.write(JSON.stringify({ ok: true, ...r }, null, 2) + "\n");
     else out.write(header(r) + (o.stat ? "" : "\n" + r.diff));

@@ -50,9 +50,11 @@ Preflight ignores files under `.artifacts/<task>/evidence/` that git does not tr
 | 16 | still-waiting | Nothing happened in this run (default 100 seconds). Run it again. | No |
 | 18 | no-checks | No check passed on the head after the grace time, or the config has an error. | Yes |
 | 19 | fix-cap | A check failed on a third head. The fix rounds are used. | Yes |
+| 20 | auto-merge | Auto-merge is on for the pull request. | No |
+| 21 | conflict | The pull request has merge conflicts with the default branch. | No |
 | 2, 3 | | Usage error, or `gh` error after the retries. | |
 
-The state file is `<git common dir>/land/wait-<owner>-<name>-<n>.json`. The script checks each field when it reads the file. It reads "merged", "closed" and "checks passed" from GitHub on each run, never from the file.
+The state file is `<git common dir>/land/wait-<owner>-<name>-<n>.json`. The script checks each field when it reads the file. It reads "merged", "closed", "auto-merge", "conflict" and "checks passed" from GitHub on each run, never from the file.
 
 The cap of 2 fix rounds is a safety limit. A person can change it for one run with `--max-fix-rounds <n>`.
 
@@ -62,7 +64,7 @@ The cap of 2 fix rounds is a safety limit. A person can change it for one run wi
 | --- | --- |
 | 0 | The files are on `evidence/<task>`, or the index names no file. |
 | 40 | The evidence index is not readable or has the wrong shape. |
-| 41 | A path is refused: outside the folder, a symlink, not plain, a `.git` part, missing, empty or not a regular file. An image with the wrong bytes is refused too. |
+| 41 | A path is refused: outside the folder, a symlink, not plain, a `.git` part, missing, empty or not a regular file. An image or video with the wrong bytes is refused too. |
 | 42 | A file changed after it was indexed. |
 | 43 | A file is larger than 10 MB, or the total is larger than 50 MB. |
 | 44 | The remote does not exist. |
@@ -79,7 +81,7 @@ One run of `/land` is in one of these states. The exit codes move it.
 | branch-checked | Preflight exits 0. | pushed |
 | pushed | The branch and the evidence are on `origin`. | open |
 | open | The pull request exists. | waiting |
-| waiting | `land-wait.mjs` runs. | checks-green (0), fixing (10), waiting (12 with `--ack all`, 16), merged (13), stopped (11, 14, 15, 18, 19) |
+| waiting | `land-wait.mjs` runs. | checks-green (0), fixing (10, 21), waiting (12 with `--ack all`, 16), merged (13), stopped (11, 14, 15, 18, 19, 20) |
 | fixing | A check failed (at most 2 rounds), or the default branch must come into the task branch. | waiting |
 | checks-green | `land-wait.mjs` exits 0. | merged (gate 0), reviewing (gate 20), needs-person (gate 21, 18, 19, 20 with open findings), waiting (gate 15, 16), fixing (gate 12, 17, 23), stopped (gate 28 and each other code) |
 | reviewing | `peer-review` runs once for the new commits. | waiting |
@@ -175,7 +177,7 @@ GitHub does not let an author approve the own pull request. So a person who work
 If `gh` is missing, or the host is not GitHub, stop after the push. Print these steps for a person:
 
 1. Open a pull request from `<branch>` to the default branch in the web page of the host.
-2. Paste the body that [BODY.md](BODY.md) describes. The `land-risk.mjs` output gives the risk line.
+2. Paste the body that `BODY.md` describes. The `land-risk.mjs` output gives the risk line.
 3. Wait for the checks. If the checks pass on the head and the review is fresh, merge.
 4. If the host shows conflicts, or says that the branch is behind, run `git fetch origin` and `git merge origin/<default branch>` on the task branch. Resolve each conflict. Run the tests. Commit, and push with a plain `git push`. Do not rebase. Then run one new review that covers the merge.
 5. For a high risk, a person other than the author approves first.

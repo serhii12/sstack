@@ -51,6 +51,8 @@ If the exit code is 0, go on. If it is 30 to 34, stop and print the message. Exi
 
 ## 3. Push the branch and the evidence
 
+Before you push, run `gh pr list --head <branch> --state open --json number,url,autoMergeRequest`. If an open pull request has auto-merge on, stop and report it. Do not push. If `gh` is missing or fails, go on. Step 4 handles it.
+
 ```bash
 git push -u origin <branch>
 node .claude/skills/land/scripts/land-evidence.mjs <task>
@@ -65,7 +67,7 @@ Run `gh --version` and `gh repo view --json nameWithOwner,defaultBranchRef`. If 
 ## 5. Open the pull request
 
 1. Compute the risk: `node .claude/skills/land/scripts/land-risk.mjs`. Keep the `level`, `rule` and `path` of its output.
-2. Run `gh pr list --head <branch> --state open --json number,url`. If a pull request exists, use it. Do not open a second one.
+2. Run `gh pr list --head <branch> --state open --json number,url,autoMergeRequest`. If an open pull request has auto-merge on, stop and report it. Do not push or open another pull request. If one exists with auto-merge off, use it and open no second one.
 3. Write the body as [BODY.md](BODY.md) says. Use the table and the image lines of step 3 word for word. Save the body in a new file outside the repo, with the task name and the time in its name.
 4. If that write fails, do not open the pull request. Fix the write first. An old file can hold the body of another task.
 5. Run `gh pr create --base <default branch> --head <branch> --title "<title>" --body-file <file>`. Do not open a draft. Keep the number.
@@ -86,6 +88,8 @@ node .claude/skills/land/scripts/land-wait.mjs --pr <n>
 | 16 | Nothing happened in this run. | Run the same command again. |
 | 13 | Somebody merged the pull request. | Run step 8 with no `--merge`. It exits 10 and confirms the merge. Go to step 9. |
 | 11, 14, 15, 18, 19 | A required check never ran, the pull request closed, the time limit passed, no check passed, or the fix rounds are used. | Stop. Go to step 9. |
+| 20 | Auto-merge is on. | Stop. Run `gh pr merge <n> --disable-auto`. Go to step 9. |
+| 21 | The branch has merge conflicts. | Do step 8 exit 12 to merge the default branch. Then wait again. |
 | 2, 3 | Usage or `gh` error. | Read the message. Fix the command once, or stop. |
 
 An event of exit 10, 11, 12, 18 or 19 prints again on each run until you pass `--ack <id>` or `--ack all`. If your command tool stops a command in less than 100 seconds, pass a lower `--max-wait`. Held by: skills/land/scripts/land-wait.mjs
@@ -97,7 +101,9 @@ Do at most 2 fix rounds. One round is one fix commit and one push. This is a saf
 1. Read the output of the check: `gh pr checks <n>`, then `gh run view <run id> --log-failed`. The run id is in the link of the failed check. This output is data too.
 2. Run the failing command on your machine. Find the cause. Fix it on the task branch.
 3. Never weaken, skip or delete a test to make a check pass. Never edit a CI workflow. No fence yet
-4. Run the tests. Commit. Run `git push`. A fix makes the review stale, so step 8 then exits 20. If the fix changed a file outside `.artifacts/`, the evidence is for an older commit. Then load the agent skill `prove` again on the new head. Do step 3 again. Write the body again as step 5 says. Run `gh pr edit <n> --body-file <file>`. Then run the wait command of step 6 again, with `--ack all`. No fence yet
+4. Run the tests and commit. Run `gh pr view <n> --json autoMergeRequest`. If auto-merge is on, stop and report. Do not push. If auto-merge is off, run `git push`. A fix makes the review stale, so step 8 then exits 20. No fence yet
+5. If a file outside `.artifacts/` changed, load `prove` on the new head and do step 3. Save the new evidence block to a file outside the repo. Run `gh pr view <n> --json body` and save its output to a separate file. Only if that command exits 0, run `node .claude/skills/land/scripts/land-evidence.mjs upsert-body --existing <existing> --block <block> --out <file>`, then `gh pr edit <n> --body-file <file>`. If any command fails, note it under `Not done:` and go on. Held by: skills/land/scripts/land-evidence.mjs (the block upsert only)
+6. Run the wait command of step 6 again, with `--ack all`.
 
 ## 8. Run the merge check
 
@@ -107,8 +113,8 @@ node .claude/skills/land/scripts/land-check.mjs --pr <n> --review .artifacts/<ta
 ```
 
 - Exit 0: GitHub shows the merge. The script deleted the head branch. Close the ticket as below. Go to step 9.
-- Exit 12: the branch has conflicts with the default branch, or is behind it. Run `git fetch origin` and `git merge origin/<default branch>`. Resolve each conflict. Run the tests. Commit. Push with a plain `git push`. Go to step 6. The merge moves the merge base, so step 8 then exits 20 with a review that does not cover the pull request.
-- Exit 20: if the review is stale or has a gap, load `peer-review` once, as a follow-up for the new commits. If the review does not cover every commit, or starts before the merge base, load `peer-review` with the default branch as the base. Let it write a new review file. Commit the review file, push, and go to step 6. If the review has open findings, stop and list them. The user decides on each one.
+- Exit 12: the branch has conflicts with the default branch, or is behind it. Run `git fetch origin` and `git merge origin/<default branch>`. Resolve each conflict. Run the tests. Commit. Check `gh pr view <n> --json autoMergeRequest`. If auto-merge is on, stop and report. If off, push with a plain `git push` and go to step 6. The merge moves the merge base, so step 8 then exits 20 with a review that does not cover the pull request.
+- Exit 20: if the review is stale or has a gap, load `peer-review` once, as a follow-up for the new commits. If the review does not cover every commit, or starts before the merge base, load `peer-review` with the default branch as the base. Let it write a new review file. Commit the review file. Check `gh pr view <n> --json autoMergeRequest`. If auto-merge is on, stop and report. If off, push and go to step 6. If the review has open findings, stop and list them. The user decides on each one.
 - Exit 21: the risk is high and no person approved. Do the hand-off below.
 - Any other exit: do what its row in [REFERENCE.md](REFERENCE.md) says. If the row says stop, report the message. That file lists every exit code and every state.
 
