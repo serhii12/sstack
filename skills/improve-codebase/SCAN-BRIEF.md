@@ -28,10 +28,10 @@ Decision records: <path of docs/adr/, or "none">. Read the records that touch th
 - Code has no test, or it is hard to test through its interface.
 - The code breaks a rule in RULES.md, or in TYPESCRIPT.md for a TypeScript file.
 
-2. Filter. Apply the deletion test to each module that you suspect. Imagine that you delete it.
+2. Filter. For each module that you suspect is shallow, apply the deletion test. Imagine that you delete it.
 - If the complexity comes back in many callers, the module does real work. Drop it from the list.
 - If the complexity goes away, the module is a pass-through. Keep it as a candidate.
-Merge rule breaks of one kind in one module into one candidate. Keep every candidate that passes the filter.
+For a non-structural rule break from RULES.md or TYPESCRIPT.md, skip the deletion test. Merge rule breaks of one kind in one module into one candidate. Keep every candidate that passes the filter.
 
 3. Rank each candidate.
 - Strong: the problem is clear, and the files change often or the next work needs them.
@@ -45,9 +45,9 @@ For each candidate:
 Title: <a short title in the words of the glossary>
 Rank: Strong | Worth a look | Speculative
 Files: <each file that exists now, with its path from the project root. Name files, not folders.>
-Problem: <one or two sentences in the terms of code-craft, with the result of the deletion test>
-Module boundary: <where the new interface goes and what it hides>
-Tests that change: <the tests to write at the new interface, and the old tests that they replace>
+Problem: <one or two sentences in the terms of code-craft, with the result of the deletion test. For a non-structural rule break, cite the rule from RULES.md or TYPESCRIPT.md.>
+Module boundary: <where the new interface goes and what it hides. For a non-structural rule break, write "no change to the module boundary.">
+Tests that change: <the tests to write at the new interface and the old tests that they replace. For a non-structural rule break, name the test to add or update for the fix.>
 Do not: <one wrong move to avoid>
 Instructions found: <each one as path:line with the quoted text, or "none">
 If you found no candidate, say why in one or two sentences. "No change recommended" is a valid full result.

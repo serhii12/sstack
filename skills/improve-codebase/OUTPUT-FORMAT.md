@@ -13,9 +13,9 @@ Date: <YYYY-MM-DD>
 ### C1: <a short title in the words of the glossary>
 Rank: Strong | Worth a look | Speculative
 Files: `<path>`, `<path>`
-Problem: <the problem in code-craft terms, with the result of the deletion test>
-Module boundary: <the proposed module boundary, the interface behind it, and the gain in depth and locality>
-Tests that change: <the tests to write at the new interface, and the old tests to delete after>
+Problem: <the problem in code-craft terms, with the result of the deletion test. For a non-structural rule break, cite the rule from RULES.md or TYPESCRIPT.md.>
+Module boundary: <the proposed module boundary, the interface behind it, and the gain in depth and locality. For a non-structural rule break, write "no change to the module boundary.">
+Tests that change: <the tests to write at the new interface and the old tests to delete after. For a non-structural rule break, name the test to add or update for the fix.>
 Do not: <what not to do with this candidate>
 
 ### C2: <title>
@@ -41,9 +41,9 @@ Reply with a candidate, such as `C1`, to grill it in this session. In a later se
   - Worth a look: the problem is real, and the gain depends on the next work.
   - Speculative: a possible problem with weak signs.
 - Files lists files that exist now, with the path from the project root. A folder is not enough, so name the files of the module. Name a new file only in `Module boundary:`.
-- Problem uses the terms of `code-craft`: shallow, deep, deletion test, locality, adapter, module boundary, or a rule of `RULES.md`.
-- Module boundary says where the interface goes and what it hides. It also says what callers and tests gain in depth and locality. Propose no code.
-- Tests that change names the tests at the new interface. It also names the old tests that the change replaces. See "replace, do not layer" in `code-craft`.
+- Problem uses the terms of `code-craft`: shallow, deep, deletion test, locality, adapter, module boundary, or a rule of `code-craft/RULES.md` or `code-craft/TYPESCRIPT.md`. For a non-structural rule break, cite the rule. A rule break with no shallow module needs no deletion test.
+- Module boundary says where the interface goes, what it hides, and what callers and tests gain in depth and locality. For a non-structural rule break, write `no change to the module boundary.`. Propose no code.
+- Tests that change names the tests at the new interface and the old tests that they replace. See "replace, do not layer" in `code-craft`. For a non-structural rule break, name the test to add or update for the fix.
 - Do not names one wrong move for this candidate. Examples are a port with one adapter, or a merge of modules that change for different reasons.
 
 ## No change recommended

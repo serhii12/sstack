@@ -47,9 +47,9 @@ disable-model-invocation: true
 The lint checks that each field is there and that each cited file exists. A human judges the rest. Is the module shallow? Where does the module boundary go? Is the rank right? These questions get no script.
 
 - Files: files that exist now, each with its path from the project root. A folder is not enough.
-- Problem: one or two sentences. Use the words shallow, deep, deletion test, locality, adapter, module boundary, or the name of a rule.
-- Module boundary: where the new interface goes, what it hides, and what callers and tests gain in depth and locality. Propose no code.
-- Tests that change: the tests to write at the new interface, and the old tests that they replace.
+- Problem: one or two sentences. Use the words shallow, deep, deletion test, locality, adapter, module boundary, or a rule from `code-craft/RULES.md` or `code-craft/TYPESCRIPT.md`. For a non-structural rule break, cite the rule. A rule break with no shallow module needs no deletion test.
+- Module boundary: where the new interface goes, what it hides, and what callers and tests gain in depth and locality. For a non-structural rule break, write `no change to the module boundary.`. Propose no code.
+- Tests that change: the tests to write at the new interface, and the old tests that they replace. For a non-structural rule break, name the test to add or update for the fix.
 - Do not: one wrong move to avoid, such as a port with only one adapter.
 
 ## Not in this version
