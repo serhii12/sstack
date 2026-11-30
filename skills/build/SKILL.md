@@ -1,6 +1,6 @@
 ---
 name: build
-description: Build one ticket on its own branch, test first. Then review it, fix the findings and report.
+description: Build, review, fix and prove one ticket on its own branch. It writes the test first and ends with a report.
 argument-hint: "[ticket reference]"
 disable-model-invocation: true
 ---

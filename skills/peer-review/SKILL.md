@@ -47,7 +47,7 @@ In one step, start two subagents with fresh context, in the foreground. Then the
 Every brief gives the reviewer four orders. The reviewer reads only. It never loads a skill. It never starts another review. It never starts a subagent. This guard matters. A user of the source skill reported reviewers that started more reviews, up to more than 50 agents.
 No fence yet
 
-Some agent tools also have a setting that limits how deep subagents can nest. In some tools, nesting is on by default. A limit of one level turns it off. The user sets it before the session starts. It is a second guard. The brief is the first guard. The "Claude Code only" section of `AGENTS.md` names the setting of Claude Code.
+Some agent tools also have a setting that limits how deep subagents can nest. In some tools, nesting is on by default. A limit of one level turns it off. The user sets it before the session starts. It is a second guard. The brief is the first guard. If your agent tool has this setting, `AGENTS.md` names it in the section for that tool.
 No fence yet
 
 ### When subagents are not available

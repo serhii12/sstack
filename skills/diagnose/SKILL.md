@@ -72,7 +72,7 @@ No fence yet
 
 Before you test any cause, do these steps. If one cause looks obvious, or you already read its code, do them too. One guess holds you to the first idea that fits.
 
-1. Write the whole notebook file again with `Ranked causes:` in it. Do not append the list with an edit. Do this before the first probe, edit or fix.
+1. Write the notebook file again as a whole. Keep every earlier entry, and add `Ranked causes:` below them. Do not append the list with an edit. Do this before the first probe, edit or fix.
 2. Write 3 to 5 causes under it, most likely first. Give each cause one line with its prediction.
 
 Use this form for each prediction:
@@ -83,7 +83,7 @@ If you cannot state the prediction, sharpen the cause or drop it. The user can r
 
 If a fix leaves a new symptom, write a new `Ranked causes:` list in the notebook before the next change.
 
-A fix is a change that you make in Phase 5 to remove the cause. It fails when the Phase 1 command stays red after it. After three failed fixes in a row, write a new `Ranked causes:` list before the next fix. Put a design cause first in it, such as a wrong interface or a state that two modules own. Tell the user in one line that the cause can be in the design of the module. Do not wait for an answer. Test the top cause next.
+A fix is a change that you make in Phase 5 to remove the cause. It fails when the Phase 1 command stays red after it. After three failed fixes in a row, make no fix until a Phase 4 experiment proves a cause. First write a new `Ranked causes:` list. Put a design cause first in it, such as a wrong interface or a state that two modules own. Tell the user in one line that the cause can be in the design of the module. Do not wait for an answer. Test the top cause next.
 No fence yet
 
 ## Phase 4: Test one cause at a time

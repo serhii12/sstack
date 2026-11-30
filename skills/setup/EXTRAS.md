@@ -4,7 +4,7 @@ Read this file from the section "More than the tracker" of [SKILL.md](SKILL.md).
 
 ## Branch protection
 
-Branch protection on the git host blocks a push to `main` for every person and every agent tool. The git guard blocks it only for the agent in Claude Code.
+Branch protection on the git host blocks a push to the default branch for every person and every agent tool. The git guard blocks a push to `main` or `master` only for the agent. It works in Claude Code, and in Codex after the user trusts its hook.
 
 On GitHub, write this body to a file in the OS temp folder:
 

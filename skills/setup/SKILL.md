@@ -1,6 +1,6 @@
 ---
 name: setup
-description: Find the issue tracker of this repo. It can be GitHub, GitLab, local files or another. After you confirm, it writes the files in docs/agents/ and creates the triage labels.
+description: Find the issue tracker, then write its docs and triage labels. The tracker can be GitHub, GitLab, local files or another. After you confirm, it writes the files in docs/agents/ and creates the labels.
 argument-hint: "[github | gitlab | local | other]"
 disable-model-invocation: true
 ---
