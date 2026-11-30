@@ -28,7 +28,7 @@
 // Usage (from the project root):
 //   node .claude/skills/land/scripts/land-risk.mjs [--base <ref>] [--head <ref>] [--repo <dir>]
 //   node .claude/skills/land/scripts/land-risk.mjs --paths <file|-> --config <file>
-// `--base` defaults to origin/HEAD, then origin/main, then origin/master.
+// `--base` defaults to the first that resolves: the target of origin/HEAD, origin/main, origin/master.
 // Output: one JSON object: level, rule, path, paths (per level), reasons, base, configFound, configErrors.
 // Exit 0 the level was computed (any level). Exit 2 usage or read error.
 
@@ -64,12 +64,16 @@ export function parseNameStatus(out) {
   return paths.filter((p) => typeof p === "string" && p !== "");
 }
 
-/** Find the default base ref: origin/HEAD, then origin/main, then origin/master. */
+/**
+ * Find the default base ref: the first of the target of origin/HEAD, origin/main and origin/master
+ * that resolves to a commit. A target that no longer exists is skipped, as ticket-ready.mjs and
+ * review-range.mjs do. Then build, review and land use the same base.
+ */
 export function defaultBase(dir) {
   const sym = git(dir, ["symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"]);
-  if (sym.ok && sym.out.trim()) return sym.out.trim();
-  for (const c of ["origin/main", "origin/master"]) {
-    if (git(dir, ["rev-parse", "--verify", "--quiet", `${c}^{commit}`]).ok) return c;
+  const target = sym.ok ? sym.out.trim() : "";
+  for (const c of new Set([target, "origin/main", "origin/master"])) {
+    if (c !== "" && git(dir, ["rev-parse", "--verify", "--quiet", `${c}^{commit}`]).ok) return c;
   }
   throw new UsageError(msg("no base ref found (tried origin/HEAD, origin/main and origin/master)", "run git fetch origin, or pass --base <default branch ref>"));
 }

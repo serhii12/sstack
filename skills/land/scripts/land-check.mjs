@@ -618,9 +618,10 @@ export function preflight(dir = ".", baseArg) {
   const branch = br.out.trim();
   let base = baseArg;
   if (!base) {
+    // The same order as defaultBase in land-risk.mjs. A target of origin/HEAD that no longer exists is skipped.
     const sym = git(root, ["symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"]);
-    if (sym.ok && sym.out.trim()) base = sym.out.trim();
-    else base = ["origin/main", "origin/master"].find((c) => git(root, ["rev-parse", "--verify", "--quiet", `${c}^{commit}`]).ok);
+    const target = sym.ok ? sym.out.trim() : "";
+    base = [...new Set([target, "origin/main", "origin/master"])].find((c) => c !== "" && git(root, ["rev-parse", "--verify", "--quiet", `${c}^{commit}`]).ok);
   }
   if (!base || !git(root, ["rev-parse", "--verify", "--quiet", `${base}^{commit}`]).ok) return { code: EXIT.noBase, message: msg("no base ref found (tried origin/HEAD, origin/main and origin/master)", "run git fetch origin, or pass --base <default branch ref>"), branch };
   const defaultName = base.replace(/^origin\//, "");
