@@ -91,7 +91,7 @@ You type a typed skill as a command. The agent loads an agent skill when it need
 
 | Part | Type | What it does |
 |---|---|---|
-| `skills/start` | typed | Sorts a task by type, records its evidence level in a handoff note, and names the next command. Its `STATES.md` lists each state of a task, where it is stored and who moves it. |
+| `skills/start` | typed | Sorts a task by type and names the next command. It also records the evidence level of the task in a handoff note. Its `STATES.md` lists each state of a task, where it is stored and who moves it. |
 | `skills/grill` | agent | Interviews you about a plan until every open decision is settled. Each question has a recommended answer. |
 | `skills/domain-memory` | agent | Keeps the project glossary and decision records current during a grill or a design talk. |
 | `skills/decide` | agent | Lists options with effort and undo cost, recommends one, then waits for you to choose. |
@@ -166,7 +166,7 @@ After the install, the installer prints the next steps. It prints only the steps
 2. If the installer did not set `core.hooksPath`, turn on the git hooks as the installer says. Until then, no commit runs `.stack/check`.
 3. Put the check command of your project in `.stack/check`. The agent cannot edit that file. Until you do, no commit runs a check, and every commit gets a warning. On an empty repo, the first ticket adds the check command. Put it in `.stack/check` after that ticket.
 4. Type `/setup` once to choose the issue tracker.
-5. Commit the new files and get them into `origin/main`, with a pull request or a push by a person. `/build` makes each task branch from `origin/main`. If the stack is not there, the build has no `AGENTS.md`, no skills, no git hook and no check.
+5. Commit the new files. Get them into the default branch on `origin` with a pull request or a push by a person. `/build` makes each task branch from that branch. If the stack is not there, the build has no `AGENTS.md`, no skills, no git hook and no check.
 6. For Codex only: trust the project, then trust the hook `sstack git guard` in `/hooks`. Until then, Codex skips the guard with no warning. In Codex, type `$name` where these steps say `/name`.
 7. Type `/start` and say what you want done.
 

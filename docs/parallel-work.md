@@ -2,13 +2,13 @@
 
 `/build` works in the checkout that it gets. It makes no worktree. To build several tickets at the same time, give each session its own checkout. Then type `/build <ticket>` in each one.
 
-`build` reads the checkout first:
+`build` reads the checkout first. The base ref is the ref of the default branch on `origin`. `build` takes the first of these refs that exists: the target of `origin/HEAD`, `origin/main`, `origin/master`.
 
 - On the default branch or a detached HEAD, it makes the task branch with `git switch -c`.
 - On a branch of the same ticket, it keeps that branch.
-- On a branch with no commits ahead of `origin/main`, it keeps that branch, if `.artifacts/` has no folder of that task name. If the branch is behind `origin/main`, it moves it forward with `git merge --ff-only origin/main`.
+- On a branch with no commits ahead of the base ref, it keeps that branch, if `.artifacts/` has no folder of that task name. If the branch is behind the base ref, it moves it forward with `git merge --ff-only <base ref>`.
 - On uncommitted work, or on the commits of another task, it stops as blocked. Local tickets under `.scratch/` and the untracked evidence of earlier tasks do not count as uncommitted work.
-- With no `origin/main`, it stops as blocked.
+- With no base ref, it stops as blocked. The fix is `git fetch origin` and `git remote set-head origin --auto`.
 
 When `build` keeps a branch, the task name is the branch name after its last `/`.
 
@@ -22,6 +22,8 @@ Use one checkout for each task. Two sessions in one checkout share one index, on
 git fetch origin
 git worktree add --no-track -b agent/<task> ../<repo>-worktrees/<task> origin/main
 ```
+
+If the default branch is not `main`, use its ref in place of `origin/main`. `git symbolic-ref --short refs/remotes/origin/HEAD` prints it.
 
 Start the agent in the new folder and type `/build <ticket>`. A local ticket under `.scratch/` is not in the new folder, so give its absolute path.
 
