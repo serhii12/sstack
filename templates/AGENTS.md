@@ -58,7 +58,7 @@ In every agent tool, `.githooks/prepare-commit-msg` runs `.stack/check` before e
 
 ## Checks in this repo
 
-Replace this list with the commands for this repo. Put the test command in `.stack/check` too. A person must edit that file by hand.
+Replace this list with the commands for this repo. Put only the fast checks in `.stack/check`: lint, format and typecheck. A person must edit that file by hand. Each commit waits for that file, so keep its run time to a few seconds. Run the tests in CI. The merge gate blocks a pull request until its CI checks pass.
 
 - Install: `<command>`
 - Test: `<command>`

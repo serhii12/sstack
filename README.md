@@ -164,7 +164,7 @@ After the install, the installer prints the next steps. It prints only the steps
 
 1. Fill in the `Project:` line and the check commands in `AGENTS.md`.
 2. If the installer did not set `core.hooksPath`, turn on the git hooks as the installer says. Until then, no commit runs `.stack/check`.
-3. Put the check command of your project in `.stack/check`. The agent cannot edit that file. Until you do, no commit runs a check, and every commit gets a warning. On an empty repo, the first ticket adds the check command. Put it in `.stack/check` after that ticket.
+3. Put the fast checks of your project in `.stack/check`: lint, format and typecheck. The agent cannot edit that file. Until you do, no commit runs a check, and every commit gets a warning. Each commit waits for that file, so keep its run time to a few seconds. Run the tests in CI. The merge gate blocks a pull request until its CI checks pass. On an empty repo, the first ticket adds the check commands. Put the fast ones in `.stack/check` after that ticket.
 4. Type `/setup` once to choose the issue tracker.
 5. Commit the new files. Get them into the default branch on `origin` with a pull request or a push by a person. `/build` makes each task branch from that branch. If the stack is not there, the build has no `AGENTS.md`, no skills, no git hook and no check.
 6. For Codex only: trust the project, then trust the hook `sstack git guard` in `/hooks`. Until then, Codex skips the guard with no warning. In Codex, type `$name` where these steps say `/name`.
