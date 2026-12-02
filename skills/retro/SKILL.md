@@ -82,7 +82,7 @@ Then do these steps for each approved check:
 1. Write the lint rule or test that fails on the mistake first. Put it beside the other checks of the repo. Run it on the mistake, or on a planted copy of it. Watch it fail. Keep that output. No fence yet
 2. Then fix every existing instance, so the rule starts at zero findings.
 3. If some findings must stay for now, record them as a baseline. Prefer to shrink the baseline. A baseline can grow only with a one-line reason in the pull request.
-4. Wire the check into the check command of the repo, so it runs on every commit and in CI.
+4. Wire the check into the check command of the repo. A fast check runs on every commit and in CI. A slow check, such as a test suite, runs in CI only.
 5. Write its message as `<what failed>. Fix: <step>.`, as rule 6 of `AGENTS.md` says. If the first part does not make the reason clear, add the reason before `Fix:`.
 
 If a check cannot catch the pattern, change the code so the wrong version is hard to write. If neither works, write a standards line.

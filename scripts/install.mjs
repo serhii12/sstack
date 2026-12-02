@@ -145,12 +145,14 @@ export const STARTER_CHECK = `#!/bin/sh
 # The git hook runs this file before every commit.
 # If this file exits with a non-zero code, the commit is refused.
 # This placeholder exits with 0, so it allows every commit.
-# Replace the lines below with the check command of your project.
-# Example: npm test
+# Replace the lines below with the fast checks of your project: lint, format and typecheck.
+# Example: npm run lint
+# Each commit waits for this file. Keep its run time to a few seconds.
+# Run the tests in CI, not in this file.
 # The agent cannot edit this file. You must edit it by hand.
 
 echo "warning: .stack/check is a placeholder. No real check ran for this commit." >&2
-echo "Fix: edit .stack/check and put the check command of your project in it." >&2
+echo "Fix: edit .stack/check and put the fast checks of your project in it." >&2
 exit 0
 `;
 
@@ -379,9 +381,9 @@ export function nextSteps(tgt, { checkIsPlaceholder = false, agentsHasPlaceholde
   if (hooksOff) step("Turn on the copied git hooks, as the core.hooksPath lines above say. Until then, no commit runs .stack/check.");
   if (checkIsPlaceholder) {
     if (MANIFESTS.some((m) => existsSync(join(tgt, m)))) {
-      step("Put the check command of this repo in .stack/check, for example npm test. The agent cannot edit that file. Until you do, no commit runs a check.");
+      step("Put the fast checks of this repo in .stack/check, for example npm run lint. The agent cannot edit that file. Until you do, no commit runs a check. Run the tests in CI.");
     } else {
-      step("This repo has no check command yet, so no commit runs a check. That includes the commits of the first ticket. When a ticket adds a check command, put it in .stack/check. The agent cannot edit that file.");
+      step("This repo has no check command yet, so no commit runs a check. That includes the commits of the first ticket. When a ticket adds a lint or typecheck command, put it in .stack/check. The agent cannot edit that file. Run the tests in CI.");
     }
   }
   if (!existsSync(join(tgt, "docs", "agents", "tracker.md"))) step("Type /setup once to choose the issue tracker. It writes docs/agents/tracker.md, which goes into the commit of the next step.");

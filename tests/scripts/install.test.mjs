@@ -939,7 +939,9 @@ test("next steps: a repo with an origin and a package.json is told to fill .stac
     assert.equal(gitOut(target, "remote", "add", "origin", "https://example.invalid/r.git").status, 0);
     const steps = install({ source, target, log: quiet, claudeVersion: () => null }).nextSteps;
     const text = steps.join("\n");
-    assert.match(text, /Put the check command of this repo in \.stack\/check/);
+    assert.match(text, /Put the fast checks of this repo in \.stack\/check, for example npm run lint\./);
+    assert.match(text, /Run the tests in CI\./);
+    assert.doesNotMatch(text, /npm test/, "the commit hook is not the place for the tests");
     assert.doesNotMatch(text, /no check command yet/);
     assert.match(text, /Commit the new files\. Get them into the default branch of origin with a pull request or a push by a person\. \/build makes each task branch from that branch, so the stack must be there first\./);
     assert.doesNotMatch(text, /origin\/main/, "the default branch can have another name");
