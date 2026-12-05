@@ -153,7 +153,7 @@ export async function plan(rootArg) {
   const { parseFrontmatter } = await import("./skill-lint.mjs");
   const root = resolve(rootArg ?? ".");
   const skillsDir = join(root, "skills");
-  if (!existsSync(skillsDir) || !statSync(skillsDir).isDirectory()) throw new UsageError(`no skills/ directory under ${root}`);
+  if (!existsSync(skillsDir) || !statSync(skillsDir).isDirectory()) throw new UsageError(`no skills/ directory under ${root}. Fix: run from the repo root, or pass the folder that holds skills/.`);
   const folders = readdirSync(skillsDir, { withFileTypes: true })
     .filter((e) => e.isDirectory() && !e.name.startsWith("."))
     .map((e) => e.name)

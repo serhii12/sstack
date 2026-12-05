@@ -233,7 +233,7 @@ export function lint(rootArg) {
   const root = resolve(rootArg ?? ".");
   const skillsDir = join(root, "skills");
   if (!pathExists(skillsDir) || !statSync(skillsDir).isDirectory()) {
-    throw new LintError(`no skills/ directory under ${root}`);
+    throw new LintError(`no skills/ directory under ${root}. Fix: run from the repo root, or pass the folder that holds skills/.`);
   }
   const problems = [];
   let noFenceYet = 0;
