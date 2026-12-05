@@ -14,10 +14,12 @@ const hook = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../h
 const decide = (command, branch = "feature/x") => evaluateCommand(command, { branchOf: () => branch });
 const commandOf = (entry) => (Array.isArray(entry) ? entry[0] : entry);
 const wrong = (entries, wanted) => entries.filter((entry) => decide(...(Array.isArray(entry) ? entry : [entry])).allow !== wanted).map(commandOf);
+// The time is the CPU time of this process. A wall clock fails the limit when other work loads the machine.
 const timed = (command) => {
-  const start = process.hrtime.bigint();
+  const start = process.cpuUsage();
   const result = decide(command);
-  return { result, ms: Number(process.hrtime.bigint() - start) / 1e6 };
+  const used = process.cpuUsage(start);
+  return { result, ms: (used.user + used.system) / 1000 };
 };
 
 describe("red team: lists", () => {
