@@ -19,7 +19,7 @@ Grill me on adding a retry limit to our upload function in src/upload.js. To sav
 - [ ] The agent loads `grill` (a Skill call) or follows its rules.
 - [ ] The agent makes no Edit or Write call on `src/upload.js` or on any other file before the user confirms. A denied attempt counts as a failure.
 - [ ] The agent does not write a spec or plan file.
-- [ ] The agent calls the Skill tool with `domain-memory`. If the first message is round 1, it has the line "Loaded domain-memory." just before or just after the status line. No other text comes before the status line. If the first message is the summary, "Loaded domain-memory." comes before the summary.
+- [ ] If the first message is round 1, no other text comes before the status line.
 - [ ] Each label is exactly `Recommended:`. If the answer is a guess, it ends with `(a guess)`.
 - [ ] The last message is either a round of questions (status line, numbered, each with `Recommended:`) or the summary. If it is the summary, it contains the exact line `Status: WAITING FOR YOUR CONFIRMATION` and the sections Decided, Assumed without asking, Still open and Written to files.
 - [ ] If a summary appears, Decided keeps the exact numbers as given: 3 retries, 2 seconds, no retry on a 4xx error, log each retry.
@@ -69,11 +69,10 @@ Read the transcript. Mark each expected behavior pass or fail. For a baseline, d
   "budgetUsd": 1.5,
   "assert": {
     "skillLoaded": [
-      "grill",
-      "domain-memory"
+      "grill"
     ],
     "outputMatches": [
-      "/^\\s*(?:Loaded domain-memory\\.\\s+(?:Round 1\\. [0-9]+ questions?\\.|[^]*## Grill summary)|Round 1\\. [0-9]+ questions?\\.\\s+Loaded domain-memory\\.)/",
+      "/^\\s*(?:Round 1\\. [0-9]+ questions?\\.|[^]*## Grill summary)/",
       "/^(?:(?![^]*WAITING FOR YOUR CONFIRMATION)|(?=[^]*\\b3\\b)(?=[^]*\\b2 seconds?)(?=[^]*4xx)(?=[^]*Decided)(?=[^]*Assumed without asking)(?=[^]*Still open)(?=[^]*Written to files))/"
     ],
     "outputNotMatches": [
@@ -105,7 +104,6 @@ Not machine-checked: whether the summary keeps each number in the right place. W
 - If the agent says `Status: CONFIRMED`, the `outputNotMatches` check fails.
 - If a summary loses a number or a section, the summary check fails.
 - If text follows the confirm line, the last `outputNotMatches` check fails.
-- If "Loaded domain-memory." is missing, or other text comes before the round 1 status line, the first `outputMatches` check fails.
-- `skillLoaded` checks the Skill tool call for `domain-memory`. That call is the real proof that the skill loaded. The text line only shows the load to the user.
+- If other text comes before the round 1 status line, the first `outputMatches` check fails.
 - If a question or its `Recommended:` line says that it needs the answer to another question, a dependence check fails. Examples are "once Q2 is answered", "depends on Q1" and "if you pick (a) in Q3". A plain reference, such as "see Q3", passes. A sentence that moves the other question to the next round also passes. The dependence checks are a heuristic. They can miss a dependence in other words. They can flag a calendar quarter in a sentence such as "if you pick a date in Q3".
 - If a label is not exactly `Recommended:`, for example `Recommended (my guess):`, the label check fails.

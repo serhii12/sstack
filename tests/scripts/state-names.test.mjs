@@ -256,7 +256,7 @@ const priorityRange = (text) => {
   return out;
 };
 
-test("T7: the label tables of triage and friction name the CATEGORIES, STATES and PRIORITIES of triage-check.mjs", () => {
+test("T7: the label tables of triage name the CATEGORIES, STATES and PRIORITIES of triage-check.mjs", () => {
   const skill = read("skills/triage/SKILL.md");
   const rows = tableRows(skill).filter((r) => ["category", "state", "priority"].includes(r[r.header.indexOf("Kind")]));
   const of = (role) => rows.filter((r) => r[r.header.indexOf("Kind")] === role).flatMap((r) => (role === "priority" ? priorityRange(r[0]) : ticks(r[0])));
@@ -274,8 +274,6 @@ test("T7: the label tables of triage and friction name the CATEGORIES, STATES an
   sameNames(ticks(roles).filter((x) => !/^P\d$/.test(x)), [...triage.CATEGORIES, ...triage.STATES], "skills/triage/TRACKERS.md (Labels on every tracker)", `CATEGORIES and STATES in ${TRIAGE}`);
   sameNames(priorityRange(roles), triage.PRIORITIES, "skills/triage/TRACKERS.md (Labels on every tracker)", `PRIORITIES in ${TRIAGE}`);
 
-  const friction = tableRows(read("skills/friction/SKILL.md")).map((r) => ticks(r[0])[0]).filter((x) => /^P\d$/.test(x ?? ""));
-  sameNames(friction, triage.PRIORITIES, "skills/friction/SKILL.md (priority table)", `PRIORITIES in ${TRIAGE}`);
 });
 
 test("T8: the exit codes in TRACKERS.md are the EXIT values of triage-check.mjs", () => {
@@ -540,7 +538,6 @@ test("T18: spec reads the two status lines that grill writes", () => {
 
 test("T20: a planned fence names a path that the installer can copy: inside the skill folder, or a test of this repo", () => {
   const skills = readdirSync(join(ROOT, "skills"), { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name);
-  let seen = 0;
   for (const name of skills) {
     for (const e of readdirSync(join(ROOT, "skills", name), { withFileTypes: true, recursive: true })) {
       if (!e.isFile() || !e.name.endsWith(".md")) continue;
@@ -548,24 +545,8 @@ test("T20: a planned fence names a path that the installer can copy: inside the 
       for (const m of read(file).matchAll(/No fence yet \(planned: ([^)]+)\)/g)) {
         const target = m[1].trim();
         if (!/^[\w.-]+(?:\/[\w.-]+)+$/.test(target)) continue;
-        seen++;
         assert.ok(target.startsWith(`skills/${name}/`) || target.startsWith("tests/"), `${file} plans the fence ${target}. The installer copies only skill folders, so plan it under skills/${name}/ or tests/`);
       }
     }
   }
-  assert.ok(seen > 0, "the test found no planned fence with a path");
-});
-
-test("T19: the three files that list the forms of a decision record status agree", () => {
-  const forms = (text) => [...text.matchAll(/\*\*Status:\*\* (proposed|accepted|superseded by NNNN)/g)].map((m) => m[1]);
-  const table = forms(section(read("skills/domain-memory/ADR-FORMAT.md"), "## Status", "skills/domain-memory/ADR-FORMAT.md"));
-  const ruleLine = read("skills/domain-memory/SKILL.md").split("\n").find((l) => l.includes("exactly one of these forms"));
-  assert.ok(ruleLine, `skills/domain-memory/SKILL.md has no line with "exactly one of these forms". ${ANCHOR}`);
-  const template = forms(read("templates/adr/0000-template.md"));
-  assert.equal(table.length, 3, "skills/domain-memory/ADR-FORMAT.md (## Status) must list three status forms");
-  sameNames(forms(ruleLine), table, "skills/domain-memory/SKILL.md (status rule)", "skills/domain-memory/ADR-FORMAT.md (## Status)");
-  sameNames(template, table, "templates/adr/0000-template.md", "skills/domain-memory/ADR-FORMAT.md (## Status)");
-  const row = tableRows(read(MAP)).find((r) => r[0] === "Decision record");
-  assert.ok(row, `${MAP} has no "Decision record" row`);
-  sameNames(ticks(col(row, "States", MAP)), table, `${MAP} (row "Decision record")`, "skills/domain-memory/ADR-FORMAT.md (## Status)");
 });

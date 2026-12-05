@@ -1,6 +1,6 @@
 ---
 name: prototype
-description: Builds throwaway code on a prototype branch to answer one design question that talk cannot settle. Use when the user wants to check if a state model or logic feels right, or to see what a screen must look like. Also use when a grill cannot settle such a question. Do NOT use to plan or build a feature or a whole app (use grill), or to find why built code fails (use diagnose).
+description: Builds throwaway code on a prototype branch to answer one design question that talk cannot settle. Use when the user wants to check if a state model or logic feels right, or to see what a screen must look like. Also use when a grill cannot settle such a question. Do NOT use to plan or build a feature or a whole app (use grill).
 argument-hint: "[the design question]"
 ---
 

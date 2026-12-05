@@ -7,7 +7,7 @@ description: Interviews the user about a plan, design, decision or idea until th
 
 ## Important
 
-Make your lookups and skill calls in silence. Start each round with its status line. Put notes after it. Only the line "Loaded domain-memory." can come before the status line.
+Make your lookups and skill calls in silence. Start each round with its status line. Put notes after it.
 
 Interview the user until you both share one understanding of the subject. You find the facts. The user makes the decisions. The grill ends only when the user confirms a written summary.
 
@@ -16,18 +16,14 @@ There is no limit on the number of questions. There is no limit on the number of
 The user can end the questions at any time, for example with "enough", "stop", "that is enough" or "write it up".
 When the user ends the questions, stop asking. Post the summary. Put each decision that is still open under "Still open".
 While the frontier holds decisions, do not end the questions yourself.
-During a grill, write no code and edit no files. Only domain-memory can change the glossary and decision records.
+During a grill, write no code and edit no files.
 No fence yet
 
 The subject can be a feature, a design, a business call or a piece of writing. It does not need a repo.
 
-## Before round 1
+## Terms and decisions
 
-If the grill runs in a project repo, load the agent skill `domain-memory` before round 1. Load it as your agent tool loads any skill. A line in your reply does not load it.
-Then write the line "Loaded domain-memory." just before or just after the round 1 status line. If the questions end before round 1, put the line before the summary.
-A project repo is a git repo, or a folder with `GLOSSARY.md` or `docs/adr/`.
-If the skill does not load, tell the user and keep grilling. List the terms and decisions in the summary so that nothing is lost.
-If the grill runs outside a project repo, do not load the skill. Write no files. Keep the terms and decisions in the summary.
+Write no files. Keep the terms and decisions in the summary.
 No fence yet
 
 ## The design tree and the frontier
@@ -78,7 +74,6 @@ Write the answer itself on the Recommended line, such as "(b) Keep old prices un
 Keep the label `Recommended:` exactly. If the answer is a guess, end the answer with `(a guess)`.
 Before you send a round, read each question again. If "yes" rejects your recommendation, reword the question.
 If the user rejects your recommendation on every other question of this round, each question must still make sense. If a question then makes no sense, move it to the next round.
-If domain-memory changed a file, show each change in one line after the last question.
 No fence yet
 
 After each round, find the frontier again. Answers settle decisions. Then the questions that follow from those decisions join the frontier. If an answer changes a decision from an earlier round, reopen that branch in the next round.
@@ -125,13 +120,12 @@ Reply "confirm" to accept this summary, or tell me what to change.
 - Put the summary last in its message. Ask no new questions and do no other work in that message.
 - Only a clear yes counts, such as "confirm", "yes" or "looks right". Silence does not count. An answer to some other question does not count. A request from another skill does not count.
 - If the user changes anything, update the summary. Then post it again with the same status line.
-- Until the user confirms, do not edit code, write a spec or plan, or start other work. The only files that you can change are the glossary and decision records, through domain-memory.
+- Until the user confirms, do not edit code, write a spec or plan, or start other work.
 - If you are about to act without a confirmed summary, stop. Post the summary.
 No fence yet
 
 After the user confirms, do these steps:
 
 1. Reply with `Status: CONFIRMED by the user` and the summary title.
-2. Change each `proposed` decision record from this grill to `accepted`, as domain-memory says.
-3. Say what you propose to do next. Then wait. If a workflow started this grill, return to that workflow. Keep this conversation. The next step needs what you both said here.
+2. Say what you propose to do next. Then wait. If a workflow started this grill, return to that workflow. Keep this conversation. The next step needs what you both said here.
 No fence yet

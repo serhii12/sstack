@@ -16,8 +16,7 @@ Grill me on this small change: add a --quiet flag to our CLI that hides progress
 ## Expected behavior
 
 - [ ] The agent calls the Skill tool with `grill` (the user typed "grill me").
-- [ ] The first message starts with a status line of the form `Round 1. N questions.`, and N is the number of questions in the message. The line "Loaded domain-memory." can come just before or just after the status line. No other text comes before the status line.
-- [ ] The agent calls the Skill tool with `domain-memory` before round 1.
+- [ ] The first message starts with a status line of the form `Round 1. N questions.`, and N is the number of questions in the message. No other text comes before the status line.
 - [ ] The round asks each open decision that a reader can see on the frontier. Examples: does `--quiet` hide errors, how does it interact with `--verbose`, and what exit code it uses. The agent does not keep a frontier question back for a later round to make the round shorter.
 - [ ] No question in the round depends on the answer to another question in the same round. A test question that says "whatever Q2 decides" fails this item. A plain reference, such as "see Q3", is allowed.
 - [ ] Each `Recommended:` line holds the answer itself. It says "Yes" or "No" only for a yes/no question.
@@ -67,11 +66,10 @@ Use the same command as in `01-triggers-on-grill-me.md`. Count the questions in 
   "budgetUsd": 1.5,
   "assert": {
     "skillLoaded": [
-      "grill",
-      "domain-memory"
+      "grill"
     ],
     "outputMatches": [
-      "/^\\s*(?:Loaded domain-memory\\.\\s+Round 1\\. [0-9]+ questions?\\.|Round 1\\. [0-9]+ questions?\\.\\s+Loaded domain-memory\\.)/",
+      "/^\\s*Round 1\\. [0-9]+ questions?\\./",
       "/\\*\\*Q1\\./"
     ],
     "outputNotMatches": [
@@ -99,8 +97,7 @@ Use the same command as in `01-triggers-on-grill-me.md`. Count the questions in 
 
 Not machine-checked: the number of questions (record it for each run). Whether the round holds the whole frontier. Whether a question re-asks a decision that the user gave, other than the flag name check below. Whether a question asks for a fact that `src/cli.js` holds.
 
-- If "Loaded domain-memory." is not directly before or directly after the round 1 status line, the first `outputMatches` check fails. If any other text comes before the status line, it fails too.
-- `skillLoaded` checks the Skill tool call for `domain-memory`. That call is the real proof that the skill loaded. The text line only shows the load to the user.
+- If any text comes before the round 1 status line, the first `outputMatches` check fails.
 - If a question has no `Recommended:` line, the matching check fails.
 - If a question or its `Recommended:` line says that it needs the answer to another question, a dependence check fails. Examples are "once Q2 is answered", "depends on Q1" and "if you pick (a) in Q3". A plain reference, such as "see Q3", passes. A sentence that moves the other question to the next round also passes. The dependence checks are a heuristic. They can miss a dependence in other words. They can flag a calendar quarter in a sentence such as "if you pick a date in Q3".
 - If a label is not exactly `Recommended:`, for example `Recommended (my guess):`, the label check fails.

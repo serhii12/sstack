@@ -13,15 +13,12 @@ flowchart TD
   TG -->|"ready-for-agent"| B
   S -->|"a question"| A["Answer.<br/>No branch, no pull request"]
   S -->|"a code change, or a bug<br/>with unclear behavior"| G
-  S -->|"a bug with<br/>clear behavior"| DG["/diagnose<br/>a failing command first"]
-  S -->|"work made by hand"| HR["/peer-review<br/>commit its review file"]
-  DG -->|"to ship the fix"| HR
+  S -->|"work made by hand,<br/>or a bug with clear behavior"| HR["/peer-review<br/>commit its review file"]
   HR -->|"/land"| SH
 
   subgraph P1["1. Agree"]
     G["/grill<br/>rounds of questions,<br/>each with a recommended answer"] --> C{"You confirm<br/>the summary?"}
     C -->|"no"| G
-    G -.->|"new term or<br/>hard-to-undo decision"| DM["domain-memory<br/>glossary and decision records"]
     G -.->|"a question that talk<br/>cannot settle"| PT["/prototype<br/>throwaway branch,<br/>never merged into main"]
     PT -.->|"your verdict"| G
   end
@@ -41,7 +38,6 @@ flowchart TD
     CODE --> CM["Commit<br/>the git guard checks the command"]
     CM --> PR["peer-review<br/>two fresh reviewers"]
     PR --> FIX["Fix each finding and commit.<br/>One follow-up review"]
-    FIX -.->|"a lasting problem"| FR["friction<br/>file it as an issue"]
   end
 
   FIX --> PV
@@ -77,7 +73,7 @@ flowchart TD
 
 Two side entrances join the loop. `/triage` takes a report that another person filed and ends at a ticket for `/build`. `/prototype` answers a design question during a grill. Its code stays on a `prototype/<name>` branch and never merges into `main`. `/build` can take its tested logic into the real code, with tests.
 
-Work that you made by hand, or a fix from `/diagnose`, has no review file. Type `/peer-review` and commit its review file. Then type `/land`.
+Work that you made by hand, or a bug fix, has no review file. Type `/peer-review` and commit its review file. Then type `/land`.
 
 After the merge, `/land` names `/retro` as the next command. `/retro` turns a mistake from the session into a check or a reviewer standard.
 
@@ -93,7 +89,6 @@ You type a typed skill as a command. The agent loads an agent skill when it need
 |---|---|---|
 | `skills/start` | typed | Sorts a task by type and names the next command. It also records the evidence level of the task in a handoff note. Its `STATES.md` lists each state of a task, where it is stored and who moves it. |
 | `skills/grill` | agent | Interviews you about a plan until every open decision is settled. Each question has a recommended answer. |
-| `skills/domain-memory` | agent | Keeps the project glossary and decision records current during a grill or a design talk. |
 | `skills/decide` | agent | Lists options with effort and undo cost, recommends one, then waits for you to choose. |
 | `skills/setup` | typed | Finds the tracker (GitHub, GitLab, local files, or another tracker as free text), sets up the triage labels, and writes the files in `docs/agents/` after you confirm. It creates missing labels after you confirm. |
 | `skills/spec` | typed | Turns this conversation, usually a confirmed grill summary, into one draft spec with the seven sections of Matt Pocock. Before it writes, it asks if the test boundaries match. It lists the gaps that it finds. |
@@ -101,13 +96,11 @@ You type a typed skill as a command. The agent loads an agent skill when it need
 | `skills/build` | typed | Builds one ticket on a task branch in the checkout that it gets: test first, then commit, review, fix, prove and report. It commits `review.md` and `ticket.md`. It makes no worktree and opens no pull request. The user can skip a step, and the report names it. |
 | `skills/test-craft` | agent | Picks the kind of test and the test boundary, writes the test first, and plants a bug in each new check. |
 | `skills/peer-review` | agent | Reviews a change with two fresh reviewers, one for repo standards and one for the spec. It writes each finding with a status to `.artifacts/<task>/review.md`. |
-| `skills/diagnose` | agent | Finds the cause of a failure from a command that fails, then fixes it with a regression test. It writes ranked causes in a notebook before the first change. |
 | `skills/prove` | agent | Gathers proof that a change works and marks each acceptance check pass, fail or untested. For a bug that is already fixed, it copies the old tree with `git archive` to capture the failure. |
 | `skills/code-craft` | agent | Gives the shared terms and rules for the shape of code: module, interface, depth and module boundary. It is a reference and runs no process. |
 | `skills/improve-codebase` | typed | Scans the code for shallow modules and rule breaks, and writes a ranked report with no cap on the candidates. The report is in `.artifacts/improve-codebase/`, which git ignores. Then it asks which candidate to explore and loads `grill` for it. It changes no source file. |
 | `skills/triage` | typed | Sorts issues that other people filed into a triage state, then posts a brief, questions or a close reason. When the repo opts in, it also sorts pull requests from outside contributors. It uses the label mapping and never merges. Before a quick override to `ready-for-agent`, it asks if it must write a brief. Works with GitHub, GitLab and local files. |
 | `skills/prototype` | agent | Builds throwaway code on its own `prototype/<name>` branch to answer one design question. The branch never merges into `main`. If a ticket holds the question, it leaves a pointer to the branch on that ticket. |
-| `skills/friction` | agent | Files a lasting problem in the repo or its tools as an issue with a priority. |
 | `skills/retro` | typed | Lists the mistakes of the agent in a session, proposes one fix for each, and waits for approval. |
 | `skills/land` | typed | Pushes a finished ticket branch and its evidence, opens the pull request with the evidence, waits for the checks, and merges through the merge gate. Only a high risk needs a person. A change in `.claude/`, `.agents/`, `.codex/`, `.stack/`, the git hooks or the CI files is always high risk. |
 | `hooks/guard-git.mjs`, `hooks/git-policy.mjs` | hook | The git guard. It blocks git commands that skip checks, commits on `main` or `master`, plain force pushes, direct pushes to `main`, and writes to guard files. It is the hook adapter for Claude Code and Codex. |

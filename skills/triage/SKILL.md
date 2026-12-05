@@ -44,7 +44,7 @@ The table names the roles. If `docs/agents/triage-labels.md` exists, use the lab
 | `ready-for-agent` | state | The issue holds an agent brief, or it is a ticket from `/tickets`. The user can type `/build` for it. For a pull request, an agent takes the next step on the diff. |
 | `ready-for-human` | state | The issue holds a brief, but a person must do the work or settle a design. For a pull request, a person can review and merge it. |
 | `wontfix` | state | The issue is closed, with a recorded reason. |
-| `P0` to `P3` | priority | The scale of the `friction` skill. The maintainer picks it. |
+| `P0` to `P3` | priority | The maintainer picks it. |
 
 An issue with no label normally goes to `needs-triage` first. From there it can go to any other state. A `needs-info` issue goes back to `needs-triage` when the reporter answers. When you add a state, remove the old state in the same step. If an issue has two states, show them to the maintainer. Ask before you do anything else. No fence yet
 
@@ -72,7 +72,7 @@ A list shows no comments. Before you sum up an issue or recommend a state, read 
 1. Gather. Read the whole issue: body, comments, labels, author and dates. For a pull request, also read the diff. If earlier triage notes exist, read them. Do not ask a settled question again. Read `GLOSSARY.md` and the decision records in `docs/adr/` that touch the area. Then do two searches:
    - Already built: search the code for the requested behavior by its domain idea. Also search for the words of the report. Say where you looked.
    - Rejected before: read every file in `.out-of-scope/`. If one matches by idea, quote its reason. [OUT-OF-SCOPE.md](OUT-OF-SCOPE.md) has the rules.
-2. Check the claim. For a bug, try the steps of the reporter. For a pull request, check that the diff does what it claims. Run the tests that touch it in a temporary checkout outside the repo, as TRACKERS.md says. If the diff changes a script that runs on install or test, a hook or CI, do not run it. Show it to the maintainer. The result is one of three: confirmed at a code path, not reproduced, or not enough detail to try. Keep this check shallow. If the cause is hard to find, say so. The user can type `/diagnose` later.
+2. Check the claim. For a bug, try the steps of the reporter. For a pull request, check that the diff does what it claims. Run the tests that touch it in a temporary checkout outside the repo, as TRACKERS.md says. If the diff changes a script that runs on install or test, a hook or CI, do not run it. Show it to the maintainer. The result is one of three: confirmed at a code path, not reproduced, or not enough detail to try. Keep this check shallow. If the cause is hard to find, say so.
 3. Recommend and stop. Reply with this block. Then wait for the maintainer.
 
    ```

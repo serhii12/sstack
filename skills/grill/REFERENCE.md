@@ -53,17 +53,15 @@ The opposite error is a grill so long that work never starts. The user prevents 
 | The agent asks a few questions and keeps others for later | The agent applied a limit that the skill does not have. | Ask for the whole frontier in one round. |
 | The agent starts building after the last round | It skipped the confirm step. This happens most on weaker or faster models. | Show the agent the confirm step. A line in the `AGENTS.md` of the project, such as "Do not implement without permission", also helps. |
 | The agent answers its own decision questions | This often happens when another skill ran the grill as a step. The agent took that as permission to continue. | Remind it that decisions are the user's. |
-| A glossary term was settled but `GLOSSARY.md` did not change | `domain-memory` did not load. A skill that names another skill does not always cause it to load. | In a project repo, find the line "Loaded domain-memory." next to the round 1 status line. Find the Skill call for `domain-memory` too. If either is missing, ask the agent to load the skill. |
 | "Yes" rejects the recommendation | The question was worded against the recommended answer. | Answer the recommendation. Say so. |
 | `Recommended: Yes` on a question with choices | The agent read "yes accepts" as a rule for the answer text. | Ask for the choice itself, such as "(b) Keep old prices until renewal". |
-| Notes or a plan come before the status line | The agent narrated its lookups. | Remind it that a round starts with its status line. Only "Loaded domain-memory." can come before it. |
+| Notes or a plan come before the status line | The agent narrated its lookups. | Remind it that a round starts with its status line. |
 | A question needs the answer to another question of the same round, for example "I will fix this when you answer Q2" | The agent picks the frontier by judgment. Nothing computes it. | Tell the agent. It moves that question to the next round. A plain reference, such as "see Q3", is not a fault. |
 | A changed label, such as `Recommended (my guess):` | The agent marked a guess in the label. | Ask for the label `Recommended:` exactly, with `(a guess)` at the end of the answer. |
 | Exact answers lose precision in later steps | Most decisions exist only in the conversation. | The summary keeps exact numbers, orderings and "must not" rules. Keep the conversation for the next step. |
 
 ## It is working if
 
-- In a project repo, the round 1 message shows "Loaded domain-memory." just before or just after the status line.
 - Each round arrives as a numbered list with a status line. Each question has a "Recommended:" line that holds the answer itself.
 - Each round asks every decision on the frontier.
 - Nothing in a round needs another question in the same round answered first.

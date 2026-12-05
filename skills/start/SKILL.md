@@ -26,7 +26,6 @@ This block must list exactly the folders in `skills/`, each with the right type.
 <!-- skills:begin -->
 start | typed | Sort a task by type, record its evidence level, and name the next command
 grill | agent | Interview the user with recommended answers until they confirm the plan
-domain-memory | agent | Keep GLOSSARY.md and ADRs current and challenge fuzzy terms
 decide | agent | List options with effort and undo cost, recommend one, then wait
 setup | typed | Record which issue tracker the repo uses
 spec | typed | Write the spec (the PRD) from the plan that the user confirmed
@@ -34,8 +33,6 @@ tickets | typed | Split one spec into small tickets with blocking links
 build | typed | Work one ticket on its own branch: failing test, code, commit, review
 test-craft | agent | Pick the test, write it failing first, and plant a bug in each new check
 peer-review | agent | Review a change with two fresh reviewers, Standards and Spec
-diagnose | agent | Find the cause of a failure, starting from a command that fails
-friction | agent | File a repeated problem as an issue with a priority
 retro | typed | Turn the mistakes of a session into checks or reviewer standards
 prove | agent | Gather proof that a change works and mark each acceptance check pass, fail or untested
 code-craft | agent | Give the shared terms and rules for modules, interfaces and module boundaries
@@ -64,7 +61,7 @@ land | typed | Push a finished ticket branch, open its pull request, wait for ch
 | Read-only question | Explain, review, or investigate. Nothing changes in the repo. | `cite` | None. Ask the question in this session. For a survey of the shape of the code, the user can type `/improve-codebase`. | |
 | Docs-only change | Edits only to docs, comments or text files. | `content` | If the change is unclear, `/grill`. Otherwise edit by hand on a new branch. Then `/peer-review`, commit its review file, and type `/land`. | |
 | Code change | Changes behavior, config or dependencies. | `behavior` | `/grill`. After it, the user types `/spec`, then `/tickets`, then `/build` for each ticket. | |
-| Bug | Something works wrong today. | `red-then-green` | If the right behavior is unclear, `/grill`. Otherwise `/diagnose`. | |
+| Bug | Something works wrong today. | `red-then-green` | If the right behavior is unclear, `/grill`. Otherwise make a command that fails on the bug, then fix it. | |
 | Report from someone else | A bug report or a request that another person filed on the tracker. | `cite` | The user types `/triage`. After it, `/build <issue>` for a `ready-for-agent` issue, or `/grill` for a design question. | |
 | Design question | A question about logic or a screen that talk cannot settle. Nothing ships. | `behavior` | `/prototype`. After it, `/grill` with the verdict. | |
 | Ship request | The change is made. The user wants it delivered, as a pull request or a finished change in the repo. | `checks` | The user types `/peer-review` if the branch has no review file, and commits that file. Then `/land`. It opens the pull request and merges only through its merge gate. | `pr-body` |
