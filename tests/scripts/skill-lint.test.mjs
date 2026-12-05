@@ -626,3 +626,26 @@ test("ref-chain: reference files cannot link to other reference files, backlinks
   assert.equal(rules(trav, "pointer").length, 1);
   assert.match(rules(trav, "pointer")[0].message, /\.\./);
 });
+
+test("typed-description: 200 characters pass, 201 fail, and an agent skill can have more", () => {
+  const typed = (n) => ({ "skills/deliver/SKILL.md": skillText({ name: "deliver", typed: true, description: "a".repeat(n), body: "Ship the change. No fence yet" }) });
+  assert.deepEqual(rules(run(typed(200)), "typed-description"), []);
+  const bad = rules(run(typed(201)), "typed-description");
+  assert.equal(bad.length, 1);
+  assert.equal(bad[0].path, "skills/deliver/SKILL.md");
+  assert.match(bad[0].message, /201 characters \(limit 200\)/);
+  const agent = run({ "skills/helper/SKILL.md": skillText({ name: "helper", description: "a".repeat(201), body: "Help. No fence yet" }) });
+  assert.deepEqual(rules(agent, "typed-description"), []);
+});
+
+test("model-name: a model name in SKILL.md or in a reference file fails, a near word passes", () => {
+  for (const name of ["Opus", "sonnet", "haiku", "claude-5", "gpt-5.1", "o3-mini", "gemini-3-pro"]) {
+    const r = rules(run({ "skills/helper/SKILL.md": skillText({ name: "helper", body: `Use ${name} for the review. No fence yet` }) }), "model-name");
+    assert.equal(r.length, 1, name);
+    assert.equal(r[0].line, 8, name);
+  }
+  const ref = rules(run({ "skills/helper/REF.md": "# Ref\n\nAsk sonnet first.\n" }), "model-name");
+  assert.deepEqual(ref.map((p) => [p.path, p.line]), [["skills/helper/REF.md", 3]]);
+  const near = run({ "skills/helper/SKILL.md": skillText({ name: "helper", body: "Read `GEMINI.md`. Write no opuses and no sonnets. Use the model that the user picked. No fence yet" }) });
+  assert.deepEqual(rules(near, "model-name"), []);
+});

@@ -180,6 +180,17 @@ export function checkSpec(input) {
     }
   }
 
+  // order: each section sits below the section that the template puts before it.
+  let above = null;
+  for (const s of sections) {
+    const f = found.get(s.name);
+    if (!f) continue;
+    if (above && f.h.n < above.h.n) {
+      add(f.h.n, "section-order", `the section \`${s.name}\` is above \`${above.s.name}\``, `move \`${s.name}\` below \`${above.s.name}\`, in the order that SPEC-FORMAT.md shows.`);
+    }
+    above = f;
+  }
+
   // open questions
   const oq = found.get("Open questions");
   const questions = oq ? oq.content.map((l) => l.t).join("\n").toLowerCase() : "";

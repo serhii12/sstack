@@ -26,6 +26,10 @@ const MAX_LINES = 150;
 const MAX_NAME_LENGTH = 64;
 const NAME_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const MAX_DESCRIPTION_LENGTH = 1024;
+// A typed skill shows its description to the user as one short line. The longest one in this repo has 200 characters.
+const MAX_TYPED_DESCRIPTION_LENGTH = 200;
+// A person picks the model. A skill that names one takes that decision away.
+const MODEL_NAME_RE = /\b(?:opus|sonnet|haiku|claude-\d[\w.-]*|gpt-\d[\w.-]*|o[134]-(?:mini|pro)|gemini-\d[\w.-]*)\b/i;
 const REF_CONTENTS_LINE_LIMIT = 100;
 const REF_CONTENTS_TOP_LINES = 15;
 const REF_CONTENTS_RE = /^(?:#{2,3}\s+)?Contents\b/i;
@@ -168,6 +172,13 @@ export function lint(rootArg) {
       }
     }
   };
+  const checkModelNames = (file, lines) => {
+    for (const l of lines) {
+      if (l.inFrontmatter) continue;
+      const m = l.t.match(MODEL_NAME_RE);
+      if (m) add(file, l.n, "model-name", `skill text names the model \`${m[0]}\``, "remove the model name. A person picks the model.");
+    }
+  };
   const checkInstalledSkillPointers = (file, lines, seen) => {
     for (const l of lines) {
       if (l.inFrontmatter) continue;
@@ -243,6 +254,9 @@ export function lint(rootArg) {
       }
       if ((fm.data.description ?? "").length > MAX_DESCRIPTION_LENGTH) {
         add(file, 1, "description-length", `description has ${fm.data.description.length} characters (limit ${MAX_DESCRIPTION_LENGTH})`, `shorten the description to ${MAX_DESCRIPTION_LENGTH} characters or fewer.`);
+      }
+      if (s.typed && (fm.data.description ?? "").length > MAX_TYPED_DESCRIPTION_LENGTH) {
+        add(file, 1, "typed-description", `description of typed skill \`${folder}\` has ${fm.data.description.length} characters (limit ${MAX_TYPED_DESCRIPTION_LENGTH})`, `write one short line for the user, ${MAX_TYPED_DESCRIPTION_LENGTH} characters or fewer, with no list of triggers.`);
       }
       if (fm.data.name && fm.data.name !== folder) {
         add(file, 1, "name-folder", `frontmatter name \`${fm.data.name}\` does not match folder \`${folder}\``, `set \`name: ${folder}\` in skills/${folder}/SKILL.md, or rename the folder.`);
@@ -328,6 +342,7 @@ export function lint(rootArg) {
 
     // Rule 3: Held by.
     checkHeldBy(file, lines);
+    checkModelNames(file, lines);
 
     // Rule 4: a typed workflow must not run another typed workflow.
     if (s.typed) {
@@ -371,6 +386,7 @@ export function lint(rootArg) {
         }
       }
       checkHeldBy(file, lines);
+      checkModelNames(file, lines);
       const seen = new Set();
       checkInstalledSkillPointers(file, lines, seen);
       for (const l of lines) {

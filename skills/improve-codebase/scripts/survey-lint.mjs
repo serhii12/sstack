@@ -187,8 +187,16 @@ export function checkReport(text, root) {
     const rank = fields.get("Rank");
     if (rank && plain(rank.text) !== "") {
       const value = plain(rank.text).replace(/\.$/, "");
-      if (!RANKS.some((r) => r.toLowerCase() === value.toLowerCase())) {
+      const at = RANKS.findIndex((r) => r.toLowerCase() === value.toLowerCase());
+      if (at === -1) {
         add(rank.n, "rank", `the rank \`${value}\` of C${c.id} is not one of ${RANKS.join(", ")}`, "write `Rank: Strong`, `Rank: Worth a look` or `Rank: Speculative`.");
+      } else {
+        // The strongest candidates come first. RANKS lists the ranks from strong to weak.
+        const before = candidates.slice(0, i).findLast((x) => x.rankAt !== undefined);
+        if (before && at < before.rankAt) {
+          add(rank.n, "rank-order", `C${c.id} has the rank \`${RANKS[at]}\` and comes after C${before.id} with the rank \`${RANKS[before.rankAt]}\``, `move C${c.id} above C${before.id}. Put the strongest candidates first.`);
+        }
+        c.rankAt = at;
       }
     }
     const filesField = fields.get("Files");

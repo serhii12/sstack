@@ -514,6 +514,17 @@ test("T16: each table that REFERENCE.md names is an export of the script that it
   assert.deepEqual(pending, [], `${LAND_REF} names ${list(pending)} with no script after them`);
 });
 
+test("T21: the starter config in REFERENCE.md is the default config of land-lib.mjs", () => {
+  const text = read(LAND_REF);
+  const at = text.indexOf("## The starter config");
+  assert.ok(at !== -1, `${LAND_REF} has no heading "## The starter config". ${ANCHOR}`);
+  const block = /```json\n([\s\S]*?)\n```/.exec(text.slice(at));
+  assert.ok(block, `${LAND_REF} has no json block under "## The starter config". ${ANCHOR}`);
+  const written = landLib.parseConfigText(block[1]);
+  assert.deepEqual(written.errors, [], `the starter config in ${LAND_REF} does not load in skills/land/scripts/land-lib.mjs`);
+  assert.deepEqual(JSON.parse(block[1]), landLib.parseConfigText(null).config, `the starter config in ${LAND_REF} differs from the default config of skills/land/scripts/land-lib.mjs. Fix: copy the default into the json block.`);
+});
+
 // ---------------------------------------------------------------------------
 // Grill and decision records
 // ---------------------------------------------------------------------------

@@ -399,3 +399,14 @@ test("cli: a symlink to the script still runs the checks", () => {
     assert.match(r.stdout, /field/);
   });
 });
+
+test("rank-order: a stronger candidate after a weaker one fails on its Rank line, equal and falling ranks pass", () => {
+  const good = check(report([candidate(1, { rank: "Strong" }), candidate(2, { rank: "Strong" }), candidate(3, { rank: "Worth a look" }), candidate(4, { rank: "Speculative" })]));
+  assert.deepEqual(rules(good, "rank-order"), []);
+  const text = report([candidate(1, { rank: "Worth a look" }), candidate(2, { rank: "Speculative" }), candidate(3, { rank: "Strong" })]);
+  const bad = only(check(text), "rank-order");
+  assert.equal(bad.length, 1);
+  assert.match(bad[0].message, /C3 has the rank `Strong` and comes after C2 with the rank `Speculative`/);
+  assert.equal(text.split("\n")[bad[0].line - 1], "Rank: Strong");
+  assert.match(bad[0].fix, /move C3 above C2/);
+});

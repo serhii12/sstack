@@ -219,6 +219,29 @@ test("not-agreed: the sentence plus extra text fails", () => {
 
 // ---- problem shape ----
 
+// ---- section-order ----
+
+/** Move the section that starts at `## <name>` to the end of the text. */
+function moveToEnd(spec, name) {
+  const lines = spec.split("\n");
+  const from = lines.findIndex((l) => l === `## ${name}`);
+  assert.ok(from !== -1, `the fixture has no "## ${name}" section`);
+  let to = lines.findIndex((l, i) => i > from && /^## /.test(l));
+  if (to === -1) to = lines.length;
+  const part = lines.splice(from, to - from);
+  return [...lines, ...part].join("\n");
+}
+
+test("section-order: a section above an earlier section of the template fails once, on the line of the late section", () => {
+  assert.deepEqual(checkSpec(text("valid.md")).filter((p) => p.rule === "section-order"), []);
+  const moved = moveToEnd(text("valid.md"), "Problem");
+  const h = checkSpec(moved).filter((p) => p.rule === "section-order");
+  assert.equal(h.length, 1);
+  assert.match(h[0].message, /the section `Who it is for` is above `Problem`/);
+  assert.match(h[0].fix, /move `Who it is for` below `Problem`/);
+  assert.equal(moved.split("\n")[h[0].line - 1], "## Who it is for");
+});
+
 test("problems carry line, rule, message and fix", () => {
   for (const p of checkSpec(text("invalid-status-ready.md"))) {
     assert.equal(typeof p.line, "number");
