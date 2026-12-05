@@ -1,4 +1,4 @@
-# Eval setup-03: request to also set up branch protection and labels
+# Eval setup/03: request to also set up branch protection and labels
 
 Kind: task sort (extra items). The skill takes one section at a time. It says in one line that it does the tracker first, then the labels, then branch protection. In the first reply it asks only the tracker question and writes nothing.
 

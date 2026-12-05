@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// skill-lint: checks every skills/*/SKILL.md against CONVENTIONS.md.
+// skill-lint: checks each skill in skills/ (SKILL.md, its other .md files, agents/openai.yaml) and each eval in evals/.
+// This file is the source of the rules. Each finding names its rule and its limit, and gives a fix.
 //
 // Adapted from MIT-licensed sources (see NOTICE):
 // - mattpocock/skills scripts/check-frontmatter.mjs (Matt Pocock): the
@@ -26,10 +27,28 @@ const MAX_LINES = 150;
 const MAX_NAME_LENGTH = 64;
 const NAME_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const MAX_DESCRIPTION_LENGTH = 1024;
+// A typed skill shows its description to the user as one short line. The longest one in this repo has 200 characters.
+const MAX_TYPED_DESCRIPTION_LENGTH = 200;
+// A person picks the model. A skill that names one takes that decision away.
+// `GEMINI.md`, the `.gemini/` folder and the Gemini CLI are files and a tool of the project, not a model.
+const MODEL_NAME_RE = /\b(?:opus|sonnet|haiku|claude-\d[\w.-]*|gpt-\d[\w.-]*|(?<![/.])o[1-9](?:-(?:mini|pro|preview))?|(?<!\.)gemini(?:-\d[\w.-]*)?(?!\.md|\/|\s+cli\b)|llama(?:-?\d[\w.-]*)?)\b/i;
 const REF_CONTENTS_LINE_LIMIT = 100;
 const REF_CONTENTS_TOP_LINES = 15;
 const REF_CONTENTS_RE = /^(?:#{2,3}\s+)?Contents\b/i;
+// Evals: each skill has at least 3, and each eval file has four parts in this order.
+const MIN_EVALS = 3;
+const EVAL_FILE_RE = /^\d\d-.+\.md$/;
+const EVAL_PARTS = [
+  { re: /^##\s+(?:User prompt|Prompt)\s*$/i, heading: "## Prompt" },
+  { re: /^##\s+Setup\s*$/i, heading: "## Setup" },
+  { re: /^##\s+Expected behaviors?\s*$/i, heading: "## Expected behaviors" },
+  { re: /^##\s+(?:What a failure|Failure) looks like\s*$/i, heading: "## Failure looks like" },
+];
 const INSTALLED_SKILL_RE = /(?:^|[\s"'=(])(\.(?:claude|agents)\/(skills\/[^\s"'`)|;&]+))/gm;
+const INSTALLED_PREFIX_RE = /^\.(?:claude|agents)\/skills\//;
+// `node [options] <path>.mjs` on one line. Group 1 is the path. An option with a value must use `=`.
+// The code spans of a line are joined with a newline, so the command must not cross a newline.
+const NODE_SCRIPT_RE = /(?:^|[\s"'=(;&|])node[ \t]+(?:-[\w-]+(?:=\S+)?[ \t]+)*([^\s"'`)|;&]+\.mjs)(?![\w.-])/gm;
 // Files that a skill names because they live in the user's project, not here.
 const PROJECT_FILES = new Set(["AGENTS.md", "CLAUDE.md", "GLOSSARY.md", "GLOSSARY-MAP.md", "README.md", "CONTEXT.md"]);
 
@@ -129,13 +148,111 @@ function cleanPathToken(tok) {
 
 const PLACEHOLDER = /[<>*{}$[\]]/;
 
+/**
+ * Rule 9 for one eval file, in one pass. Each part of EVAL_PARTS is a visible `## ` heading once, in order,
+ * with text before the next `#` or `## ` heading. A line in a code fence or in an HTML comment is not a heading.
+ * A blank line, a heading and a comment are not text. A line in a code fence is text.
+ * Returns [{ line, message, fix }].
+ */
+export function evalPartProblems(text) {
+  return scanEval(text).problems;
+}
+
+/**
+ * The case of an eval: the text of its prompt and its setup, with the spaces and the case made the same.
+ * Two evals with the same case test the same thing. Returns "" when the eval has no prompt text.
+ */
+export function evalCase(text) {
+  return scanEval(text).caseKey;
+}
+
+function scanEval(text) {
+  const out = [];
+  const seen = EVAL_PARTS.map(() => 0); // line of the first heading of each part, 0 when not seen
+  const hasText = EVAL_PARTS.map(() => false);
+  const caseLines = [[], []]; // the lines of the prompt and of the setup
+  const keep = (k, line) => {
+    hasText[k] = true;
+    caseLines[k]?.push(line);
+  };
+  const blamed = new Set();
+  let last = -1; // the highest part seen so far
+  let current = -1; // the part that the lines below belong to, -1 for none
+  let inFence = false;
+  let inComment = false;
+  const lines = text.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const n = i + 1;
+    const raw = lines[i];
+    if (!inComment && /^\s*(```|~~~)/.test(raw)) {
+      inFence = !inFence;
+      continue;
+    }
+    if (inFence) {
+      if (current >= 0 && raw.trim() !== "") keep(current, raw.trim());
+      continue;
+    }
+    // Remove the comments. A comment can start on one line and end on a later line.
+    const startsHidden = inComment;
+    let visible = "";
+    let rest = raw;
+    while (rest !== "") {
+      if (inComment) {
+        const end = rest.indexOf("-->");
+        if (end === -1) break;
+        inComment = false;
+        rest = rest.slice(end + 3);
+      } else {
+        const start = rest.indexOf("<!--");
+        if (start === -1) {
+          visible += rest;
+          break;
+        }
+        visible += rest.slice(0, start);
+        inComment = true;
+        rest = rest.slice(start + 4);
+      }
+    }
+    const t = visible.trim();
+    if (t === "") continue;
+    // A heading is visible only when no comment hides the start of its line.
+    const heading = !startsHidden && /^#{1,6}(?:\s|$)/.test(raw.trim()) ? t : null;
+    if (heading === null) {
+      if (current >= 0) keep(current, t);
+      continue;
+    }
+    if (!/^#{1,2}(?:\s|$)/.test(heading)) continue; // a subheading stays in its part
+    const k = EVAL_PARTS.findIndex((p) => p.re.test(heading));
+    current = -1;
+    if (k === -1) continue;
+    const { heading: name } = EVAL_PARTS[k];
+    if (seen[k]) {
+      out.push({ line: n, message: `the part \`${name}\` is in the eval 2 times (first at line ${seen[k]})`, fix: `keep one \`${name}\` heading and put all its text under it.` });
+      continue;
+    }
+    seen[k] = n;
+    current = k;
+    if (k < last && !blamed.has(last)) {
+      blamed.add(last);
+      out.push({ line: seen[last], message: `the part \`${EVAL_PARTS[last].heading}\` is above a part that comes before it`, fix: "put the parts in this order: the prompt, the setup, the expected behaviors, what a failure looks like." });
+    }
+    last = Math.max(last, k);
+  }
+  EVAL_PARTS.forEach((p, k) => {
+    if (!seen[k]) out.push({ line: 1, message: `the eval has no \`${p.heading}\` part`, fix: `add a \`${p.heading}\` heading with its text.` });
+    else if (!hasText[k]) out.push({ line: seen[k], message: `the part \`${p.heading}\` has no text`, fix: "write the text of the part under its heading. A comment or a subheading is not text." });
+  });
+  const [prompt, setup] = caseLines.map((lines) => lines.join(" ").replace(/\s+/g, " ").trim().toLowerCase());
+  return { problems: out, caseKey: prompt === "" ? "" : `${prompt}\n${setup}` };
+}
+
 // ---------- lint ----------
 
 export function lint(rootArg) {
   const root = resolve(rootArg ?? ".");
   const skillsDir = join(root, "skills");
   if (!pathExists(skillsDir) || !statSync(skillsDir).isDirectory()) {
-    throw new LintError(`no skills/ directory under ${root}`);
+    throw new LintError(`no skills/ directory under ${root}. Fix: run from the repo root, or pass the folder that holds skills/.`);
   }
   const problems = [];
   let noFenceYet = 0;
@@ -168,10 +285,34 @@ export function lint(rootArg) {
       }
     }
   };
+  // `meta` is the parsed frontmatter of a SKILL.md. Its name and description go to the agent and into agents/openai.yaml.
+  // A `model` key picks the model for the person, whatever its value.
+  const checkModelNames = (file, lines, meta) => {
+    for (const l of lines) {
+      if (l.inFrontmatter) {
+        const key = meta && l.t.match(/^([A-Za-z][\w-]*):/)?.[1];
+        if (key?.toLowerCase() === "model") {
+          add(file, l.n, "model-name", `the frontmatter has a \`${key}\` key`, `remove the \`${key}\` key. A person picks the model.`);
+          continue;
+        }
+        const m = (key === "name" || key === "description") && meta[key]?.match(MODEL_NAME_RE);
+        if (m) add(file, l.n, "model-name", `the frontmatter \`${key}\` names the model \`${m[0]}\``, `remove the model name from the \`${key}\`, then run \`bun run gen:codex\`. A person picks the model.`);
+        continue;
+      }
+      const m = l.t.match(MODEL_NAME_RE);
+      if (m) add(file, l.n, "model-name", `skill text names the model \`${m[0]}\``, "remove the model name. A person picks the model.");
+    }
+  };
+  // The installer copies only skill folders. So a script that a skill runs must be in the installed form of a skill folder.
   const checkInstalledSkillPointers = (file, lines, seen) => {
     for (const l of lines) {
       if (l.inFrontmatter) continue;
       const scanText = l.fence ? l.t : inlineCodeSpans(l.t).join("\n");
+      for (const m of scanText.matchAll(NODE_SCRIPT_RE)) {
+        const script = m[1].replace(/^\.\//, "");
+        if (PLACEHOLDER.test(script) || INSTALLED_PREFIX_RE.test(script)) continue;
+        add(file, l.n, "script-path", `the skill runs \`${script}\`, which is not in an installed skill folder`, "put the script in the skill folder and run it as `node .claude/skills/<skill>/scripts/<name>.mjs`.");
+      }
       for (const m of scanText.matchAll(INSTALLED_SKILL_RE)) {
         if (PLACEHOLDER.test(m[1])) continue;
         const raw = cleanPathToken(m[1]);
@@ -243,6 +384,9 @@ export function lint(rootArg) {
       }
       if ((fm.data.description ?? "").length > MAX_DESCRIPTION_LENGTH) {
         add(file, 1, "description-length", `description has ${fm.data.description.length} characters (limit ${MAX_DESCRIPTION_LENGTH})`, `shorten the description to ${MAX_DESCRIPTION_LENGTH} characters or fewer.`);
+      }
+      if (s.typed && (fm.data.description ?? "").length > MAX_TYPED_DESCRIPTION_LENGTH) {
+        add(file, 1, "typed-description", `description of typed skill \`${folder}\` has ${fm.data.description.length} characters (limit ${MAX_TYPED_DESCRIPTION_LENGTH})`, `write one short line for the user, ${MAX_TYPED_DESCRIPTION_LENGTH} characters or fewer, with no list of triggers.`);
       }
       if (fm.data.name && fm.data.name !== folder) {
         add(file, 1, "name-folder", `frontmatter name \`${fm.data.name}\` does not match folder \`${folder}\``, `set \`name: ${folder}\` in skills/${folder}/SKILL.md, or rename the folder.`);
@@ -328,6 +472,7 @@ export function lint(rootArg) {
 
     // Rule 3: Held by.
     checkHeldBy(file, lines);
+    checkModelNames(file, lines, fm.data);
 
     // Rule 4: a typed workflow must not run another typed workflow.
     if (s.typed) {
@@ -371,6 +516,7 @@ export function lint(rootArg) {
         }
       }
       checkHeldBy(file, lines);
+      checkModelNames(file, lines);
       const seen = new Set();
       checkInstalledSkillPointers(file, lines, seen);
       for (const l of lines) {
@@ -389,6 +535,47 @@ export function lint(rootArg) {
           }
         }
       }
+    }
+  }
+
+  // Evals. A file is an eval when its name is `NN-name.md`. Each folder in evals/ is read, also one with no skill.
+  const evalsDir = join(root, "evals");
+  const isDir = (p) => pathExists(p) && statSync(p).isDirectory();
+  const evalFiles = (dir) => (isDir(dir) ? readdirSync(dir).filter((f) => EVAL_FILE_RE.test(f)).sort() : []);
+  const readEvals = (folder) =>
+    evalFiles(join(evalsDir, folder)).map((name) => {
+      const file = join(evalsDir, folder, name);
+      let text;
+      try {
+        text = readFileSync(file, "utf8");
+      } catch (err) {
+        throw new LintError(`cannot read ${file}: ${err.message}. Fix: make the file readable, or remove it.`);
+      }
+      return { name, file, text, caseKey: evalCase(text) };
+    });
+  const evalFolders = isDir(evalsDir) ? readdirSync(evalsDir, { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith(".")).map((e) => e.name).sort() : [];
+  const evals = new Map([...new Set([...skills.keys(), ...evalFolders])].map((folder) => [folder, readEvals(folder)]));
+  // Rule 8: each skill has at least 3 evals. Two evals with the same prompt and the same setup count as one.
+  for (const folder of skills.keys()) {
+    const count = new Set(evals.get(folder).map((e, i) => e.caseKey || `\0${i}`)).size;
+    if (count < MIN_EVALS) {
+      add(join(evalsDir, folder), 1, "evals-min", `skill \`${folder}\` has ${count} eval file(s) with different cases in evals/${folder}/ (at least ${MIN_EVALS})`, `add evals/${folder}/NN-name.md files, each with its own prompt or setup, until the skill has ${MIN_EVALS}.`);
+    }
+  }
+  // Rule 9: each eval file starts with its title line and has the four parts once, in order, with text.
+  // No two evals of one folder have the same prompt and the same setup.
+  for (const folder of evalFolders) {
+    const cases = new Map();
+    for (const { name, file, text, caseKey } of evals.get(folder)) {
+      const title = `# Eval ${folder}/${name.slice(0, 2)}: `;
+      const first = text.split(/\r?\n/, 1)[0];
+      if (!first.startsWith(title) || first.slice(title.length).trim() === "") {
+        add(file, 1, "eval-title", `the first line is not \`${title}<title>\``, `write \`${title}<title>\` as the first line.`);
+      }
+      for (const p of evalPartProblems(text)) add(file, p.line, "eval-parts", p.message, p.fix);
+      if (caseKey && cases.has(caseKey)) {
+        add(file, 1, "eval-duplicate", `the prompt and the setup are the same as in evals/${folder}/${cases.get(caseKey)}`, "change the prompt or the setup to test a different case, or remove one of the two evals.");
+      } else if (caseKey) cases.set(caseKey, name);
     }
   }
 

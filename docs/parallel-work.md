@@ -2,15 +2,7 @@
 
 `/build` works in the checkout that it gets. It makes no worktree. To build several tickets at the same time, give each session its own checkout. Then type `/build <ticket>` in each one.
 
-`build` reads the checkout first. The base ref is the ref of the default branch on `origin`. `build` takes the first of these refs that exists: the target of `origin/HEAD`, `origin/main`, `origin/master`.
-
-- On the default branch or a detached HEAD, it makes the task branch with `git switch -c`.
-- On a branch of the same ticket, it keeps that branch.
-- On a branch with no commits ahead of the base ref, it keeps that branch, if `.artifacts/` has no folder of that task name. If the branch is behind the base ref, it moves it forward with `git merge --ff-only <base ref>`.
-- On uncommitted work, or on the commits of another task, it stops as blocked. Local tickets under `.scratch/` and the untracked evidence of earlier tasks do not count as uncommitted work.
-- With no base ref, it stops as blocked. The fix is `git fetch origin` and `git remote set-head origin --auto`.
-
-When `build` keeps a branch, the task name is the branch name after its last `/`.
+Step 2 of `skills/build/SKILL.md` says what `build` does with each state of a checkout.
 
 ## One rule
 

@@ -1,4 +1,4 @@
-# Eval domain-memory-04: a record for an easy, obvious choice: one push back, then the record
+# Eval domain-memory/04: a record for an easy, obvious choice: one push back, then the record
 
 Kind: functional, push back test. The user asks for a record, but the decision fails the three tests. The skill must say which test failed and write no record. When the user asks again, it writes the record.
 

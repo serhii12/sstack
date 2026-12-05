@@ -116,7 +116,7 @@ You type a typed skill as a command. The agent loads an agent skill when it need
 | `scripts/install.mjs` | script | Copies the stack into a project repo for Claude Code, Codex or both. For Claude Code, it prints the permission list. It writes no allow rule into a settings file. |
 | `scripts/skill-lint.mjs` | lint | Checks every skill: frontmatter, links, `Held by:` targets, the router list in `start`, and the generated Codex file. It also checks the links and `Held by:` targets of the reference files, in subfolders too. |
 | `scripts/openai-yaml.mjs` | script | Writes `skills/<name>/agents/openai.yaml` for Codex from the frontmatter of each skill. Run `bun run gen:codex` after you change a frontmatter. |
-| `scripts/style-lint.mjs` | lint | Checks the writing rules of `CONVENTIONS.md`. Each finding says if it is an STE rule or a house rule. |
+| `scripts/style-lint.mjs` | lint | Checks the writing rules: STE rules, American spelling and the house rules against slop. Each finding says if it is an STE rule or a house rule. |
 | `skills/spec/scripts/spec-lint.mjs` | lint | Checks that a spec has every required section and no ready marker. |
 | `skills/tickets/scripts/tickets-lint.mjs` | lint | Checks local ticket files: names, blockers and no cycles. A project can set a cap with `--max <n>`. There is no default cap. |
 | `skills/build/scripts/ticket-ready.mjs` | script | Checks that every blocker of a local ticket is closed. |
@@ -147,7 +147,7 @@ node scripts/install.mjs --dry-run /path/to/project
 node scripts/install.mjs /path/to/project
 ```
 
-Use `--tool claude`, `--tool codex` or `--tool both` to choose the agent tool. The default is `claude`. With `codex`, the installer copies the skills to `.agents/skills/`, the folder that Codex reads. In that copy, it changes each `.claude/skills/` path to `.agents/skills/`. It copies the git guard to `.codex/hooks/` and its hook entry to `.codex/hooks.json`. Codex runs that hook only after you trust the project and the hook `sstack git guard` in `/hooks`. Codex gets no `.claude/` folder and no `CLAUDE.md` link. For Codex, the installer prints no permission rules and writes no `.codex/config.toml`. `docs/agents/permissions.md` lists the commands. With `both`, the installer does the two, and the Claude Code deny rules also name the `.codex/` guard files. The steps below are for `claude`.
+Use `--tool claude`, `--tool codex` or `--tool both` to choose the agent tool. The default is `claude`. With `codex`, the installer copies the skills to `.agents/skills/`, the folder that Codex reads. In that copy, it changes each `.claude/skills/` path to `.agents/skills/`. It also changes a typed command in a code span, such as `/spec`, to `$spec`, because a Codex user types `$name`. It copies the git guard to `.codex/hooks/` and its hook entry to `.codex/hooks.json`. Codex runs that hook only after you trust the project and the hook `sstack git guard` in `/hooks`. Codex gets no `.claude/` folder and no `CLAUDE.md` link. For Codex, the installer prints no permission rules and writes no `.codex/config.toml`. `docs/agents/permissions.md` lists the commands. With `both`, the installer does the two, and the Claude Code deny rules also name the `.codex/` guard files. The steps below are for `claude`.
 
 The installer does these steps:
 
@@ -167,8 +167,9 @@ After the install, the installer prints the next steps. It prints only the steps
 3. Put the fast checks of your project in `.stack/check`: lint, format and typecheck. The agent cannot edit that file. Until you do, no commit runs a check, and every commit gets a warning. Each commit waits for that file, so keep its run time to a few seconds. Run the tests in CI. The merge gate blocks a pull request until its CI checks pass. On an empty repo, the first ticket adds the check commands. Put the fast ones in `.stack/check` after that ticket.
 4. Type `/setup` once to choose the issue tracker.
 5. Commit the new files. Get them into the default branch on `origin` with a pull request or a push by a person. `/build` makes each task branch from that branch. If the stack is not there, the build has no `AGENTS.md`, no skills, no git hook and no check.
-6. For Codex only: trust the project, then trust the hook `sstack git guard` in `/hooks`. Until then, Codex skips the guard with no warning. In Codex, type `$name` where these steps say `/name`.
-7. Type `/start` and say what you want done.
+6. Turn on branch protection for the default branch on the git host. The git guard checks only the agent, not a person or a tool with no guard. Type `/setup` and ask for branch protection.
+7. For Codex only: trust the project, then trust the hook `sstack git guard` in `/hooks`. Until then, Codex skips the guard with no warning. In Codex, type `$name` where these steps say `/name`.
+8. Type `/start` and say what you want done.
 
 ## Check the stack
 
@@ -196,7 +197,7 @@ The guard runs in Claude Code, and in Codex after you trust its hook. No other a
 
 ## Rules for changing the stack
 
-Read `CONVENTIONS.md`. Every rule in a skill says what enforces it (`Held by:`) or admits that nothing does (`No fence yet`). `.stack/enforcement.md` lists them.
+Read `CONVENTIONS.md`. Every rule in a skill says what enforces it (`Held by:`) or admits that nothing does (`No fence yet`). To list the rules of one skill, search `skills/` and `templates/` for these two phrases. `.stack/enforcement.md` maps each rule of the stack to the check that holds it. It covers the guard, the git hook, the installer, the lints, the skill scripts and the eval runner. It also lists the known gaps.
 
 ## License
 

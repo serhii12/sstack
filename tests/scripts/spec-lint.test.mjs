@@ -219,6 +219,46 @@ test("not-agreed: the sentence plus extra text fails", () => {
 
 // ---- problem shape ----
 
+// ---- section-order ----
+
+/** Move the section that starts at `## <name>` to the end of the text. */
+function moveToEnd(spec, name) {
+  const lines = spec.split("\n");
+  const from = lines.findIndex((l) => l === `## ${name}`);
+  assert.ok(from !== -1, `the fixture has no "## ${name}" section`);
+  let to = lines.findIndex((l, i) => i > from && /^## /.test(l));
+  if (to === -1) to = lines.length;
+  const part = lines.splice(from, to - from);
+  return [...lines, ...part].join("\n");
+}
+
+test("section-order: a section above an earlier section of the template fails once, on the line of the late section", () => {
+  assert.deepEqual(checkSpec(text("valid.md")).filter((p) => p.rule === "section-order"), []);
+  const moved = moveToEnd(text("valid.md"), "Problem");
+  const h = checkSpec(moved).filter((p) => p.rule === "section-order");
+  assert.equal(h.length, 1);
+  assert.match(h[0].message, /the section `Who it is for` is above `Problem`/);
+  assert.match(h[0].fix, /move `Who it is for` below `Problem`/);
+  assert.equal(moved.split("\n")[h[0].line - 1], "## Who it is for");
+});
+
+// ---- section-parent ----
+
+test("section-parent: a `###` section under a `##` heading that is not its parent fails, in both templates", () => {
+  const parent = (spec) => checkSpec(spec).filter((p) => p.rule === "section-parent");
+  assert.deepEqual(parent(text("valid.md")), []);
+  assert.deepEqual(parent(text("valid-matt.md")), []);
+  // A section that is not in the template, between `## Scope` and `### In`. The order of the template stays true.
+  const notes = text("valid.md").replace("## Scope\n", "## Scope\n\n## Notes from the agent\n\nA note.\n");
+  const h = parent(notes);
+  assert.deepEqual(h.map((p) => notes.split("\n")[p.line - 1]), ["### In", "### Out"]);
+  assert.deepEqual(checkSpec(notes).filter((p) => p.rule === "section-order"), []);
+  assert.match(h[0].message, /the section `### In` is under `## Notes from the agent` and not under `## Scope`/);
+  assert.match(h[0].fix, /move `### In` under `## Scope`/);
+  const further = text("valid-matt.md").replace("### Open questions\n", "## Extra\n\nText.\n\n### Open questions\n");
+  assert.deepEqual(parent(further).map((p) => p.message.match(/`### [^`]+`/)[0]), ["`### Open questions`", "`### Glossary terms and decision records`"]);
+});
+
 test("problems carry line, rule, message and fix", () => {
   for (const p of checkSpec(text("invalid-status-ready.md"))) {
     assert.equal(typeof p.line, "number");

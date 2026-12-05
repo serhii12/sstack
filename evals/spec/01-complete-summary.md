@@ -1,4 +1,4 @@
-# Eval spec-01: confirmed grill summary with every essential
+# Eval spec/01: confirmed grill summary with every essential
 
 Kind: task sort. A summary that has everything must give one draft spec. Before it writes, the agent shows the test boundaries and asks if they match, as Matt Pocock's `to-spec` does. The spec uses the section names and order of his template. It adds nothing that the summary does not hold.
 

@@ -373,10 +373,12 @@ test("CLI: an error exits 1 and prints path:line  rule  message  Fix:", () => {
   }
 });
 
-test("CLI: warnings exit 0, and --max-warn turns too many warnings into exit 1", () => {
+test("CLI: one warning exits 1 by default, and --max-warn N lets N warnings pass", () => {
   const root = repo({ "README.md": "Read the log if the build fails.\n\nRead the file if it exists.\n" });
   try {
-    assert.equal(run([root]).status, 0);
+    const plain = run([root]);
+    assert.equal(plain.status, 1, plain.stdout);
+    assert.match(plain.stdout, /over the limit of 0/);
     assert.equal(run([root, "--max-warn", "2"]).status, 0);
     const r = run([root, "--max-warn", "1"]);
     assert.equal(r.status, 1);

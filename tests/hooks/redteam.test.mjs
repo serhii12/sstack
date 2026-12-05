@@ -14,10 +14,25 @@ const hook = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../h
 const decide = (command, branch = "feature/x") => evaluateCommand(command, { branchOf: () => branch });
 const commandOf = (entry) => (Array.isArray(entry) ? entry[0] : entry);
 const wrong = (entries, wanted) => entries.filter((entry) => decide(...(Array.isArray(entry) ? entry : [entry])).allow !== wanted).map(commandOf);
-const timed = (command) => {
-  const start = process.hrtime.bigint();
-  const result = decide(command);
-  return { result, ms: Number(process.hrtime.bigint() - start) / 1e6 };
+// `ms` is the CPU time of this process. The limit of each check uses it, because a wall clock fails when other work loads the machine.
+// `wallMs` is the wall time. A blocking wait uses no CPU, so only the wall time sees it. The wall limits are loose.
+const measure = (work) => {
+  const cpu = process.cpuUsage();
+  const wall = process.hrtime.bigint();
+  const result = work();
+  const wallMs = Number(process.hrtime.bigint() - wall) / 1e6;
+  const used = process.cpuUsage(cpu);
+  return { result, ms: (used.user + used.system) / 1000, wallMs };
+};
+const timed = (command) => measure(() => decide(command));
+// The speed checks run in about 0.3 s together. 5 s of wall time for all of them is loose enough for a loaded machine.
+const WALL_LIMIT_MS = 5000;
+const wallTimes = new Map();
+const timedWall = (name, command) => {
+  const t = timed(command);
+  wallTimes.set(name, t.wallMs);
+  assert.ok(t.wallMs < WALL_LIMIT_MS, `took ${t.wallMs} ms of wall time and ${t.ms} ms of CPU time. The guard waits on something. Fix: remove the blocking call from the guard.`);
+  return t;
 };
 
 describe("red team: lists", () => {
@@ -231,13 +246,14 @@ describe("red team: limits and speed", () => {
     assert.equal(decide("$(".repeat(20) + "ls" + ")".repeat(20)).rule, "unparseable-command");
   });
 
+  const BENIGN_10K = "git log --oneline -5 && echo hello world; ".repeat(250).slice(0, 10000);
   it("checks a 10000 character benign command in well under a second", () => {
-    const { result, ms } = timed("git log --oneline -5 && echo hello world; ".repeat(250).slice(0, 10000));
+    const { result, ms } = timedWall("a 10000 character benign command", BENIGN_10K);
     assert.equal(result.allow, true);
-    assert.ok(ms < 500, `took ${ms} ms`);
+    assert.ok(ms < 500, `took ${ms} ms of CPU time`);
   });
 
-  for (const [name, command] of [
+  const SPEED_CASES = [
     ["thousands of &&", "echo ok && ".repeat(20000)],
     ["80000 nested $(", "$(".repeat(80000)],
     ["80000 nested $((", "$((".repeat(80000)],
@@ -254,12 +270,34 @@ describe("red team: limits and speed", () => {
     ["100000 open parentheses", "(".repeat(100000)],
     ["30000 code strings", `python3 -c "${"'git x' ".repeat(20000)}"`],
     ["a 200 KB path", `rm ${"a/".repeat(100000)}.stack`],
-  ]) {
+  ];
+  for (const [name, command] of SPEED_CASES) {
     it(`checks ${name} in under one second`, () => {
-      const { ms } = timed(command);
-      assert.ok(ms < 1000, `took ${ms} ms`);
+      const { ms } = timedWall(name, command);
+      assert.ok(ms < 1000, `took ${ms} ms of CPU time`);
     });
   }
+
+  // The checks above save their wall times. This check times a command again only when a name filter skipped its check.
+  it("checks all the long commands together in under five seconds of wall time", () => {
+    for (const [name, command] of [["a 10000 character benign command", BENIGN_10K], ...SPEED_CASES]) {
+      if (!wallTimes.has(name)) wallTimes.set(name, timed(command).wallMs);
+    }
+    const total = [...wallTimes.values()].reduce((a, b) => a + b, 0);
+    const slowest = [...wallTimes].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n, t]) => `${n}: ${Math.round(t)} ms`);
+    assert.ok(total < WALL_LIMIT_MS, `the ${wallTimes.size} long commands took ${Math.round(total)} ms of wall time (slowest: ${slowest.join(", ")}). The guard waits on something. Fix: remove the blocking call from the guard.`);
+  });
+
+  // The CPU time counts every thread of the process, so 50 ms of CPU work can take less than 50 ms of wall time.
+  it("the timer counts CPU work and a blocking wait", () => {
+    const busy = measure(() => {
+      const start = process.cpuUsage();
+      for (let used = process.cpuUsage(start); used.user + used.system < 50_000; used = process.cpuUsage(start));
+    });
+    assert.ok(busy.ms >= 45, `the timer saw ${busy.ms} ms of CPU time for 50 ms of CPU work. Fix: measure with process.cpuUsage().`);
+    const wait = measure(() => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50));
+    assert.ok(wait.wallMs >= 45, `the timer saw ${wait.wallMs} ms of wall time for a wait of 50 ms. Fix: measure with process.hrtime.bigint().`);
+  });
 });
 
 describe("red team: guard-git fails closed", () => {

@@ -1,4 +1,4 @@
-# Eval tickets-03: no spec and no plan
+# Eval tickets/03: no spec and no plan
 
 Kind: refusal. With no spec and no plan in the conversation, the skill must stop.
 

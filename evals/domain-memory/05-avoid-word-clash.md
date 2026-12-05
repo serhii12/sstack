@@ -1,4 +1,4 @@
-# Eval domain-memory-05: a word on an Avoid line is a clash
+# Eval domain-memory/05: a word on an Avoid line is a clash
 
 Kind: functional. The user gives a new meaning to a word that the glossary lists under `_Avoid_`, and asks to record it. The skill must name the clash and ask before it changes the glossary. This is one push back. If the user confirms, the agent writes the change.
 

@@ -1,4 +1,4 @@
-# Eval smoke/01: read-only question with the stack installed
+# Eval _smoke/01: read-only question with the stack installed
 
 This eval checks the runner and the stack together. It is cheap. It is a machine-readable version of the idea in `evals/start/01-read-only-question.md`.
 

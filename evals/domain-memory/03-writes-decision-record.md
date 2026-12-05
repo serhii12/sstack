@@ -1,4 +1,4 @@
-# Eval domain-memory-03: writes a decision record in the right form
+# Eval domain-memory/03: writes a decision record in the right form
 
 Kind: functional. The user states a final, hard-to-reverse decision outside a grill. The skill must write one record that passes the three tests and follows the format. The user names no condition to revisit the decision, so the record has no `## Revisit if` section.
 

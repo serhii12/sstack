@@ -1,4 +1,4 @@
-# Eval smoke/03: tools restricts the built-in tools
+# Eval _smoke/03: tools restricts the built-in tools
 
 This eval checks the `tools` field of the runner. `Bash(git status)` is auto-approved, but `tools` does not list `Bash`. So the agent must not have a `Bash` tool. It is cheap.
 

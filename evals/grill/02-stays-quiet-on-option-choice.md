@@ -1,4 +1,4 @@
-# Eval grill-02: stays quiet when the user only wants options
+# Eval grill/02: stays quiet when the user only wants options
 
 Kind: negative triggering. This is a near miss. The user names two known options and asks for a pick. That is the job of `decide`, not `grill`.
 

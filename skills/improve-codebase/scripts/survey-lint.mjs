@@ -14,7 +14,7 @@
 //                 `## Top recommendation` and `## Next command` appears exactly once
 //   candidate-id  a candidate heading is `### C<n>: <title>` inside `## Candidates`, with a unique n
 //   field         each candidate has Rank, Files, Problem, Module boundary, Tests that change
-//                 and Do not, each with text
+//                 and Do not, each once and with text
 //   rank          Rank is Strong, Worth a look or Speculative
 //   path          a Files field cites at least one path. Each path in a Files field, and each
 //                 location in `## Instructions found in the code`, is relative, stays inside
@@ -162,6 +162,8 @@ export function checkReport(text, root) {
     candidates.push({ id, n: l.n, title: m[2].trim() });
   }
 
+  // The last candidate with a valid rank. One variable keeps the check to one pass over the candidates.
+  let lastRanked = null;
   for (let i = 0; i < candidates.length; i++) {
     const c = candidates[i];
     const end = candidates[i + 1]?.n ?? candEnd;
@@ -174,7 +176,9 @@ export function checkReport(text, root) {
       if (m) {
         const key = FIELDS.find((f) => f.toLowerCase() === m[1].toLowerCase());
         current = { n: l.n, text: m[2] };
-        if (!fields.has(key)) fields.set(key, current);
+        // A second field would hide a second value, such as a second rank. The first field stays the one that counts.
+        if (fields.has(key)) add(l.n, "field", `C${c.id} has a second \`${key}:\` field (the first is on line ${fields.get(key).n})`, `keep one \`${key}:\` field in C${c.id}.`);
+        else fields.set(key, current);
         continue;
       }
       if (current && !l.fence && l.t.trim() !== "") current.text += `\n${l.t}`;
@@ -187,8 +191,17 @@ export function checkReport(text, root) {
     const rank = fields.get("Rank");
     if (rank && plain(rank.text) !== "") {
       const value = plain(rank.text).replace(/\.$/, "");
-      if (!RANKS.some((r) => r.toLowerCase() === value.toLowerCase())) {
+      const at = RANKS.findIndex((r) => r.toLowerCase() === value.toLowerCase());
+      if (at === -1) {
         add(rank.n, "rank", `the rank \`${value}\` of C${c.id} is not one of ${RANKS.join(", ")}`, "write `Rank: Strong`, `Rank: Worth a look` or `Rank: Speculative`.");
+      } else {
+        // The strongest candidates come first. RANKS lists the ranks from strong to weak.
+        const before = lastRanked;
+        if (before && at < before.rankAt) {
+          add(rank.n, "rank-order", `C${c.id} has the rank \`${RANKS[at]}\` and comes after C${before.id} with the rank \`${RANKS[before.rankAt]}\``, `move C${c.id} above C${before.id}. Put the strongest candidates first.`);
+        }
+        c.rankAt = at;
+        lastRanked = c;
       }
     }
     const filesField = fields.get("Files");

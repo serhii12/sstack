@@ -25,6 +25,7 @@ The input is what the build step leaves: commits on a task branch, the review fi
 - `scripts/land-wait.mjs` prints that text only inside an untrusted block, cleaned and capped. Held by: skills/land/scripts/land-wait.mjs
 - Never report a merge that you did not see. Report a merge only when `scripts/land-check.mjs` prints `MERGED`. Held by: skills/land/scripts/land-check.mjs
 - Never push to `main` or `master`. Held by: hooks/guard-git.mjs
+- Never merge an `evidence/` or a `prototype/` branch. Prototype code has no tests. The gate refuses such a head (exit 13) and such a local branch (exit 30). Held by: skills/land/scripts/land-check.mjs
 - The user decides. If the user tells you to skip a step, say in one line what is lost. Then do it, and name the step in the report. The rules in this list stay. No fence yet
 - If a step is not clear, stop. Leave the pull request open and auto-merge off. Report the real state. No fence yet
 - Never rebase a pushed task branch, and never force push it. Step 8 says how to take in the default branch. Held by: hooks/guard-git.mjs (the force push only)
@@ -37,7 +38,7 @@ Run each command from the checkout of the task.
 node .claude/skills/land/scripts/land-check.mjs preflight
 ```
 
-If the exit code is 0, go on. If it is 30 to 34, stop and print the message. Exit 30 means that the branch is `main`, `master`, the default branch or an `evidence/` branch. Tell the user to type `/build` to make a task branch. Held by: skills/land/scripts/land-check.mjs
+If the exit code is 0, go on. If it is 30 to 34, stop and print the message. Exit 30 means that the branch is `main`, `master`, the default branch, an `evidence/` branch or a `prototype/` branch. Tell the user to type `/build` to make a task branch. Held by: skills/land/scripts/land-check.mjs
 
 ## 2. Collect the inputs
 

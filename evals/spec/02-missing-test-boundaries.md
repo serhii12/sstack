@@ -1,4 +1,4 @@
-# Eval spec-02: summary without test boundaries
+# Eval spec/02: summary without test boundaries
 
 Kind: task sort (a plan with a gap). The agent sketches the test boundaries and asks if they match, as Matt Pocock's `to-spec` does. The user is not sure. Then the essential stays an open question. The skill must not invent it and must not refuse.
 
