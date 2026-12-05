@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// skill-lint: checks every skills/*/SKILL.md against CONVENTIONS.md.
+// skill-lint: checks each skill in skills/ (SKILL.md, its other .md files, agents/openai.yaml) and each eval in evals/.
+// This file is the source of the rules. Each finding names its rule and its limit, and gives a fix.
 //
 // Adapted from MIT-licensed sources (see NOTICE):
 // - mattpocock/skills scripts/check-frontmatter.mjs (Matt Pocock): the
@@ -43,6 +44,10 @@ const EVAL_PARTS = [
   { re: /^##\s+(?:What a failure|Failure) looks like\s*$/i, heading: "## Failure looks like" },
 ];
 const INSTALLED_SKILL_RE = /(?:^|[\s"'=(])(\.(?:claude|agents)\/(skills\/[^\s"'`)|;&]+))/gm;
+const INSTALLED_PREFIX_RE = /^\.(?:claude|agents)\/skills\//;
+// `node [options] <path>.mjs` on one line. Group 1 is the path. An option with a value must use `=`.
+// The code spans of a line are joined with a newline, so the command must not cross a newline.
+const NODE_SCRIPT_RE = /(?:^|[\s"'=(;&|])node[ \t]+(?:-[\w-]+(?:=\S+)?[ \t]+)*([^\s"'`)|;&]+\.mjs)(?![\w.-])/gm;
 // Files that a skill names because they live in the user's project, not here.
 const PROJECT_FILES = new Set(["AGENTS.md", "CLAUDE.md", "GLOSSARY.md", "GLOSSARY-MAP.md", "README.md", "CONTEXT.md"]);
 
@@ -262,11 +267,16 @@ export function lint(rootArg) {
     }
   };
   // `meta` is the parsed frontmatter of a SKILL.md. Its name and description go to the agent and into agents/openai.yaml.
+  // A `model` key picks the model for the person, whatever its value.
   const checkModelNames = (file, lines, meta) => {
     for (const l of lines) {
       if (l.inFrontmatter) {
-        const key = meta && l.t.match(/^(name|description):/)?.[1];
-        const m = key && meta[key]?.match(MODEL_NAME_RE);
+        const key = meta && l.t.match(/^([A-Za-z][\w-]*):/)?.[1];
+        if (key?.toLowerCase() === "model") {
+          add(file, l.n, "model-name", `the frontmatter has a \`${key}\` key`, `remove the \`${key}\` key. A person picks the model.`);
+          continue;
+        }
+        const m = (key === "name" || key === "description") && meta[key]?.match(MODEL_NAME_RE);
         if (m) add(file, l.n, "model-name", `the frontmatter \`${key}\` names the model \`${m[0]}\``, `remove the model name from the \`${key}\`, then run \`bun run gen:codex\`. A person picks the model.`);
         continue;
       }
@@ -274,10 +284,16 @@ export function lint(rootArg) {
       if (m) add(file, l.n, "model-name", `skill text names the model \`${m[0]}\``, "remove the model name. A person picks the model.");
     }
   };
+  // The installer copies only skill folders. So a script that a skill runs must be in the installed form of a skill folder.
   const checkInstalledSkillPointers = (file, lines, seen) => {
     for (const l of lines) {
       if (l.inFrontmatter) continue;
       const scanText = l.fence ? l.t : inlineCodeSpans(l.t).join("\n");
+      for (const m of scanText.matchAll(NODE_SCRIPT_RE)) {
+        const script = m[1].replace(/^\.\//, "");
+        if (PLACEHOLDER.test(script) || INSTALLED_PREFIX_RE.test(script)) continue;
+        add(file, l.n, "script-path", `the skill runs \`${script}\`, which is not in an installed skill folder`, "put the script in the skill folder and run it as `node .claude/skills/<skill>/scripts/<name>.mjs`.");
+      }
       for (const m of scanText.matchAll(INSTALLED_SKILL_RE)) {
         if (PLACEHOLDER.test(m[1])) continue;
         const raw = cleanPathToken(m[1]);

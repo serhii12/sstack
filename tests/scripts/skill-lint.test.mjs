@@ -678,6 +678,38 @@ test("model-name: a model name in the description fails at its line, together wi
   assert.deepEqual(rules(run({ "skills/helper/SKILL.md": other }), "model-name"), []);
 });
 
+test("model-name: a `model` key in the frontmatter fails at its line, whatever its value", () => {
+  for (const value of ["opus", "inherit", "fast"]) {
+    const text = skillText({ name: "helper", body: "No fence yet" }).replace("---\n\n", `model: ${value}\n---\n\n`);
+    const hits = rules(run({ "skills/helper/SKILL.md": text }), "model-name");
+    assert.deepEqual(hits.map((p) => [p.path, p.line]), [["skills/helper/SKILL.md", 4]], value);
+    assert.match(hits[0].message, /frontmatter has a `model` key/);
+    assert.match(hits[0].fix, /remove the `model` key/);
+  }
+});
+
+// ---- script-path ----
+
+test("script-path: a skill that runs a repo-root script fails, an installed skill script passes", () => {
+  const withBody = (body, extra = {}) => rules(run({ "skills/helper/SKILL.md": skillText({ name: "helper", body }), ...extra }), "script-path");
+  // The installer copies only skill folders, so scripts/style-lint.mjs is not in a project.
+  const inline = withBody("Run `node scripts/check.mjs` on the summary. No fence yet");
+  assert.deepEqual(inline.map((p) => [p.path, p.line]), [["skills/helper/SKILL.md", 8]]);
+  assert.match(inline[0].message, /runs `scripts\/check\.mjs`, which is not in an installed skill folder/);
+  assert.match(inline[0].fix, /\.claude\/skills\/<skill>\/scripts\//);
+  const fenced = withBody("Run this. No fence yet\n\n```sh\nnode --no-warnings skills/helper/scripts/x.mjs --json\n```");
+  assert.deepEqual(fenced.map((p) => p.line), [11]);
+  const ref = rules(run({ "skills/helper/REF.md": "# Ref\n\nRun `node ./tools/x.mjs`.\n" }), "script-path");
+  assert.deepEqual(ref.map((p) => [p.path, p.line]), [["skills/helper/REF.md", 3]]);
+  const ok = { "skills/helper/scripts/x.mjs": "// x\n" };
+  assert.deepEqual(withBody("Run `node .claude/skills/helper/scripts/x.mjs --json`. No fence yet", ok), []);
+  assert.deepEqual(withBody("Run `node .agents/skills/helper/scripts/x.mjs`. No fence yet", ok), []);
+  // Prose, a placeholder and a command with no .mjs path are not checked.
+  assert.deepEqual(withBody("Run it with node scripts/check.mjs in prose. Run `node <capture.mjs>`. Run `node --test`. No fence yet"), []);
+  // `node` and a file name in two code spans of one line are not one command.
+  assert.deepEqual(withBody("Run it with `node`. If not, run it with `run-playwright.mjs`. No fence yet"), []);
+});
+
 // ---- evals ----
 
 test("evals-min: 3 evals pass, 2 fail, and a file that is not NN-name.md does not count", () => {
