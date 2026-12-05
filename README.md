@@ -116,7 +116,7 @@ You type a typed skill as a command. The agent loads an agent skill when it need
 | `scripts/install.mjs` | script | Copies the stack into a project repo for Claude Code, Codex or both. For Claude Code, it prints the permission list. It writes no allow rule into a settings file. |
 | `scripts/skill-lint.mjs` | lint | Checks every skill: frontmatter, links, `Held by:` targets, the router list in `start`, and the generated Codex file. It also checks the links and `Held by:` targets of the reference files, in subfolders too. |
 | `scripts/openai-yaml.mjs` | script | Writes `skills/<name>/agents/openai.yaml` for Codex from the frontmatter of each skill. Run `bun run gen:codex` after you change a frontmatter. |
-| `scripts/style-lint.mjs` | lint | Checks the writing rules of `CONVENTIONS.md`. Each finding says if it is an STE rule or a house rule. |
+| `scripts/style-lint.mjs` | lint | Checks the writing rules: STE rules, American spelling and the house rules against slop. Each finding says if it is an STE rule or a house rule. |
 | `skills/spec/scripts/spec-lint.mjs` | lint | Checks that a spec has every required section and no ready marker. |
 | `skills/tickets/scripts/tickets-lint.mjs` | lint | Checks local ticket files: names, blockers and no cycles. A project can set a cap with `--max <n>`. There is no default cap. |
 | `skills/build/scripts/ticket-ready.mjs` | script | Checks that every blocker of a local ticket is closed. |
@@ -197,7 +197,7 @@ The guard runs in Claude Code, and in Codex after you trust its hook. No other a
 
 ## Rules for changing the stack
 
-Read `CONVENTIONS.md`. Every rule in a skill says what enforces it (`Held by:`) or admits that nothing does (`No fence yet`). To list the rules, search `skills/` and `templates/` for these two phrases.
+Read `CONVENTIONS.md`. Every rule in a skill says what enforces it (`Held by:`) or admits that nothing does (`No fence yet`). To list the rules of one skill, search `skills/` and `templates/` for these two phrases. `.stack/enforcement.md` maps each rule of the stack to the check that holds it. It covers the guard, the git hook, the installer, the lints, the skill scripts and the eval runner. It also lists the known gaps.
 
 ## License
 
