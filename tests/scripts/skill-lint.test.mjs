@@ -25,6 +25,17 @@ function skillText({ name, description = "Does a thing.", typed = false, body = 
   ].join("\n");
 }
 
+/**
+ * One eval file with the four parts. `parts` can drop or reorder them. Each call writes a new prompt, so no two evals are the same case.
+ * The title has no folder and number. fixture() writes them for each eval that starts with EVAL_TITLE.
+ */
+const EVAL_TITLE = "# Eval: a case";
+let evalCount = 0;
+function evalText(parts = ["Prompt", "Setup", "Expected behaviors", "Failure looks like"]) {
+  const n = ++evalCount;
+  return [EVAL_TITLE, "", ...parts.flatMap((p) => [`## ${p}`, "", /prompt/i.test(p) ? `Prompt ${n}.` : "Text.", ""])].join("\n");
+}
+
 const ROUTER = (rows) => ["<!-- skills:begin -->", ...rows, "<!-- skills:end -->"].join("\n");
 
 /** Build a clean fixture, apply overrides, return the root dir. Callers rm it via cleanup. */
@@ -42,6 +53,12 @@ function fixture(overrides = {}) {
     "skills/helper/SKILL.md": skillText({ name: "helper", body: "Help. No fence yet" }),
     ...overrides,
   };
+  // Each skill gets 3 evals, unless the test names a file in its evals folder (null leaves that file out).
+  for (const rel of Object.keys({ ...files })) {
+    const m = rel.match(/^skills\/([^/]+)\/SKILL\.md$/);
+    if (!m || files[rel] === null || Object.keys(files).some((k) => k.startsWith(`evals/${m[1]}/`))) continue;
+    for (const n of ["01", "02", "03"]) files[`evals/${m[1]}/${n}-case.md`] = evalText();
+  }
   // Each skill gets its generated agents/openai.yaml, unless the test names that file (null leaves it out).
   for (const [rel, content] of Object.entries({ ...files })) {
     const m = rel.match(/^skills\/([^/]+)\/SKILL\.md$/);
@@ -50,8 +67,10 @@ function fixture(overrides = {}) {
     const fm = parseFrontmatter(content);
     if (!fm.error && fm.data.name && fm.data.description) files[yamlRel] = openaiYaml(fm.data);
   }
-  for (const [rel, content] of Object.entries(files)) {
-    if (content === null) continue;
+  for (const [rel, raw] of Object.entries(files)) {
+    if (raw === null) continue;
+    const ev = rel.match(/^evals\/([^/]+)\/(\d\d)-[^/]+\.md$/);
+    const content = ev && raw.startsWith(`${EVAL_TITLE}\n`) ? raw.replace(EVAL_TITLE, `# Eval ${ev[1]}/${ev[2]}: a case`) : raw;
     const p = join(root, rel);
     mkdirSync(dirname(p), { recursive: true });
     writeFileSync(p, content);
@@ -627,15 +646,11 @@ test("ref-chain: reference files cannot link to other reference files, backlinks
   assert.match(rules(trav, "pointer")[0].message, /\.\./);
 });
 
-test("prose invariants: model names, author leftovers, orphan ref files, root script commands, not-built-yet clash, and eval count", () => {
+test("prose invariants: author leftovers, orphan ref files, and not-built-yet clash", () => {
   const bad = run({
     "skills/helper/SKILL.md": skillText({
       name: "helper",
-      body: [
-        "Run Opus for hard tasks.",
-        "Copied from rat-stack setup.",
-        "Run `node scripts/install.mjs`.",
-      ].join("\n"),
+      body: "Copied from rat-stack setup. No fence yet",
     }),
     "skills/helper/ORPHAN.md": "# Orphan\n",
     "skills/start/SKILL.md": skillText({
@@ -644,22 +659,209 @@ test("prose invariants: model names, author leftovers, orphan ref files, root sc
       body: [
         "<!-- skills:begin -->",
         "start | typed | Sort",
+        "deliver | typed | Ship",
         "helper | agent | Help",
         "<!-- skills:end -->",
         "**Not built yet:** `helper`, `future-skill`.",
       ].join("\n"),
     }),
-    "evals/start/01-a.md": "# a\n",
-    "evals/start/02-b.md": "# b\n",
-    "evals/start/03-c.md": "# c\n",
-    "evals/helper/01-a.md": "# a\n",
   });
-  assert.equal(rules(bad, "model-name").length, 1);
   assert.equal(rules(bad, "author-artifact").length, 1);
-  assert.equal(rules(bad, "skill-script-location").length, 1);
   assert.equal(rules(bad, "ref-orphan").length, 1);
   assert.equal(rules(bad, "not-built-yet").length, 1);
-  const evalHits = rules(bad, "eval-count").map((h) => h.path);
-  assert.ok(evalHits.includes("skills/helper/SKILL.md"));
-  assert.ok(!evalHits.includes("skills/start/SKILL.md"));
+});
+
+test("skill-file: a folder in skills/ with no SKILL.md fails, and a dot folder is not a skill", () => {
+  const r = run({ "skills/empty/REFERENCE.md": "# Ref\n", "skills/.cache/x.md": "# x\n" });
+  const hits = rules(r, "skill-file");
+  assert.deepEqual(hits.map((p) => [p.path, p.line]), [["skills/empty", 1]]);
+  assert.match(hits[0].message, /folder `empty` has no SKILL\.md/);
+  assert.match(hits[0].fix, /add skills\/empty\/SKILL\.md or remove the folder/);
+  assert.deepEqual(rules(run(), "skill-file"), []);
+});
+
+test("typed-description: 200 characters pass, 201 fail, and an agent skill can have more", () => {
+  const typed = (n) => ({ "skills/deliver/SKILL.md": skillText({ name: "deliver", typed: true, description: "a".repeat(n), body: "Ship the change. No fence yet" }) });
+  assert.deepEqual(rules(run(typed(200)), "typed-description"), []);
+  const bad = rules(run(typed(201)), "typed-description");
+  assert.equal(bad.length, 1);
+  assert.equal(bad[0].path, "skills/deliver/SKILL.md");
+  assert.match(bad[0].message, /201 characters \(limit 200\)/);
+  const agent = run({ "skills/helper/SKILL.md": skillText({ name: "helper", description: "a".repeat(201), body: "Help. No fence yet" }) });
+  assert.deepEqual(rules(agent, "typed-description"), []);
+});
+
+test("model-name: a model name in SKILL.md or in a reference file fails, a near word passes", () => {
+  for (const name of ["Opus", "sonnet", "haiku", "claude-5", "gpt-5.1", "o3-mini", "o3", "O1", "gemini-3-pro", "Gemini Pro", "Llama 3", "llama-3.1"]) {
+    const r = rules(run({ "skills/helper/SKILL.md": skillText({ name: "helper", body: `Use ${name} for the review. No fence yet` }) }), "model-name");
+    assert.equal(r.length, 1, name);
+    assert.equal(r[0].line, 8, name);
+  }
+  const ref = rules(run({ "skills/helper/REF.md": "# Ref\n\nAsk sonnet first.\n" }), "model-name");
+  assert.deepEqual(ref.map((p) => [p.path, p.line]), [["skills/helper/REF.md", 3]]);
+  const near = run({ "skills/helper/SKILL.md": skillText({ name: "helper", body: "Read `GEMINI.md`. Write no opuses and no sonnets. Use the model that the user picked. No fence yet" }) });
+  assert.deepEqual(rules(near, "model-name"), []);
+  for (const line of ["Read GEMINI.md and `.gemini/settings.json`.", "The Gemini CLI reads it.", "Two llamas.", "Run go3 and foo1.", "Read o3x and pro1.", "Read docs/o3.md."]) {
+    assert.deepEqual(rules(run({ "skills/helper/SKILL.md": skillText({ name: "helper", body: `${line} No fence yet` }) }), "model-name"), [], line);
+  }
+});
+
+test("model-name: a model name in the description fails at its line, together with one in the body", () => {
+  const both = run({ "skills/helper/SKILL.md": skillText({ name: "helper", description: "Use gpt-5 for every decision.", body: "Ask sonnet first. No fence yet" }) });
+  const hits = rules(both, "model-name");
+  assert.deepEqual(hits.map((p) => [p.path, p.line]), [["skills/helper/SKILL.md", 3], ["skills/helper/SKILL.md", 8]]);
+  assert.match(hits[0].message, /frontmatter `description` names the model `gpt-5`/);
+  assert.match(hits[0].fix, /bun run gen:codex/);
+  const quoted = rules(run({ "skills/helper/SKILL.md": skillText({ name: "helper", description: '"Ask Opus: then decide."', body: "No fence yet" }) }), "model-name");
+  assert.deepEqual(quoted.map((p) => p.line), [3]);
+  const named = rules(run({ "skills/sonnet-notes/SKILL.md": skillText({ name: "sonnet-notes", body: "No fence yet" }) }), "model-name");
+  assert.deepEqual(named.map((p) => [p.path, p.line]), [["skills/sonnet-notes/SKILL.md", 2], ["skills/sonnet-notes/SKILL.md", 6]]);
+  const other = skillText({ name: "helper", body: "No fence yet" }).replace("---\n\n", "compatibility: tested on claude-5\n---\n\n");
+  assert.deepEqual(rules(run({ "skills/helper/SKILL.md": other }), "model-name"), []);
+});
+
+test("model-name: a `model` key in the frontmatter fails at its line, whatever its value", () => {
+  for (const value of ["opus", "inherit", "fast"]) {
+    const text = skillText({ name: "helper", body: "No fence yet" }).replace("---\n\n", `model: ${value}\n---\n\n`);
+    const hits = rules(run({ "skills/helper/SKILL.md": text }), "model-name");
+    assert.deepEqual(hits.map((p) => [p.path, p.line]), [["skills/helper/SKILL.md", 4]], value);
+    assert.match(hits[0].message, /frontmatter has a `model` key/);
+    assert.match(hits[0].fix, /remove the `model` key/);
+  }
+});
+
+// ---- script-path ----
+
+test("script-path: a skill that runs a repo-root script via node or bun fails, an installed skill script passes", () => {
+  const withBody = (body, extra = {}) => rules(run({ "skills/helper/SKILL.md": skillText({ name: "helper", body }), ...extra }), "script-path");
+  const inline = withBody("Run `node scripts/check.mjs` on the summary. No fence yet");
+  assert.deepEqual(inline.map((p) => [p.path, p.line]), [["skills/helper/SKILL.md", 8]]);
+  assert.match(inline[0].message, /runs `scripts\/check\.mjs`, which is not in an installed skill folder/);
+  assert.match(inline[0].fix, /\.claude\/skills\/<skill>\/scripts\//);
+  const bunDirect = withBody("Run `bun scripts/check.mjs` and `bun run scripts/other.mjs`. No fence yet");
+  assert.equal(bunDirect.length, 2);
+  const fenced = withBody("Run this. No fence yet\n\n```sh\nnode --no-warnings skills/helper/scripts/x.mjs --json\n```");
+  assert.deepEqual(fenced.map((p) => p.line), [11]);
+  const ref = rules(run({ "skills/helper/REF.md": "# Ref\n\nRun `node ./tools/x.mjs`.\n" }), "script-path");
+  assert.deepEqual(ref.map((p) => [p.path, p.line]), [["skills/helper/REF.md", 3]]);
+  const ok = { "skills/helper/scripts/x.mjs": "// x\n" };
+  assert.deepEqual(withBody("Run `node .claude/skills/helper/scripts/x.mjs --json`. No fence yet", ok), []);
+  assert.deepEqual(withBody("Run `node .agents/skills/helper/scripts/x.mjs`. No fence yet", ok), []);
+  assert.deepEqual(withBody("Run it with node scripts/check.mjs in prose. Run `node <capture.mjs>`. Run `node --test`. Run `bun run test`. No fence yet"), []);
+  assert.deepEqual(withBody("Run it with `node`. If not, run it with `run-playwright.mjs`. No fence yet"), []);
+});
+
+// ---- evals ----
+
+test("evals-min: 3 evals pass, 2 fail, and a file that is not NN-name.md does not count", () => {
+  const two = { "evals/helper/01-a.md": evalText(), "evals/helper/02-b.md": evalText() };
+  assert.deepEqual(rules(run({ ...two, "evals/helper/03-c.md": evalText() }), "evals-min"), []);
+  for (const files of [two, { ...two, "evals/helper/queries.md": "# Queries\n" }, { ...two, "evals/helper/3-c.md": evalText() }]) {
+    const bad = rules(run(files), "evals-min");
+    assert.equal(bad.length, 1);
+    assert.equal(bad[0].path, "evals/helper");
+    assert.match(bad[0].message, /skill `helper` has 2 eval file\(s\)/);
+  }
+});
+
+test("evals-min: a skill with no evals folder fails, and so does every skill when evals/ is missing", () => {
+  const none = rules(run({ "evals/helper/01-a.md": null }), "evals-min");
+  assert.deepEqual(none.map((p) => p.path), ["evals/helper"]);
+  assert.match(none[0].message, /has 0 eval file\(s\)/);
+  const root = fixture();
+  try {
+    rmSync(join(root, "evals"), { recursive: true });
+    assert.deepEqual(rules(lint(root), "evals-min").map((p) => p.path), ["evals/deliver", "evals/helper", "evals/start"]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("eval-parts: a missing part, a part out of order and a part only inside a code fence fail", () => {
+  const withFile = (text) => rules(run({ "evals/helper/01-a.md": text, "evals/helper/02-b.md": evalText(), "evals/helper/03-c.md": evalText() }), "eval-parts");
+  assert.deepEqual(withFile(evalText(["User prompt", "Setup", "Expected behavior", "What a failure looks like"])), []);
+  const missing = withFile(evalText(["Prompt", "Expected behaviors", "Failure looks like"]));
+  assert.deepEqual(missing.map((p) => [p.path, p.line]), [["evals/helper/01-a.md", 1]]);
+  assert.match(missing[0].message, /no `## Setup` part/);
+  const order = withFile(evalText(["Setup", "Prompt", "Expected behaviors", "Failure looks like"]));
+  assert.equal(order.length, 1);
+  assert.equal(order[0].line, 3);
+  assert.match(order[0].message, /`## Setup` is above a part that comes before it/);
+  const fenced = withFile(["# Eval", "", "## Prompt", "", "```", "## Setup", "```", "", "## Expected behaviors", "", "## Failure looks like", ""].join("\n"));
+  assert.match(fenced[0].message, /no `## Setup` part/);
+});
+
+const evalParts = (lines) => rules(run({ "evals/helper/01-a.md": lines.join("\n"), "evals/helper/02-b.md": evalText(), "evals/helper/03-c.md": evalText() }), "eval-parts");
+
+test("eval-parts: a part with no text fails, also when it has only a comment or a subheading", () => {
+  const empty = evalParts(["# Eval", "", "## Prompt", "", "Text.", "", "## Setup", "", "## Expected behaviors", "", "Text.", "", "## Failure looks like", "", "Text.", ""]);
+  assert.deepEqual(empty.map((p) => [p.path, p.line]), [["evals/helper/01-a.md", 7]]);
+  assert.match(empty[0].message, /the part `## Setup` has no text/);
+  assert.match(empty[0].fix, /write the text of the part/);
+  const hollow = evalParts(["## Prompt", "Text.", "## Setup", "", "<!-- TODO -->", "### Notes", "<!--", "Later.", "-->", "## Expected behaviors", "Text.", "## Failure looks like", "Text."]);
+  assert.deepEqual(hollow.map((p) => p.line), [3]);
+  const last = evalParts(["## Prompt", "Text.", "## Setup", "Text.", "## Expected behaviors", "Text.", "## Failure looks like", "", "<!-- none -->", ""]);
+  assert.deepEqual(last.map((p) => p.line), [7]);
+});
+
+test("eval-parts: a heading inside an HTML comment does not count", () => {
+  const oneLine = evalParts(["## Prompt", "Text.", "<!-- ## Setup -->", "Text.", "## Expected behaviors", "Text.", "## Failure looks like", "Text."]);
+  assert.deepEqual(oneLine.map((p) => p.line), [1]);
+  assert.match(oneLine[0].message, /no `## Setup` part/);
+  const multi = evalParts(["## Prompt", "Text.", "<!--", "", "## Setup", "", "Text.", "-->", "## Expected behaviors", "Text.", "## Failure looks like", "Text."]);
+  assert.deepEqual(multi.map((p) => p.line), [1]);
+  assert.match(multi[0].message, /no `## Setup` part/);
+});
+
+test("eval-parts: a part that is there twice fails at the second heading", () => {
+  const again = evalParts(["## Prompt", "Text.", "## Setup", "Text.", "## Prompt", "Text.", "## Expected behaviors", "Text.", "## Failure looks like", "Text."]);
+  assert.deepEqual(again.map((p) => p.line), [5]);
+  assert.match(again[0].message, /the part `## Prompt` is in the eval 2 times \(first at line 1\)/);
+  assert.match(again[0].fix, /keep one `## Prompt` heading/);
+  const twice = evalParts(["## Prompt", "Text.", "## Setup", "Text.", "## Expected behaviors", "Text.", "## Expected behavior", "Text.", "## Failure looks like", "Text."]);
+  assert.deepEqual(twice.map((p) => p.line), [7]);
+});
+
+test("eval-parts: text in a code fence, nested 4-backtick fences, subheadings and text after a closed comment pass", () => {
+  const ok = evalParts([
+    "# Eval", "", "<!-- A note for the author. -->", "## Prompt", "", "````markdown", "```", "## Setup", "```", "````", "",
+    "## Setup", "", "### Repo", "", "A repo.", "", "## Context", "", "Not a part.", "",
+    "## Expected behaviors", "<!-- note --> The agent asks.", "", "## Failure looks like", "<!--", "x", "--> It does not ask.", "",
+  ]);
+  assert.deepEqual(ok, []);
+});
+
+test("eval-parts: a folder in evals/ with no skill is checked too, and it needs no minimum", () => {
+  const r = run({ "evals/_smoke/01-a.md": evalText(["Prompt", "Setup"]) });
+  assert.deepEqual(rules(r, "evals-min"), []);
+  assert.equal(rules(r, "eval-parts").length, 2);
+});
+
+test("eval-title: the first line is `# Eval <folder>/<NN>: <title>`", () => {
+  const body = evalText().split("\n").slice(1).join("\n");
+  const title = (first, path = "evals/helper/01-a.md") => rules(run({ [path]: `${first}\n${body}`, "evals/helper/02-b.md": evalText(), "evals/helper/03-c.md": evalText() }), "eval-title");
+  assert.deepEqual(title("# Eval helper/01: a case"), []);
+  assert.deepEqual(title("# Eval _smoke/01: the runner", "evals/_smoke/01-a.md"), []);
+  for (const first of ["# Some other title", "# Eval helper-01: a case", "# Eval helper/02: a case", "# Eval other/01: a case", "# Eval helper/01:", "# Eval helper/01:   ", "", "## Prompt"]) {
+    const hits = title(first);
+    assert.deepEqual(hits.map((p) => [p.path, p.line]), [["evals/helper/01-a.md", 1]], first);
+    assert.match(hits[0].message, /the first line is not `# Eval helper\/01: <title>`/);
+    assert.match(hits[0].fix, /write `# Eval helper\/01: <title>` as the first line/);
+  }
+});
+
+test("eval-duplicate: two evals of a folder with the same prompt and setup fail, and evals-min counts them as one", () => {
+  const evalCase = (prompt, setup) => [EVAL_TITLE, "", "## Prompt", "", "```", prompt, "```", "", "## Setup", "", setup, "", "## Expected behaviors", "", "- [ ] It works.", "", "## Failure looks like", "", "It does not.", ""].join("\n");
+  const r = run({ "evals/helper/01-a.md": evalCase("/helper now", "A repo."), "evals/helper/02-b.md": evalCase("/HELPER   now", "A  repo."), "evals/helper/03-c.md": evalText() });
+  const dup = rules(r, "eval-duplicate");
+  assert.deepEqual(dup.map((p) => [p.path, p.line]), [["evals/helper/02-b.md", 1]]);
+  assert.match(dup[0].message, /the prompt and the setup are the same as in evals\/helper\/01-a\.md/);
+  assert.match(dup[0].fix, /change the prompt or the setup/);
+  const min = rules(r, "evals-min");
+  assert.deepEqual(min.map((p) => p.path), ["evals/helper"]);
+  assert.match(min[0].message, /skill `helper` has 2 eval file\(s\) with different cases/);
+  const other = run({ "evals/helper/01-a.md": evalCase("/helper", "A repo."), "evals/helper/02-b.md": evalCase("/helper", "No repo."), "evals/helper/03-c.md": evalCase("/helper again", "A repo.") });
+  assert.deepEqual([...rules(other, "eval-duplicate"), ...rules(other, "evals-min")], []);
+  const empty = run({ "evals/helper/01-a.md": evalCase("", "A repo."), "evals/helper/02-b.md": evalCase("", "A repo."), "evals/helper/03-c.md": evalText() });
+  assert.deepEqual(rules(empty, "eval-duplicate"), []);
 });

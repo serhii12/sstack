@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// style-lint: checks the writing rules of CONVENTIONS.md in skills/**/*.md, templates/**/*.md,
+// style-lint: checks the writing rules in skills/**/*.md, templates/**/*.md,
 // evals/**/*.md, docs/**/*.md, README.md, CONVENTIONS.md and AGENTS.md.
+// RULES and BASIS below list each rule that it checks. CONVENTIONS.md has the writing rules that it cannot check.
 //
 // Each rule has a basis, printed with every finding:
 //   - "STE <rule>": a rule from ASD-STE100 Issue 9, Part 1 (the writing rules).
@@ -16,6 +17,7 @@
 // The STE checks also skip frontmatter keys, HTML comments, URLs and double-quoted text.
 //
 // Usage: node scripts/style-lint.mjs [root] [--json] [--max-warn N]
+// --max-warn N lets up to N warnings pass. The default is 0, so one warning fails.
 // Exit 0 clean (or only warnings within --max-warn), 1 errors or too many warnings, 2 usage error.
 
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
@@ -628,7 +630,7 @@ export class StyleLintError extends Error {}
 
 export function lintStyle(rootArg) {
   const root = resolve(rootArg ?? ".");
-  if (!existsSync(root) || !statSync(root).isDirectory()) throw new StyleLintError(`no directory at ${root}`);
+  if (!existsSync(root) || !statSync(root).isDirectory()) throw new StyleLintError(`no directory at ${root}. Fix: pass the path of an existing folder, or run from the repo root.`);
   const files = listFiles(root);
   if (files.length === 0) {
     throw new StyleLintError(`no markdown files found under ${root} (checked skills/, templates/, evals/, docs/, README.md, CONVENTIONS.md, AGENTS.md). Fix: pass the repo root directory or add markdown files to check.`);
@@ -669,7 +671,9 @@ const USAGE = "Usage: node scripts/style-lint.mjs [root] [--json] [--max-warn N]
 function main(argv) {
   let json = false;
   let root;
-  let maxWarn = Infinity;
+  // One warning fails the run. A warning rule has more false alarms than an error rule, so a
+  // `<!-- style-ok: rule -->` escape can mark a line that is right. tests/scripts/repo-rules.test.mjs caps the escapes.
+  let maxWarn = 0;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--json") json = true;

@@ -59,8 +59,12 @@ test("checkReview: valid review with follow-up chain passes", () => {
   });
 });
 
-test("checkReview: catches bad mode, missing spec, broken follow-up chain, wrong ID prefix, missing Resolution, missing Where file, and empty section", () => {
+test("checkReview: catches missing title, missing sections, bad mode, missing spec, broken follow-up chain, wrong ID prefix, missing Resolution, missing Where file, and empty section", () => {
   withTemp((root) => {
+    const bare = new Set(checkReview("Not a review header\n", root).problems.map((p) => p.rule));
+    assert.ok(bare.has("title"), "expected rule title");
+    assert.ok(bare.has("section"), "expected rule section");
+
     const bad = [
       "# Review: demo",
       "Range: main (merge base 1111111) to 2222222",

@@ -106,13 +106,34 @@ test("lint: discovers per-context docs/adr folders via GLOSSARY-MAP.md", () => {
   });
 });
 
-test("checkImmutability: allows only status -> superseded by NNNN on accepted ADRs, allows edits on proposed", () => {
+test("checkImmutability and --git-base: emits immutable when an accepted ADR body changes, allows superseding", () => {
   const superseded = GOOD_ADR.replace("**Status:** accepted", "**Status:** superseded by 0002");
   assert.equal(checkImmutability(GOOD_ADR, superseded), null);
   const editedBody = GOOD_ADR.replace("SQLite", "DuckDB");
   assert.ok(checkImmutability(GOOD_ADR, editedBody));
   const proposed = GOOD_ADR.replace("**Status:** accepted", "**Status:** proposed");
   assert.equal(checkImmutability(proposed, proposed.replace("SQLite", "DuckDB")), null);
+
+  withTemp((root) => {
+    const git = (...args) => {
+      const r = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", ...args], { cwd: root, encoding: "utf8" });
+      assert.equal(r.status, 0, r.stderr);
+    };
+    git("init", "-q", "-b", "main");
+    mkdirSync(join(root, "docs", "adr"), { recursive: true });
+    writeFileSync(join(root, "docs", "adr", "0001-use-sqlite.md"), GOOD_ADR);
+    git("add", "-A");
+    git("commit", "-q", "-m", "accept adr");
+
+    writeFileSync(join(root, "docs", "adr", "0001-use-sqlite.md"), editedBody);
+    const bad = lint([], { root, gitBase: "HEAD" });
+    assert.ok(bad.problems.some((p) => p.rule === "immutable"), `expected rule immutable, got ${JSON.stringify(bad.problems)}`);
+
+    writeFileSync(join(root, "docs", "adr", "0002-use-duckdb.md"), GOOD_ADR.replace("# 0001:", "# 0002:"));
+    writeFileSync(join(root, "docs", "adr", "0001-use-sqlite.md"), superseded);
+    const ok = lint([], { root, gitBase: "HEAD" });
+    assert.deepEqual(ok.problems, []);
+  });
 });
 
 test("cli: --help exits 0 with Usage, clean exits 0, bad ADR exits 1, unknown flag exits 2", () => {

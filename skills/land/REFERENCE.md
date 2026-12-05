@@ -13,7 +13,7 @@ Every failure prints as `FAIL <code>: <what failed>. Fix: <what to do>.` When se
 | 0 | Every gate passed. With `--merge`: GitHub shows the merge. | pass, merged | Report. |
 | 10 | The pull request is closed or already merged. | stopped | Stop. Report what GitHub shows. |
 | 11 | The pull request is a draft. | stopped | Stop. Ask the user. |
-| 13 | The base differs from the default branch, the head is in a fork, the head is another branch, or the head is an `evidence/` branch. | stopped | Stop. Ask a person. |
+| 13 | The base differs from the default branch, the head is in a fork, or the head is another branch. Or the head is an `evidence/` or a `prototype/` branch, or touches `prototypes/` files. | stopped | Stop. Ask a person. |
 | 22 | Auto-merge is on. | stopped | Run `gh pr merge <n> --disable-auto`. Tell a person. Stop. |
 | 12 | Conflicts, behind the base, or mergeability not known yet. | fix | The script reads again for 15 seconds first. Then merge the default branch into the task branch, as step 8 of `SKILL.md` says. Never rebase. |
 | 14 | The config on the default branch has an error. Or no check passed on the head and the config does not allow that. | stopped | Stop. A person fixes the config, adds a CI check, or sets `allowNoChecks`. |
@@ -31,7 +31,7 @@ Every failure prints as `FAIL <code>: <what failed>. Fix: <what to do>.` When se
 | 25 | GitHub refused the merge. A push after the check also gives 25. | stopped | Stop. Report the message. |
 | 26 | The merge is not visible after the call, for example in a merge queue. | stopped | Report the pull request as open. |
 | 29 | `close-ticket`: the pull request is not merged, or the ticket file has no `Status:` line. | stopped | Leave the ticket as it is. Report it. |
-| 30 to 34 | Preflight: on a default or evidence branch, detached HEAD, no commits, changes not committed, no base ref. | stopped | Stop. Print the message. |
+| 30 to 34 | Preflight: default, `evidence/` or `prototype/` branch, `prototypes/` files, detached HEAD, no commits, changes not committed, or no base ref. | stopped | Stop. Print the message. |
 | 2, 3 | Usage error, or `gh` or data error. | stopped | Read the message. |
 
 Preflight ignores files under `.artifacts/<task>/evidence/` that git does not track. Evidence stays local.

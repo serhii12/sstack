@@ -74,7 +74,7 @@ Example of one filled item:
 
 ## Writing an approved check
 
-1. Make a new branch, as rule 1 of `AGENTS.md` says. Run `git fetch origin`. Then find the base ref, the ref of the default branch on `origin`. Try three refs in this order: the ref that `git symbolic-ref --quiet --short refs/remotes/origin/HEAD` prints, `origin/main`, `origin/master`. The base ref is the first that `git rev-parse --verify --quiet <ref>` finds. If no ref resolves, stop. Tell the user to run `git fetch origin`, then `git remote set-head origin --auto`. If the checkout is clean and on the default branch, run `git switch --no-track -c agent/<name> <base ref>`. If the checkout holds other work, stop and tell the user.
+1. Make a new branch. Run `git fetch origin`. Then find the base ref, the ref of the default branch on `origin`. Try three refs in this order: the ref that `git symbolic-ref --quiet --short refs/remotes/origin/HEAD` prints, `origin/main`, `origin/master`. The base ref is the first that `git rev-parse --verify --quiet <ref>` finds. If no ref resolves, stop. Tell the user to run `git fetch origin`, then `git remote set-head origin --auto`. If the checkout is clean and on the default branch, run `git switch --no-track -c agent/<name> <base ref>`. If the checkout holds other work, stop and tell the user.
 2. Load the agent skill `test-craft`. It teaches how to prove a new check with a planted bug. If it will not load, tell the user and follow the steps below.
 
 Then do these steps for each approved check:
@@ -83,7 +83,7 @@ Then do these steps for each approved check:
 2. Then fix every existing instance, so the rule starts at zero findings.
 3. If some findings must stay for now, record them as a baseline. Prefer to shrink the baseline. A baseline can grow only with a one-line reason in the pull request.
 4. Wire the check into the check command of the repo. A fast check runs on every commit and in CI. A slow check, such as a test suite, runs in CI only.
-5. Write its message as `<what failed>. Fix: <step>.`, as rule 6 of `AGENTS.md` says. If the first part does not make the reason clear, add the reason before `Fix:`.
+5. Write its message as `<what failed>. Fix: <step>.`. If the first part does not make the reason clear, add the reason before `Fix:`.
 
 If a check cannot catch the pattern, change the code so the wrong version is hard to write. If neither works, write a standards line.
 

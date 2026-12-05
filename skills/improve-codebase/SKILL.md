@@ -18,7 +18,7 @@ disable-model-invocation: true
 - Write no plan and change no code. If the user asks you to do the refactors now, push back once. No plan and no test boundary covers them, and the grill of step 9 plans them. Change no source file in that reply. If the user asks again or confirms, do the refactor as a normal code change under `AGENTS.md`, outside this skill. No fence yet
 - If the user asks to skip the report file, say in one line that the lint cannot check a reply in the chat. Then put the report in your reply and write no file. No fence yet
 - "No change recommended" is a valid full result. If the scan finds no candidate, say so in the report, and say why. Held by: skills/improve-codebase/scripts/survey-lint.mjs
-- Report every candidate that passes the filter. There is no cap. Give each one a rank: Strong, Worth a look or Speculative. Put the strongest first. Held by: skills/improve-codebase/scripts/survey-lint.mjs (the ranks only)
+- Report every candidate that passes the filter. There is no cap. Give each one a rank: Strong, Worth a look or Speculative. Put the strongest first. Held by: skills/improve-codebase/scripts/survey-lint.mjs (the rank of each candidate in order)
 
 ## Steps
 

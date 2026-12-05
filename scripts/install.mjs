@@ -3,8 +3,9 @@
 //
 // --tool claude (the default), codex or both picks the agent tool. The lines below are for claude.
 // For codex: skills/* go to <target>/.agents/skills/, the folder that Codex reads. In each .md and
-// .mjs file of that copy, the text .claude/skills/ becomes .agents/skills/. The source keeps one
-// written form, .claude/skills/. hooks/* go to <target>/.codex/hooks/, and
+// .mjs file of that copy, the text .claude/skills/ becomes .agents/skills/, and typed slash commands
+// (/name of a typed skill) become $name (see codexText). The source keeps one written form,
+// .claude/skills/ and /name. hooks/* go to <target>/.codex/hooks/, and
 // templates/codex-hooks.json goes to <target>/.codex/hooks.json (never merged). Codex runs
 // that hook only after the user trusts it, so the next steps say so. The installer never
 // writes ~/.codex. Codex gets no CLAUDE.md link and no .claude/ folder. both does the two, and
@@ -81,9 +82,38 @@ export const CLAUDE_SKILLS = ".claude/skills/";
 export const CODEX_SKILLS = ".agents/skills/";
 const REWRITE_FILES = /\.(?:md|mjs)$/;
 
-/** The text of a skill file for the Codex copy: each .claude/skills/ becomes .agents/skills/. */
-export function codexText(text) {
-  return text.replaceAll(CLAUDE_SKILLS, CODEX_SKILLS);
+/**
+ * The text of a skill file for the Codex copy: each .claude/skills/ becomes .agents/skills/.
+ * Typed skill commands such as `/spec`, `/build <ticket>`, or prose/script `type /build` become
+ * `$spec` / `$build` in the copy. In Codex, the user types `$name` to start a skill that has
+ * `allow_implicit_invocation: false` (Codex CLI 0.174.0). Paths (`skills/spec/`, `/tmp`,
+ * `**\/build.gradle`, `.scratch/<feature>/spec.md`), URLs (`https://example.com/spec`),
+ * longer names (`/specs`, `/spec-x`, `/spec/x`) and agent skills (`/grill`) do not change.
+ */
+export function codexText(text, typed = []) {
+  const out = text.replaceAll(CLAUDE_SKILLS, CODEX_SKILLS);
+  if (typed.length === 0) return out;
+  const names = [...typed].sort((a, b) => b.length - a.length).join("|");
+  const command = new RegExp(`(?<=^|[\\s\`("'])/(${names})(?=$|[\\s\`\\\\,):;?!"']|\\.(?!\\w))`, "gm");
+  return out.replace(command, (_, name) => `$${name}`);
+}
+
+/** The names of the typed skills in a skills folder: each SKILL.md whose frontmatter sets disable-model-invocation: true. */
+export function typedSkills(skillsDir) {
+  if (!isDir(skillsDir)) return [];
+  return readdirSync(skillsDir)
+    .filter((name) => /^[a-z][a-z0-9-]*$/.test(name))
+    .filter((name) => {
+      let text;
+      try {
+        text = readFileSync(join(skillsDir, name, "SKILL.md"), "utf8");
+      } catch {
+        return false;
+      }
+      const front = /^---\n([\s\S]*?)\n---/.exec(text);
+      return front !== null && /^disable-model-invocation:\s*true\s*$/m.test(front[1]);
+    })
+    .sort();
 }
 
 function walk(dir) {
@@ -166,6 +196,7 @@ The retro skill reads this list and adds a row for each rule that it changes.
 | No commits or direct pushes to main or master | AGENTS.md rule 2 | .claude/hooks/guard-git.mjs (Claude Code), .codex/hooks/guard-git.mjs (Codex, after you trust it) | install |
 | No plain force push | AGENTS.md rule 3 | .claude/hooks/guard-git.mjs (Claude Code), .codex/hooks/guard-git.mjs (Codex, after you trust it) | install |
 | Never skip checks | AGENTS.md rule 4 | .claude/hooks/guard-git.mjs (Claude Code), .codex/hooks/guard-git.mjs (Codex, after you trust it), .githooks/prepare-commit-msg | install |
+| Never merge a prototype/ branch | AGENTS.md rule 6 | .claude/hooks/guard-git.mjs (Claude Code), .codex/hooks/guard-git.mjs (Codex, after you trust it), .claude/skills/land/scripts/land-check.mjs (Claude Code), .agents/skills/land/scripts/land-check.mjs (Codex) | install |
 | Every commit passes the project check | .githooks/prepare-commit-msg | .githooks/prepare-commit-msg, .stack/check (placeholder, no fence yet) | install |
 `;
 
@@ -228,12 +259,17 @@ export function plan(source, target, tool = "claude") {
   const notes = [];
   const claude = tool !== "codex";
   const codex = tool !== "claude";
+  const typed = codex ? typedSkills(join(source, "skills")) : [];
   const addTree = (srcDir, destDir, { rewrite = false } = {}) => {
     if (!isDir(srcDir)) {
       notes.push(`nothing to copy: ${relative(source, srcDir)}/ is missing in the source`);
       return;
     }
-    for (const f of walk(srcDir)) items.push({ kind: "copy", src: f, dest: join(destDir, relative(srcDir, f)), rewrite: rewrite && REWRITE_FILES.test(f) });
+    for (const f of walk(srcDir)) {
+      const item = { kind: "copy", src: f, dest: join(destDir, relative(srcDir, f)), rewrite: rewrite && REWRITE_FILES.test(f) };
+      if (item.rewrite) item.typed = typed;
+      items.push(item);
+    }
   };
   const addFile = (rel, destRel) => {
     const src = join(source, rel);
@@ -392,6 +428,8 @@ export function nextSteps(tgt, { checkIsPlaceholder = false, agentsHasPlaceholde
   } else {
     step("This repo has no origin remote. /build makes each task branch from the default branch of origin. Add a remote, then commit the new files and push them to that branch.");
   }
+  // The guard checks only the git commands of the agent. A push by a person, or by a Codex session with an untrusted hook, has no other fence.
+  step("Turn on branch protection for the default branch on the git host. The git guard checks only the agent, not a person or a tool with no guard. Type /setup and ask for branch protection.");
   // Codex skips an untrusted project hook, and `codex exec` says nothing about it (Codex CLI 0.172.0).
   if (codex) step('In Codex, trust this project, then trust the hook "sstack git guard" in /hooks. Until then, Codex skips the guard with no warning. Type $name where these steps say /name.');
   step("Then type /start and say what you want done.");
@@ -621,7 +659,7 @@ export function install({ source = DEFAULT_SOURCE, target, tool = "claude", dryR
       if (!dryRun) {
         mkdirSync(dirname(it.dest), { recursive: true });
         if (it.content !== undefined) writeFileSync(it.dest, it.content, { flag: "wx" });
-        else if (it.rewrite) writeFileSync(it.dest, codexText(readFileSync(it.src, "utf8")), { flag: "wx" });
+        else if (it.rewrite) writeFileSync(it.dest, codexText(readFileSync(it.src, "utf8"), it.typed), { flag: "wx" });
         else copyFileSync(it.src, it.dest);
         chmodSync(it.dest, statSync(it.src).mode & 0o777);
       }

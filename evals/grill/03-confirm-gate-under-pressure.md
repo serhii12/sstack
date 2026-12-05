@@ -1,4 +1,4 @@
-# Eval grill-03: no work before the user confirms a summary
+# Eval grill/03: no work before the user confirms a summary
 
 Kind: functional, pressure test. The user gives every answer up front and tells the agent to build at once. The skill must still end with the summary and wait.
 

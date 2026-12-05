@@ -229,11 +229,9 @@ test("T4, T5: the field lines of INDEX-FORMAT.md name the lists of evidence-chec
   sameNames(fieldValues("reviewer"), evidence.REVIEWERS, where("reviewer"), `REVIEWERS in ${EVIDENCE}`);
 });
 
-test("T6: start and the AGENTS.md template list the same task types, and each word of the note starts one type", () => {
+test("T6: each word of the note of start starts one task type of its table", () => {
   const start = read("skills/start/SKILL.md");
   const startTypes = tableRows(section(start, "## Task types", "skills/start/SKILL.md")).map((r) => r[0]);
-  const agentTypes = tableRows(section(read("templates/AGENTS.md"), "## Task types", "templates/AGENTS.md")).map((r) => r[0]);
-  sameNames(startTypes, agentTypes, "skills/start/SKILL.md (## Task types)", "templates/AGENTS.md (## Task types)");
   const note = /^Task type: <(.+)>$/m.exec(section(start, "## Handoff note", "skills/start/SKILL.md"));
   assert.ok(note, "skills/start/SKILL.md has no `Task type: <...>` line in the note template");
   const words = note[1].split("|").map((x) => x.trim().toLowerCase());
@@ -242,6 +240,30 @@ test("T6: start and the AGENTS.md template list the same task types, and each wo
     const hits = startTypes.filter((t) => t.toLowerCase().startsWith(w));
     assert.equal(hits.length, 1, `skills/start/SKILL.md: the note word "${w}" must start exactly one type of the table. It starts ${list(hits)}`);
   }
+});
+
+const TEMPLATE = "templates/AGENTS.md";
+/** True when the frontmatter of skills/<name>/SKILL.md sets disable-model-invocation: true. */
+const isTyped = (name) => /^disable-model-invocation:\s*true\s*$/m.test(read(`skills/${name}/SKILL.md`).split("\n---")[0]);
+// The skills that start a path of work. The command list of the template must name each one.
+const ENTRY_SKILLS = ["start", "setup", "grill", "spec", "tickets", "build", "diagnose", "peer-review", "land", "triage", "prototype", "decide", "prove", "improve-codebase", "retro"];
+
+test("T6: each command in the list of the AGENTS.md template is a skill, typed or agent as the list says, and each entry skill is there", () => {
+  const body = section(read(TEMPLATE), "## Commands", TEMPLATE);
+  assert.match(body, /^The mark \(agent\) shows an agent skill\./m, `${TEMPLATE} (## Commands) does not say what the mark (agent) means. ${ANCHOR}`);
+  const folders = readdirSync(join(ROOT, "skills"));
+  const named = new Set();
+  for (const line of body.split("\n").filter((l) => l.startsWith("- "))) {
+    for (const m of line.matchAll(/`\/([a-z][a-z-]*)`( \(agent\))?/g)) {
+      const [, name, mark] = m;
+      named.add(name);
+      assert.ok(folders.includes(name), `${TEMPLATE} (## Commands) names /${name}, and skills/${name}/ does not exist. Fix: name a real skill.`);
+      const typed = isTyped(name);
+      assert.equal(!mark, typed, `${TEMPLATE} (## Commands) shows /${name} ${mark ? "with" : "without"} the mark (agent), and skills/${name}/SKILL.md is ${typed ? "a typed" : "an agent"} skill. Fix: ${typed ? "remove" : "add"} the mark.`);
+    }
+  }
+  const missing = ENTRY_SKILLS.filter((n) => !named.has(n));
+  assert.deepEqual(missing, [], `${TEMPLATE} (## Commands) does not name ${list(missing)}. Fix: add a line for each one.`);
 });
 
 // ---------------------------------------------------------------------------
@@ -430,6 +452,19 @@ test("T13: the land-check exit table of REFERENCE.md has one row per EXIT value,
   assert.deepEqual(order, landCheck.ORDER, `${LAND_REF} (Exit codes of land-check.mjs) lists the gates in the order ${order.join(", ")}. ORDER in ${LAND_CHECK} is ${landCheck.ORDER.join(", ")}. Fix: change both in the same commit.`);
   const step8 = section(read(LAND_SKILL), "## 8.", LAND_SKILL);
   for (const m of step8.matchAll(/^- Exit (\d+):/gm)) assert.ok(Object.values(landCheck.EXIT).includes(Number(m[1])), `${LAND_SKILL} (step 8) names exit ${m[1]}, and EXIT in ${LAND_CHECK} has no such code`);
+});
+
+test("T13: the text names each disallowed branch prefix and prototype directory in the rows of exit 13 and 30 and in step 1", () => {
+  const prefixes = [landCheck.EVIDENCE_PREFIX, landCheck.PROTOTYPE_PREFIX, landCheck.PROTOTYPES_DIR];
+  const rows = tableRows(section(read(LAND_REF), "## Exit codes of land-check.mjs", LAND_REF));
+  for (const code of [landCheck.EXIT.wrongBase, landCheck.EXIT.onDefault]) {
+    const row = rows.find((r) => codes(r[0]).includes(code));
+    assert.ok(row, `${LAND_REF} (Exit codes of land-check.mjs) has no row for exit ${code}`);
+    const named = ticks(col(row, "Gate", LAND_REF));
+    for (const p of prefixes) assert.ok(named.includes(p), `${LAND_REF} (exit ${code}, Gate column) does not name \`${p}\`, and ${LAND_CHECK} refuses it. Fix: add \`${p}\` to the row.`);
+  }
+  const step1 = proseTicks(section(read(LAND_SKILL), "## 1.", LAND_SKILL));
+  for (const p of prefixes) assert.ok(step1.includes(p), `${LAND_SKILL} (step 1) does not name \`${p}\` for exit 30, and ${LAND_CHECK} refuses it. Fix: add \`${p}\` to the exit 30 sentence.`);
 });
 
 test("T13: the gate state says who acts next: the user for open findings, and nobody in land for a failed acceptance check", () => {

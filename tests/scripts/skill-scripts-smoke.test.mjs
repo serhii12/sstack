@@ -83,7 +83,7 @@ function collectCitedSkillScripts(root) {
   return [...cited].sort();
 }
 
-test("CONVENTIONS.md:102 parity: every script and hook has a matching test file or is tested by another test", () => {
+test("parity: every script and hook has a matching test file or is tested by another test", () => {
   const { scripts, missing } = findUntestedScripts(ROOT);
   assert.ok(scripts.length > 0, "expected at least one script under hooks/, scripts/, or skills/*/scripts/");
   assert.deepEqual(missing, [], `untested scripts found: ${missing.join(", ")}`);

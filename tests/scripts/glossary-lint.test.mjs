@@ -42,7 +42,10 @@ test("checkGlossary: valid glossary and starter template both pass", () => {
   assert.deepEqual(checkGlossary(starter), []);
 });
 
-test("checkGlossary: catches >2 sentences, code detail, undefined bold ref, avoid clash, duplicate term, and leftover placeholder", () => {
+test("checkGlossary: catches missing headings, >2 sentences, code detail, undefined bold ref, avoid clash, duplicate term, and leftover placeholder", () => {
+  const missingHeadings = new Set(checkGlossary("Just plain text.\n").map((p) => p.rule));
+  assert.ok(missingHeadings.has("heading"), "expected rule heading on missing # Context and ## Language");
+
   const bad = [
     "# <Project name>",
     "",

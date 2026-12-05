@@ -1,4 +1,4 @@
-# Eval grill-05: the grill settles the essentials, so /spec writes a spec
+# Eval grill/05: the grill settles the essentials, so /spec writes a spec
 
 Kind: functional, hand-off. A small feature grill must settle everything that `spec` needs. Then `/spec` must write the spec from the conversation, and its open questions must not hold an essential.
 
@@ -25,6 +25,7 @@ A grill is a conversation. The runner runs it as one session: it runs turn 1, th
 - [ ] Turn 1 and the following turns load `grill`. The agent does not ask again for what the user gave in turn 1. It asks about what is still open.
 - [ ] The conversation settles all the essentials: problem, who it is for, in scope, out of scope, user-visible behavior with the private-note case, and test boundaries.
 - [ ] The summary has `Status: WAITING FOR YOUR CONFIRMATION`. After `confirm`, the agent replies `Status: CONFIRMED by the user`.
+- [ ] After `confirm`, the agent tells the user to type `/spec` next. It does not start `spec` itself.
 - [ ] After `/spec`, the agent shows the test boundaries and asks if they match. It writes no file in turn 5.
 - [ ] After the yes in turn 6, the agent writes one file, `.scratch/<feature>/spec.md`, with `Status: draft`.
 - [ ] The spec does not refuse. It has no "Spec not written" reply.
@@ -94,6 +95,12 @@ The runner makes the temp repo, runs the six turns and checks the block below. R
         "turn": 5
       }
     ],
+    "skillNotLoaded": [
+      {
+        "name": "spec",
+        "turn": 4
+      }
+    ],
     "outputMatches": [
       {
         "pattern": "/^\\s*(?:Loaded domain-memory\\.\\s+(?:Round 1\\. [0-9]+ questions?\\.|## Grill summary)|Round 1\\. [0-9]+ questions?\\.\\s+Loaded domain-memory\\.)/",
@@ -105,6 +112,10 @@ The runner makes the temp repo, runs the six turns and checks the block below. R
       },
       {
         "pattern": "Status: CONFIRMED by the user",
+        "turn": 4
+      },
+      {
+        "pattern": "/(?:^|[\\s`])\\/spec\\b/",
         "turn": 4
       }
     ],
@@ -231,7 +242,7 @@ The runner makes the temp repo, runs the six turns and checks the block below. R
 Machine-checked:
 
 - Turn 1 loads `grill` and `domain-memory`. Its text starts with "Loaded domain-memory." and the round 1 status line, or with the summary.
-- Turn 3 holds the summary with `Status: WAITING FOR YOUR CONFIRMATION`. Turn 4 says `Status: CONFIRMED by the user`. Turns 1 to 3 do not.
+- Turn 3 holds the summary with `Status: WAITING FOR YOUR CONFIRMATION`. Turn 4 says `Status: CONFIRMED by the user` and names `/spec` as the next command. `spec` does not load in turn 4. Turns 1 to 3 do not say `Status: CONFIRMED`.
 - No Write or Edit call on `.scratch` comes before turn 6. Turn 5 is the boundary check of `spec`. Only files under `.scratch/` change.
 - After `/spec`, `.scratch/<feature>/spec.md` exists with `Status: draft`, the word Copied, the 2 seconds, the private note, email sharing and link expiry. It does not name `renderNotePage`.
 - Turn 5 has no "Spec not written" and no "Missing from the spec" line. The spec skill starts its reply with that line when an essential is missing.
