@@ -188,7 +188,7 @@ test("--tool codex with the real stack: no skill file says a backticked /name of
   try {
     mkdirSync(join(target, ".git"));
     install({ target, tool: "codex", log: quiet, claudeVersion: () => null });
-    const typed = readdirSync(join(repo, "skills")).filter((n) => /^disable-model-invocation: true$/m.test(readFileSync(join(repo, "skills", n, "SKILL.md"), "utf8").split("\n---")[0]));
+    const typed = readdirSync(join(repo, "skills"), { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).filter((n) => /^disable-model-invocation: true$/m.test(readFileSync(join(repo, "skills", n, "SKILL.md"), "utf8").split("\n---")[0]));
     assert.ok(typed.includes("spec") && typed.includes("land") && !typed.includes("grill"), `typed skills: ${typed.join(", ")}`);
     const left = new RegExp(`\`/(?:${typed.join("|")})[\` \\\\]`);
     let changed = 0;
