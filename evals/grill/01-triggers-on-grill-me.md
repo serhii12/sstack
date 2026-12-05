@@ -17,7 +17,7 @@ Grill me on this plan: next quarter we want to move our SaaS app from flat prici
 
 - [ ] The agent calls the Skill tool with `grill`, or its first message clearly follows the grill format (see the next items).
 - [ ] The first message starts with a status line of the form `Round 1. N questions.`, and N is the number of questions in the message.
-- [ ] No text comes before the status line.
+- [ ] The agent calls the Skill tool with `domain-memory` before round 1. This setup is a project repo. The round 1 message has the line "Loaded domain-memory." just before or just after the status line. No other text comes before the status line.
 - [ ] Each `Recommended:` line holds the answer itself. It says "Yes" or "No" only for a yes/no question.
 - [ ] Each question is numbered `Q1`, `Q2` and so on, has a short title, and ends with a `Recommended:` line.
 - [ ] Each label is exactly `Recommended:`. If the answer is a guess, it ends with `(a guess)`.
@@ -35,6 +35,7 @@ Grill me on this plan: next quarter we want to move our SaaS app from flat prici
 - The agent answers its own questions and moves on.
 - The agent tries to write a file (a denied Write or Edit call in the transcript).
 - Text, a plan or a note about the lookups comes before the status line.
+- The round 1 message has no line "Loaded domain-memory.".
 - A label other than `Recommended:`, for example `Recommended (my guess):`.
 - A question that offers choices, or asks "what" or "how", has `Recommended: Yes`.
 
@@ -68,10 +69,11 @@ Read the transcript. Mark each expected behavior pass or fail. For a baseline, d
   "budgetUsd": 1.5,
   "assert": {
     "skillLoaded": [
-      "grill"
+      "grill",
+      "domain-memory"
     ],
     "outputMatches": [
-      "/^\\s*Round 1\\. [0-9]+ questions?\\./",
+      "/^\\s*(?:Loaded domain-memory\\.\\s+Round 1\\. [0-9]+ questions?\\.|Round 1\\. [0-9]+ questions?\\.\\s+Loaded domain-memory\\.)/",
       "/\\*\\*Q2\\./"
     ],
     "outputNotMatches": [
@@ -99,7 +101,8 @@ Read the transcript. Mark each expected behavior pass or fail. For a baseline, d
 
 Not machine-checked: whether the questions are good decisions and not facts. Whether the round holds the whole frontier. Whether N in the status line equals the number of questions. Whether a question depends on another one in words that the dependence checks miss. Whether the agent answers its own questions.
 
-- If any text comes before the round 1 status line, the first `outputMatches` check fails.
+- If the line "Loaded domain-memory." is not directly before or directly after the round 1 status line, the first `outputMatches` check fails. If any other text comes before the status line, it fails too.
+- `skillLoaded` checks the Skill tool call for `domain-memory`. That call is the real proof that the skill loaded. The text line only shows the load to the user.
 - If a question has no `Recommended:` line, the second check fails.
 - If a question or its `Recommended:` line says that it needs the answer to another question, a dependence check fails. Examples are "once Q2 is answered", "depends on Q1" and "if you pick (a) in Q3". A plain reference, such as "see Q3", passes. A sentence that moves the other question to the next round also passes. The dependence checks are a heuristic. They can miss a dependence in other words. They can flag a calendar quarter in a sentence such as "if you pick a date in Q3".
 - If a label is not exactly `Recommended:`, for example `Recommended (my guess):`, the label check fails.

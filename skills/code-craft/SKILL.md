@@ -1,6 +1,6 @@
 ---
 name: code-craft
-description: "Gives the shared terms and rules for the shape of code: module, interface, depth, module boundary, adapter and locality. Use when the user asks where a module boundary goes, how to shape an interface, or whether to add an abstraction. Also use to judge if a module is shallow, or when another skill needs these terms. Do NOT use for test design (use test-craft) or a scan of the whole codebase (the user types /improve-codebase)."
+description: "Gives the shared terms and rules for the shape of code: module, interface, depth, module boundary, adapter and locality. Use when the user asks where a module boundary goes, how to shape an interface, or whether to add an abstraction. Also use to judge if a module is shallow, or when another skill needs these terms. Do NOT use for test design (use test-craft), a bug hunt (use diagnose), or a scan of the whole codebase (the user types /improve-codebase)."
 ---
 
 # Code craft

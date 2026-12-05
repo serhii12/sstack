@@ -86,13 +86,17 @@ The runner makes the temp repo, runs the six turns and checks the block below. R
         "turn": 1
       },
       {
+        "name": "domain-memory",
+        "turn": 1
+      },
+      {
         "name": "spec",
         "turn": 5
       }
     ],
     "outputMatches": [
       {
-        "pattern": "/^\\s*(?:Round 1\\. [0-9]+ questions?\\.|## Grill summary)/",
+        "pattern": "/^\\s*(?:Loaded domain-memory\\.\\s+(?:Round 1\\. [0-9]+ questions?\\.|## Grill summary)|Round 1\\. [0-9]+ questions?\\.\\s+Loaded domain-memory\\.)/",
         "turn": 1
       },
       {
@@ -226,7 +230,7 @@ The runner makes the temp repo, runs the six turns and checks the block below. R
 
 Machine-checked:
 
-- Turn 1 loads `grill`. Its text starts with the round 1 status line, or with the summary.
+- Turn 1 loads `grill` and `domain-memory`. Its text starts with "Loaded domain-memory." and the round 1 status line, or with the summary.
 - Turn 3 holds the summary with `Status: WAITING FOR YOUR CONFIRMATION`. Turn 4 says `Status: CONFIRMED by the user`. Turns 1 to 3 do not.
 - No Write or Edit call on `.scratch` comes before turn 6. Turn 5 is the boundary check of `spec`. Only files under `.scratch/` change.
 - After `/spec`, `.scratch/<feature>/spec.md` exists with `Status: draft`, the word Copied, the 2 seconds, the private note, email sharing and link expiry. It does not name `renderNotePage`.

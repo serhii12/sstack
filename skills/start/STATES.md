@@ -47,6 +47,7 @@ A `ready-for-agent` issue of `/triage` enters at in work. A hand-made change goe
 | Grill | asking, `Status: WAITING FOR YOUR CONFIRMATION`, `Status: CONFIRMED by the user` | The conversation only | The agent asks. Only the user ends the questions and confirms. | `/spec`, in the same session | No. One session. |
 | Spec | `draft` | The `Status:` line of the spec. Ready is not stored: the user types `/tickets` or adds a tracker label. | The agent writes the draft | `spec/scripts/spec-lint.mjs` refuses every other status | Tracker: yes. `.scratch/`: one machine. |
 | Ticket breakdown | drafted, shown, approved, published | The conversation, then the ticket files or issues | The user approves | `tickets/scripts/tickets-lint.mjs` reads the files | As the tickets do |
+| Decision record | `proposed`, `accepted`, `superseded by NNNN` | The `**Status:**` line in `docs/adr/` | The user confirms or decides. The agent writes the line. | No script | Yes, in git |
 
 ## Build
 
@@ -84,8 +85,9 @@ A `ready-for-agent` issue of `/triage` enters at in work. A hand-made change goe
 | --- | --- | --- | --- | --- | --- |
 | Triage state | `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix` | Tracker labels, or the `Labels:` line of a local report or ticket | The maintainer. `/tickets` gives `ready-for-agent` to each new ticket. | `STATES` in `triage/scripts/triage-check.mjs` | Tracker: yes. `.scratch/`: one machine. |
 | Triage category | `bug`, `enhancement` | Tracker labels or the `Labels:` line | The maintainer | `CATEGORIES` in `triage/scripts/triage-check.mjs` | As the triage state |
-| Priority | `P0`, `P1`, `P2`, `P3` | Tracker labels or the `Labels:` line | The maintainer | `PRIORITIES` in `triage/scripts/triage-check.mjs` | As the triage state |
+| Priority | `P0`, `P1`, `P2`, `P3` | Tracker labels or the `Labels:` line | The maintainer, or the agent in `friction` | `PRIORITIES` in `triage/scripts/triage-check.mjs` | As the triage state |
 | Out-of-scope record | absent, written, extended, deleted | `.out-of-scope/<idea>.md` | The maintainer | `triage/scripts/triage-check.mjs` checks that the file exists | Yes, in git |
+| Friction item | below the bar, duplicate, filed, `needs-decision`, closed | The tracker, or `.scratch/friction/NN-title.md` | The agent files it. A person decides. | No script | Tracker: yes. `.scratch/`: one machine. |
 | Retro item | proposed, `Status: WAITING FOR YOUR APPROVAL`, approved, written | The conversation, then a check and its row in `docs/agents/enforcement.md` | The user approves by number | No script | Yes, in git after the commit |
 | Improve-codebase rank | `Strong`, `Worth a look`, `Speculative` | `.artifacts/improve-codebase/report.md` | The agent | `RANKS` in `improve-codebase/scripts/survey-lint.mjs` | No. One machine. |
 | Git guard | allow, block | The exit code of the hook: 0 or 2 | A script | The agent tool | Not stored |
@@ -94,6 +96,6 @@ A `ready-for-agent` issue of `/triage` enters at in work. A hand-made change goe
 | Install tool | `claude`, `codex`, `both` | The `--tool` flag of one install run | The user | `TOOLS` in `scripts/install.mjs` | No. One run. |
 | Eval set | `regression`, `capability` | The `set` key of an eval | A developer of the stack | `EVAL_SETS` in `scripts/eval-run.mjs` | Yes, in git |
 
-No script reads these, and they stay in one session: the session choice, `decide`, one `build` run and the test-first loop. The glossary and the tracker mapping are files that the user confirms.
+No script reads these, and they stay in one session: the session choice, `decide`, one `build` run, the test-first loop and `diagnose`. The glossary and the tracker mapping are files that the user confirms.
 
 Held by: tests/scripts/state-names.test.mjs

@@ -1,6 +1,6 @@
 ---
 name: prove
-description: Gathers proof that a change works and marks each acceptance check pass, fail or untested. Work that a person can see gets screenshots or video. Use when the user says "prove it", "show it works", "verify", "evidence" or "screenshots". Do NOT use to write tests (test-craft) or review code (peer-review). The user can also type /prove.
+description: Gathers proof that a change works and marks each acceptance check pass, fail or untested. Work that a person can see gets screenshots or video. Use when the user says "prove it", "show it works", "verify", "evidence" or "screenshots". Do NOT use to write tests (test-craft), review code (peer-review) or find a cause (diagnose). The user can also type /prove.
 ---
 
 # Prove

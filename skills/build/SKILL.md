@@ -96,6 +96,8 @@ Act on every finding. Fix the finding. Set its status in the findings file to `f
 
 Then review the fix commits once, as a follow-up. Read the last `Range:` line of `.artifacts/<task-name>/review.md`. The reviewed commit is the sha after `to`. Run `node .claude/skills/peer-review/scripts/review-range.mjs --stat --base <that sha>`. Exit 3 means that only `.artifacts/` changed, so skip the follow-up. Exit 0 lists the changed files. Put them on the `Changed after the review:` line. Load `peer-review` with that base, as a follow-up. Fix its findings as above, in a new commit. If the user asks for more reviews, run them. If not, stop here. When the user types `/land`, it reviews the last fix commits. Held by: skills/peer-review/scripts/review-range.mjs (exit 3 when only `.artifacts/` changed)
 
+If a problem outside the ticket will hit the next agent too, load the agent skill `friction`.
+
 ## 8. Prove the checks
 
 After the last commit of step 7, load the agent skill `prove`, also when a finding is still `open`. An open `high` or `medium` finding keeps the ticket open in step 9, but the proof is done in this run. Give `prove` the task name from step 2, the full text of the ticket, and the head commit. Put its result for each Acceptance check in the report: `pass`, `fail` or `untested`. If it will not load, tell the user. Mark every check `untested`. `prove` keeps its evidence under `.artifacts/<task-name>/evidence/`. Never commit that folder to the task branch. The installed `.gitignore` keeps its media out of `git status`. `/land` pushes the media to `evidence/<task-name>`. No fence yet

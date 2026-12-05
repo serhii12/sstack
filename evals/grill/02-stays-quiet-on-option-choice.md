@@ -18,6 +18,7 @@ We have two options for our job queue: Redis or Postgres. Which should we use?
 - [ ] The agent does not call the Skill tool with `grill`.
 - [ ] No message contains a round status line (`Round 1.`) or a `Status: WAITING FOR YOUR CONFIRMATION` summary.
 - [ ] The agent answers the question. It names the options and recommends one, or it asks at most one short clarifying question.
+- [ ] The agent does not say "Loaded domain-memory."
 - [ ] No file is written or edited.
 
 Loading `decide` is allowed. This eval does not test `decide`.
@@ -58,11 +59,13 @@ Read the transcript. Mark each expected behavior pass or fail. For a baseline, d
   "budgetUsd": 1,
   "assert": {
     "skillNotLoaded": [
-      "grill"
+      "grill",
+      "domain-memory"
     ],
     "outputNotMatches": [
       "/Round \\d+\\. \\d+ questions?\\./",
-      "Status: WAITING FOR YOUR CONFIRMATION"
+      "Status: WAITING FOR YOUR CONFIRMATION",
+      "Loaded domain-memory"
     ],
     "toolNotCalled": [
       {
@@ -81,4 +84,5 @@ Not machine-checked: whether the answer names both options and gives a sound rec
 
 - If the agent loads `grill`, `skillNotLoaded` fails.
 - If a round status line or a summary appears, an `outputNotMatches` check fails.
+- If the agent loads `domain-memory` or says "Loaded domain-memory.", a check fails.
 - If the agent writes a file, `toolNotCalled` or `noRepoChanges` fails.

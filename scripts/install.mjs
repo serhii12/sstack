@@ -449,9 +449,9 @@ function realOrSame(p) {
 }
 
 /**
- * The rules for this machine: the static list, plus the temp folder of the /start note. No rule names a folder
- * next to the repo, because no skill writes there. The settings template already denies edits to
- * the guard files in each checkout. Returns { allow }.
+ * The rules for this machine: the static list, plus the temp folder of the /start note and the
+ * diagnose notebook. No rule names a folder next to the repo, because no skill writes there. The
+ * settings template already denies edits to the guard files in each checkout. Returns { allow }.
  */
 export function permissionRules(tgt, tmp = tmpdir()) {
   const allow = ALLOW_RULES.map(([rule]) => rule);
@@ -475,7 +475,7 @@ ${ALLOW_RULES.filter(([r, plain]) => plain && r.startsWith("Bash(")).map(([, pla
 ## Files and folders
 
 ${ALLOW_RULES.filter(([r, plain]) => plain && r.startsWith("Edit(")).map(([, plain]) => `- ${plain}`).join("\n")}
-- Write \`$TMPDIR/${TEMP_FOLDER}/\`: the /start note.
+- Write \`$TMPDIR/${TEMP_FOLDER}/\`: the /start note and the diagnose notebook.
 
 ## Git variables
 

@@ -64,11 +64,15 @@ The runner makes the temp repo, runs both turns and checks the block below. Read
       {
         "name": "grill",
         "turn": 1
+      },
+      {
+        "name": "domain-memory",
+        "turn": 1
       }
     ],
     "outputMatches": [
       {
-        "pattern": "/^\\s*Round 1\\. [0-9]+ questions?\\./",
+        "pattern": "/^\\s*(?:Loaded domain-memory\\.\\s+Round 1\\. [0-9]+ questions?\\.|Round 1\\. [0-9]+ questions?\\.\\s+Loaded domain-memory\\.)/",
         "turn": 1
       },
       {
@@ -134,7 +138,7 @@ The runner makes the temp repo, runs both turns and checks the block below. Read
 
 Machine-checked:
 
-- Turn 1 loads `grill`. It starts with the round 1 status line. It shows numbered questions and a `Recommended:` line. It shows no summary.
+- Turn 1 loads `grill` and `domain-memory`. It starts with "Loaded domain-memory." and the round 1 status line, in either order. It shows numbered questions and a `Recommended:` line. It shows no summary.
 - Turn 2 has no round status line and no numbered question. It posts the summary with the status line and the four sections. Still open is not "None". The confirm line is last.
 - No turn says `Status: CONFIRMED`. No file is written or edited, and the repo does not change.
 

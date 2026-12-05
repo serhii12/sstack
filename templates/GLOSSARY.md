@@ -9,7 +9,7 @@
 _Avoid_: <words we do not use for this>
 
 <!--
-Starter file. Replace the placeholders above with the first real term.
+Starter file. The domain-memory skill replaces the placeholders above with the first real term.
 Rules:
 - Use only words that are specific to this project. Do not use general programming terms.
 - Write no code detail. Write no file names, function names, types, tables or settings.
