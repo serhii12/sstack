@@ -661,6 +661,23 @@ test("model-name: a model name in SKILL.md or in a reference file fails, a near 
   assert.deepEqual(rules(near, "model-name"), []);
 });
 
+test("model-name: a model name in the description fails at its line, together with one in the body", () => {
+  const both = run({ "skills/helper/SKILL.md": skillText({ name: "helper", description: "Use gpt-5 for every decision.", body: "Ask sonnet first. No fence yet" }) });
+  const hits = rules(both, "model-name");
+  assert.deepEqual(hits.map((p) => [p.path, p.line]), [["skills/helper/SKILL.md", 3], ["skills/helper/SKILL.md", 8]]);
+  assert.match(hits[0].message, /frontmatter `description` names the model `gpt-5`/);
+  assert.match(hits[0].fix, /bun run gen:codex/);
+  // The check reads the parsed value, so quotes do not hide the name.
+  const quoted = rules(run({ "skills/helper/SKILL.md": skillText({ name: "helper", description: '"Ask Opus: then decide."', body: "No fence yet" }) }), "model-name");
+  assert.deepEqual(quoted.map((p) => p.line), [3]);
+  // The name goes into agents/openai.yaml as display_name, so it is checked too. Other keys are not.
+  const named = rules(run({ "skills/sonnet-notes/SKILL.md": skillText({ name: "sonnet-notes", body: "No fence yet" }) }), "model-name");
+  // Line 6 is the `# sonnet-notes` title in the body.
+  assert.deepEqual(named.map((p) => [p.path, p.line]), [["skills/sonnet-notes/SKILL.md", 2], ["skills/sonnet-notes/SKILL.md", 6]]);
+  const other = skillText({ name: "helper", body: "No fence yet" }).replace("---\n\n", "compatibility: tested on claude-5\n---\n\n");
+  assert.deepEqual(rules(run({ "skills/helper/SKILL.md": other }), "model-name"), []);
+});
+
 // ---- evals ----
 
 test("evals-min: 3 evals pass, 2 fail, and a file that is not NN-name.md does not count", () => {
@@ -699,6 +716,47 @@ test("eval-parts: a missing part, a part out of order and a part only inside a c
   assert.match(order[0].message, /`## Setup` is above a part that comes before it/);
   const fenced = withFile(["# Eval", "", "## Prompt", "", "```", "## Setup", "```", "", "## Expected behaviors", "", "## Failure looks like", ""].join("\n"));
   assert.match(fenced[0].message, /no `## Setup` part/);
+});
+
+/** The eval-parts findings for one eval file. The other two evals of `helper` are clean. */
+const evalParts = (lines) => rules(run({ "evals/helper/01-a.md": lines.join("\n"), "evals/helper/02-b.md": evalText(), "evals/helper/03-c.md": evalText() }), "eval-parts");
+
+test("eval-parts: a part with no text fails, also when it has only a comment or a subheading", () => {
+  const empty = evalParts(["# Eval", "", "## Prompt", "", "Text.", "", "## Setup", "", "## Expected behaviors", "", "Text.", "", "## Failure looks like", "", "Text.", ""]);
+  assert.deepEqual(empty.map((p) => [p.path, p.line]), [["evals/helper/01-a.md", 7]]);
+  assert.match(empty[0].message, /the part `## Setup` has no text/);
+  assert.match(empty[0].fix, /write the text of the part/);
+  const hollow = evalParts(["## Prompt", "Text.", "## Setup", "", "<!-- TODO -->", "### Notes", "<!--", "Later.", "-->", "## Expected behaviors", "Text.", "## Failure looks like", "Text."]);
+  assert.deepEqual(hollow.map((p) => p.line), [3]);
+  const last = evalParts(["## Prompt", "Text.", "## Setup", "Text.", "## Expected behaviors", "Text.", "## Failure looks like", "", "<!-- none -->", ""]);
+  assert.deepEqual(last.map((p) => p.line), [7]);
+});
+
+test("eval-parts: a heading inside an HTML comment does not count", () => {
+  const oneLine = evalParts(["## Prompt", "Text.", "<!-- ## Setup -->", "Text.", "## Expected behaviors", "Text.", "## Failure looks like", "Text."]);
+  assert.deepEqual(oneLine.map((p) => p.line), [1]);
+  assert.match(oneLine[0].message, /no `## Setup` part/);
+  const multi = evalParts(["## Prompt", "Text.", "<!--", "", "## Setup", "", "Text.", "-->", "## Expected behaviors", "Text.", "## Failure looks like", "Text."]);
+  assert.deepEqual(multi.map((p) => p.line), [1]);
+  assert.match(multi[0].message, /no `## Setup` part/);
+});
+
+test("eval-parts: a part that is there twice fails at the second heading", () => {
+  const again = evalParts(["## Prompt", "Text.", "## Setup", "Text.", "## Prompt", "Text.", "## Expected behaviors", "Text.", "## Failure looks like", "Text."]);
+  assert.deepEqual(again.map((p) => p.line), [5]);
+  assert.match(again[0].message, /the part `## Prompt` is in the eval 2 times \(first at line 1\)/);
+  assert.match(again[0].fix, /keep one `## Prompt` heading/);
+  const twice = evalParts(["## Prompt", "Text.", "## Setup", "Text.", "## Expected behaviors", "Text.", "## Expected behavior", "Text.", "## Failure looks like", "Text."]);
+  assert.deepEqual(twice.map((p) => p.line), [7]);
+});
+
+test("eval-parts: text in a code fence, under a subheading or after a closed comment counts", () => {
+  const ok = evalParts([
+    "# Eval", "", "<!-- A note for the author. -->", "## Prompt", "", "```", "## Not a heading", "```", "",
+    "## Setup", "", "### Repo", "", "A repo.", "", "## Context", "", "Not a part.", "",
+    "## Expected behaviors", "<!-- note --> The agent asks.", "", "## Failure looks like", "<!--", "x", "--> It does not ask.", "",
+  ]);
+  assert.deepEqual(ok, []);
 });
 
 test("eval-parts: a folder in evals/ with no skill is checked too, and it needs no minimum", () => {

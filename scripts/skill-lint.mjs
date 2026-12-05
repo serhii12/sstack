@@ -142,6 +142,86 @@ function cleanPathToken(tok) {
 
 const PLACEHOLDER = /[<>*{}$[\]]/;
 
+/**
+ * Rule 9 for one eval file, in one pass. Each part of EVAL_PARTS is a visible `## ` heading once, in order,
+ * with text before the next `#` or `## ` heading. A line in a code fence or in an HTML comment is not a heading.
+ * A blank line, a heading and a comment are not text. A line in a code fence is text.
+ * Returns [{ line, message, fix }].
+ */
+export function evalPartProblems(text) {
+  const out = [];
+  const seen = EVAL_PARTS.map(() => 0); // line of the first heading of each part, 0 when not seen
+  const hasText = EVAL_PARTS.map(() => false);
+  const blamed = new Set();
+  let last = -1; // the highest part seen so far
+  let current = -1; // the part that the lines below belong to, -1 for none
+  let inFence = false;
+  let inComment = false;
+  const lines = text.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const n = i + 1;
+    const raw = lines[i];
+    if (!inComment && /^\s*(```|~~~)/.test(raw)) {
+      inFence = !inFence;
+      continue;
+    }
+    if (inFence) {
+      if (current >= 0 && raw.trim() !== "") hasText[current] = true;
+      continue;
+    }
+    // Remove the comments. A comment can start on one line and end on a later line.
+    const startsHidden = inComment;
+    let visible = "";
+    let rest = raw;
+    while (rest !== "") {
+      if (inComment) {
+        const end = rest.indexOf("-->");
+        if (end === -1) break;
+        inComment = false;
+        rest = rest.slice(end + 3);
+      } else {
+        const start = rest.indexOf("<!--");
+        if (start === -1) {
+          visible += rest;
+          break;
+        }
+        visible += rest.slice(0, start);
+        inComment = true;
+        rest = rest.slice(start + 4);
+      }
+    }
+    const t = visible.trim();
+    if (t === "") continue;
+    // A heading is visible only when no comment hides the start of its line.
+    const heading = !startsHidden && /^#{1,6}(?:\s|$)/.test(raw.trim()) ? t : null;
+    if (heading === null) {
+      if (current >= 0) hasText[current] = true;
+      continue;
+    }
+    if (!/^#{1,2}(?:\s|$)/.test(heading)) continue; // a subheading stays in its part
+    const k = EVAL_PARTS.findIndex((p) => p.re.test(heading));
+    current = -1;
+    if (k === -1) continue;
+    const { heading: name } = EVAL_PARTS[k];
+    if (seen[k]) {
+      out.push({ line: n, message: `the part \`${name}\` is in the eval 2 times (first at line ${seen[k]})`, fix: `keep one \`${name}\` heading and put all its text under it.` });
+      continue;
+    }
+    seen[k] = n;
+    current = k;
+    if (k < last && !blamed.has(last)) {
+      blamed.add(last);
+      out.push({ line: seen[last], message: `the part \`${EVAL_PARTS[last].heading}\` is above a part that comes before it`, fix: "put the parts in this order: the prompt, the setup, the expected behaviors, what a failure looks like." });
+    }
+    last = Math.max(last, k);
+  }
+  EVAL_PARTS.forEach((p, k) => {
+    if (!seen[k]) out.push({ line: 1, message: `the eval has no \`${p.heading}\` part`, fix: `add a \`${p.heading}\` heading with its text.` });
+    else if (!hasText[k]) out.push({ line: seen[k], message: `the part \`${p.heading}\` has no text`, fix: "write the text of the part under its heading. A comment or a subheading is not text." });
+  });
+  return out;
+}
+
 // ---------- lint ----------
 
 export function lint(rootArg) {
@@ -181,9 +261,15 @@ export function lint(rootArg) {
       }
     }
   };
-  const checkModelNames = (file, lines) => {
+  // `meta` is the parsed frontmatter of a SKILL.md. Its name and description go to the agent and into agents/openai.yaml.
+  const checkModelNames = (file, lines, meta) => {
     for (const l of lines) {
-      if (l.inFrontmatter) continue;
+      if (l.inFrontmatter) {
+        const key = meta && l.t.match(/^(name|description):/)?.[1];
+        const m = key && meta[key]?.match(MODEL_NAME_RE);
+        if (m) add(file, l.n, "model-name", `the frontmatter \`${key}\` names the model \`${m[0]}\``, `remove the model name from the \`${key}\`, then run \`bun run gen:codex\`. A person picks the model.`);
+        continue;
+      }
       const m = l.t.match(MODEL_NAME_RE);
       if (m) add(file, l.n, "model-name", `skill text names the model \`${m[0]}\``, "remove the model name. A person picks the model.");
     }
@@ -351,7 +437,7 @@ export function lint(rootArg) {
 
     // Rule 3: Held by.
     checkHeldBy(file, lines);
-    checkModelNames(file, lines);
+    checkModelNames(file, lines, fm.data);
 
     // Rule 4: a typed workflow must not run another typed workflow.
     if (s.typed) {
@@ -427,7 +513,7 @@ export function lint(rootArg) {
       add(join(evalsDir, folder), 1, "evals-min", `skill \`${folder}\` has ${count} eval file(s) in evals/${folder}/ (at least ${MIN_EVALS})`, `add evals/${folder}/NN-name.md files until the skill has ${MIN_EVALS}.`);
     }
   }
-  // Rule 9: each eval file has the four parts in order. This covers every folder in evals/, also one with no skill.
+  // Rule 9: each eval file has the four parts once, in order, with text. This covers every folder in evals/, also one with no skill.
   const evalFolders = isDir(evalsDir) ? readdirSync(evalsDir, { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith(".")).map((e) => e.name).sort() : [];
   for (const folder of evalFolders) {
     for (const name of evalFiles(join(evalsDir, folder))) {
@@ -438,18 +524,7 @@ export function lint(rootArg) {
       } catch (err) {
         throw new LintError(`cannot read ${file}: ${err.message}`);
       }
-      const headings = scanLines(text, 0).filter((l) => !l.fence && /^##\s/.test(l.t));
-      let after = 0;
-      for (const part of EVAL_PARTS) {
-        const hit = headings.find((l) => l.n > after && part.re.test(l.t.trim()));
-        if (hit) {
-          after = hit.n;
-          continue;
-        }
-        const early = headings.find((l) => part.re.test(l.t.trim()));
-        if (early) add(file, early.n, "eval-parts", `the part \`${part.heading}\` is above a part that comes before it`, "put the parts in this order: the prompt, the setup, the expected behaviors, what a failure looks like.");
-        else add(file, 1, "eval-parts", `the eval has no \`${part.heading}\` part`, `add a \`${part.heading}\` heading with its text.`);
-      }
+      for (const p of evalPartProblems(text)) add(file, p.line, "eval-parts", p.message, p.fix);
     }
   }
 
