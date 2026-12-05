@@ -429,6 +429,19 @@ test("T13: the land-check exit table of REFERENCE.md has one row per EXIT value,
   for (const m of step8.matchAll(/^- Exit (\d+):/gm)) assert.ok(Object.values(landCheck.EXIT).includes(Number(m[1])), `${LAND_SKILL} (step 8) names exit ${m[1]}, and EXIT in ${LAND_CHECK} has no such code`);
 });
 
+test("T13: the text names each branch prefix that land-check.mjs refuses, in the rows of exit 13 and 30 and in step 1", () => {
+  const prefixes = [landCheck.EVIDENCE_PREFIX, landCheck.PROTOTYPE_PREFIX];
+  const rows = tableRows(section(read(LAND_REF), "## Exit codes of land-check.mjs", LAND_REF));
+  for (const code of [landCheck.EXIT.wrongBase, landCheck.EXIT.onDefault]) {
+    const row = rows.find((r) => codes(r[0]).includes(code));
+    assert.ok(row, `${LAND_REF} (Exit codes of land-check.mjs) has no row for exit ${code}`);
+    const named = ticks(col(row, "Gate", LAND_REF));
+    for (const p of prefixes) assert.ok(named.includes(p), `${LAND_REF} (exit ${code}, Gate column) does not name \`${p}\`, and ${LAND_CHECK} refuses it. Fix: add \`${p}\` to the row.`);
+  }
+  const step1 = proseTicks(section(read(LAND_SKILL), "## 1.", LAND_SKILL));
+  for (const p of prefixes) assert.ok(step1.includes(p), `${LAND_SKILL} (step 1) does not name \`${p}\` for exit 30, and ${LAND_CHECK} refuses it. Fix: add \`${p}\` to the exit 30 sentence.`);
+});
+
 test("T13: the gate state says who acts next: the user for open findings, and nobody in land for a failed acceptance check", () => {
   assert.equal(landCheck.gateState(landCheck.EXIT.reviewStale, false, "open-findings"), "needs-person");
   for (const rs of REVIEW_STATE_NAMES.filter((x) => x !== "open-findings" && x !== "fresh")) assert.equal(landCheck.gateState(landCheck.EXIT.reviewStale, false, rs), "fix", rs);
