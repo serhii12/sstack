@@ -17,6 +17,7 @@ import * as ticketsLint from "../../skills/tickets/scripts/tickets-lint.mjs";
 import * as landCheck from "../../skills/land/scripts/land-check.mjs";
 import * as landWait from "../../skills/land/scripts/land-wait.mjs";
 import * as landLib from "../../skills/land/scripts/land-lib.mjs";
+import * as adrLint from "../../skills/domain-memory/scripts/adr-lint.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const read = (rel) => readFileSync(join(ROOT, rel), "utf8");
@@ -545,16 +546,17 @@ test("T20: a planned fence names a path that the installer can copy: inside the 
   assert.ok(seen > 0, "the test found no planned fence with a path");
 });
 
-test("T19: the three files that list the forms of a decision record status agree", () => {
+test("T19: the files that list the forms of a decision record status agree with adr-lint.mjs", () => {
   const forms = (text) => [...text.matchAll(/\*\*Status:\*\* (proposed|accepted|superseded by NNNN)/g)].map((m) => m[1]);
   const table = forms(section(read("skills/domain-memory/ADR-FORMAT.md"), "## Status", "skills/domain-memory/ADR-FORMAT.md"));
   const ruleLine = read("skills/domain-memory/SKILL.md").split("\n").find((l) => l.includes("exactly one of these forms"));
   assert.ok(ruleLine, `skills/domain-memory/SKILL.md has no line with "exactly one of these forms". ${ANCHOR}`);
   const template = forms(read("templates/adr/0000-template.md"));
   assert.equal(table.length, 3, "skills/domain-memory/ADR-FORMAT.md (## Status) must list three status forms");
-  sameNames(forms(ruleLine), table, "skills/domain-memory/SKILL.md (status rule)", "skills/domain-memory/ADR-FORMAT.md (## Status)");
-  sameNames(template, table, "templates/adr/0000-template.md", "skills/domain-memory/ADR-FORMAT.md (## Status)");
+  sameNames(table, adrLint.STATUS_FORMS, "skills/domain-memory/ADR-FORMAT.md (## Status)", "STATUS_FORMS in skills/domain-memory/scripts/adr-lint.mjs");
+  sameNames(forms(ruleLine), adrLint.STATUS_FORMS, "skills/domain-memory/SKILL.md (status rule)", "STATUS_FORMS in skills/domain-memory/scripts/adr-lint.mjs");
+  sameNames(template, adrLint.STATUS_FORMS, "templates/adr/0000-template.md", "STATUS_FORMS in skills/domain-memory/scripts/adr-lint.mjs");
   const row = tableRows(read(MAP)).find((r) => r[0] === "Decision record");
   assert.ok(row, `${MAP} has no "Decision record" row`);
-  sameNames(ticks(col(row, "States", MAP)), table, `${MAP} (row "Decision record")`, "skills/domain-memory/ADR-FORMAT.md (## Status)");
+  sameNames(ticks(col(row, "States", MAP)), adrLint.STATUS_FORMS, `${MAP} (row "Decision record")`, "STATUS_FORMS in skills/domain-memory/scripts/adr-lint.mjs");
 });

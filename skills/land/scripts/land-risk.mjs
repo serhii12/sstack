@@ -35,11 +35,13 @@
 import { readFileSync, realpathSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { CONFIG_PATH, computeRisk, git, msg, parseConfigText } from "./land-lib.mjs";
+import { CONFIG_PATH, computeRisk, git, msg, parseConfigText, readConfig } from "./land-lib.mjs";
 
 const USAGE =
   "Usage: node .claude/skills/land/scripts/land-risk.mjs [--base <ref>] [--head <ref>] [--repo <dir>]\n" +
-  "       node .claude/skills/land/scripts/land-risk.mjs --paths <file|-> --config <file>";
+  "       node .claude/skills/land/scripts/land-risk.mjs --paths <file|-> --config <file>\n" +
+  "       node .claude/skills/land/scripts/land-risk.mjs --default-config\n" +
+  "       node .claude/skills/land/scripts/land-risk.mjs --check-config <file>";
 
 export class UsageError extends Error {}
 
@@ -124,11 +126,21 @@ function parseArgs(argv) {
     else if (a === "--repo") o.repo = val();
     else if (a === "--paths") o.paths = val();
     else if (a === "--config") o.config = val();
+    else if (a === "--default-config") o.defaultConfig = true;
+    else if (a === "--check-config") o.checkConfig = val();
     else if (a === "-h" || a === "--help") o.help = true;
     else throw new UsageError(msg(`unknown argument ${a}`, "use only the arguments in the usage line"));
   }
-  if ((o.paths === undefined) !== (o.config === undefined)) throw new UsageError(msg("--paths and --config go together", "pass both, or neither"));
-  if (o.paths !== undefined && (o.base || o.head)) throw new UsageError(msg("--paths cannot go with --base or --head", "pick one input"));
+  if (o.defaultConfig && (o.checkConfig !== undefined || o.paths !== undefined || o.config !== undefined || o.base || o.head)) {
+    throw new UsageError(msg("--default-config takes no other flags", "run with --default-config alone"));
+  }
+  if (o.checkConfig !== undefined && (o.paths !== undefined || o.config !== undefined || o.base || o.head)) {
+    throw new UsageError(msg("--check-config takes no other flags", "run with --check-config <file> alone"));
+  }
+  if (!o.defaultConfig && o.checkConfig === undefined) {
+    if ((o.paths === undefined) !== (o.config === undefined)) throw new UsageError(msg("--paths and --config go together", "pass both, or neither"));
+    if (o.paths !== undefined && (o.base || o.head)) throw new UsageError(msg("--paths cannot go with --base or --head", "pick one input"));
+  }
   return o;
 }
 
@@ -138,6 +150,19 @@ export function main(argv, { out = (s) => process.stdout.write(s + "\n"), err = 
     o = parseArgs(argv);
     if (o.help) {
       out(USAGE);
+      return 0;
+    }
+    if (o.defaultConfig) {
+      out(JSON.stringify(readConfig(null).config, null, 2));
+      return 0;
+    }
+    if (o.checkConfig !== undefined) {
+      const cfg = parseConfigText(readFileSync(o.checkConfig, "utf8"));
+      if (cfg.errors.length > 0) {
+        for (const e of cfg.errors) err(`land-risk: ${e}. Fix: correct ${o.checkConfig} and run --check-config again.`);
+        return 1;
+      }
+      out(`Valid risk config: ${o.checkConfig}`);
       return 0;
     }
     let result;

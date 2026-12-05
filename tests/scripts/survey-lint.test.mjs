@@ -399,3 +399,28 @@ test("cli: a symlink to the script still runs the checks", () => {
     assert.match(r.stdout, /field/);
   });
 });
+
+test("path and instructions: rejects excluded tooling folders, lockfiles, and instructions without quoted text", () => {
+  const base = mkdtempSync(join(tmpdir(), "survey-lint-excl-"));
+  try {
+    mkdirSync(join(base, ".claude", "skills"), { recursive: true });
+    mkdirSync(join(base, "src"), { recursive: true });
+    writeFileSync(join(base, ".claude", "skills", "a.md"), "# x\n");
+    writeFileSync(join(base, "package-lock.json"), "{}\n");
+    writeFileSync(join(base, "src", "app.mjs"), "export const x = 1;\n");
+
+    const skipHit = rules(checkReport(report([candidate(1, { files: "`.claude/skills/a.md`" })]), base), "path");
+    assert.equal(skipHit.length, 1);
+    assert.match(skipHit[0].message, /excluded folder/);
+
+    const lockHit = rules(checkReport(report([candidate(1, { files: "`package-lock.json`" })]), base), "path");
+    assert.equal(lockHit.length, 1);
+    assert.match(lockHit[0].message, /lockfile/);
+
+    const emptyIns = rules(checkReport(report([candidate(1, { files: "`src/app.mjs`" })], { instructions: "- `src/app.mjs:1`:" }), base), "instructions");
+    assert.equal(emptyIns.length, 1);
+    assert.match(emptyIns[0].message, /no quoted text/);
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
+});

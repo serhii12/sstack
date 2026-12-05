@@ -513,3 +513,10 @@ test("push: a prototype branch that was pushed to a remote passes", () => {
     }
   });
 });
+
+test("no-tests: a test file inside prototypes/<name>/ fails", () => {
+  inRepo({}, (root) => {
+    write(root, "prototypes/refund-states/logic.test.mjs", "test('x', () => {});\n");
+    assert.deepEqual(rules(check("refund-states", { cwd: root })), ["no-tests"]);
+  });
+});

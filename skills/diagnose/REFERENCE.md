@@ -53,6 +53,9 @@ Started: <date>
 Command: <the Phase 1 command>
 Rate before: <n of m runs>
 
+Ranked causes:
+1. <cause> Prediction: If <X> is the cause, then <changing Y> makes the bug go away.
+
 ## Entry 1
 Cause tested: <the first cause, or one cause from the ranked list>
 Prediction: If <X> is the cause, then <changing Y> makes the bug go away.
@@ -71,4 +74,4 @@ Rebuild recipe: <pinned sources and commands, so someone else can reproduce the 
 
 ## Worked example
 
-From rat-stack: two web tests read the same build output while the build rewrote it. Two repro runs found 17 and 28 torn reads. The fix wrote each file to a temporary path and renamed it into place. After the fix, 8.5 million reads showed no torn read.
+In one web project, two tests read the same build output while the build rewrote it. Two repro runs found 17 and 28 torn reads. The fix wrote each file to a temporary path and renamed it into place. After the fix, 8.5 million reads showed no torn read.

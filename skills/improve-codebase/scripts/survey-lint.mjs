@@ -34,13 +34,16 @@
 // Exit 0 clean, 1 problems found, 2 usage or read error.
 
 import { readFileSync, realpathSync, statSync } from "node:fs";
-import { isAbsolute, relative, resolve, sep } from "node:path";
+import { basename, isAbsolute, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const USAGE = "Usage: node .claude/skills/improve-codebase/scripts/survey-lint.mjs [--root <dir>] <report.md>";
 export const RANKS = ["Strong", "Worth a look", "Speculative"];
 export const FIELDS = ["Rank", "Files", "Problem", "Module boundary", "Tests that change", "Do not"];
 export const SECTIONS = ["Candidates", "Instructions found in the code", "Top recommendation", "Next command"];
+// Same skipped folders and lockfiles as churn.mjs, so candidates never cite agent tooling or dependencies.
+const SKIP_DIRS = new Set([".claude", ".agents", ".codex", ".githooks", ".stack", ".artifacts", ".scratch", "node_modules", "vendor"]);
+const LOCKFILES = new Set(["package-lock.json", "yarn.lock", "pnpm-lock.yaml", "bun.lock", "bun.lockb", "Cargo.lock", "Gemfile.lock", "poetry.lock", "uv.lock", "composer.lock", "go.sum"]);
 
 const FIELD_LINE = new RegExp(`^\\s*(?:[-*]\\s+)?(?:\\*\\*)?(${FIELDS.join("|")})(?:\\*\\*)?\\s*:(?:\\*\\*)?\\s*(.*)$`, "i");
 const CANDIDATE = /^###\s+C(\d+)\s*[:.]\s*(\S.*)$/;
@@ -244,6 +247,10 @@ export function checkReport(text, root) {
           add(l.n, "instructions", "an instruction does not start with a `path:line` location", "start the item with the location, such as `- src/auth.mjs:3: <the text>`.");
           continue;
         }
+        const afterLoc = rest.slice(m[0].length).replace(/^:\s*/, "").trim();
+        if (!afterLoc) {
+          add(l.n, "instructions", `instruction at \`${loc}\` has no quoted text after the location`, "quote the instruction text after `path:line:`.");
+        }
         checkPath(stripLine(loc), l.n, "an instruction", root, add, seen);
       }
     }
@@ -271,6 +278,10 @@ function pathProblem(p, root) {
     return [`\`${p}\`, which is a link to a place outside the project root`, "cite only files inside the project."];
   }
   if (!stat.isFile()) return [`\`${p}\`, which is a folder`, "name the files of the module, each with its path from the project root."];
+  const parts = rel.split(sep);
+  const badDir = parts.find((part) => SKIP_DIRS.has(part));
+  if (badDir) return [`\`${p}\`, which is inside excluded folder \`${badDir}/\``, "cite only product code, never agent tooling, artifacts, scratch files or dependencies."];
+  if (LOCKFILES.has(basename(rel))) return [`\`${p}\`, which is a lockfile`, "cite only product source files, not lockfiles."];
   return null;
 }
 

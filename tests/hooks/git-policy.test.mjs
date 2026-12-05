@@ -575,3 +575,36 @@ describe("git-policy: review fixes", () => {
     assert.equal(resolveDirs("/w", ["../a"]), "/a");
   });
 });
+
+describe("git-policy: forge CLI merge gate and prototype protection", () => {
+  it("blocks direct gh/glab merges, self-approval, protection edits, gh event listen, and prototype merges", () => {
+    assert.equal(check("gh pr merge 12 --squash").rule, "merge-gate");
+    assert.equal(check("gh pr merge 12 --admin").rule, "merge-gate");
+    assert.equal(check("gh pr merge 12 --auto").rule, "merge-gate");
+    assert.equal(check("bash -c 'gh pr merge 12 --squash'").rule, "merge-gate");
+    assert.equal(check("glab mr merge 4").rule, "merge-gate");
+    assert.equal(check("gh pr review 12 --approve").rule, "self-approve");
+    assert.equal(check("gh pr review 12 -a").rule, "self-approve");
+    assert.equal(check("gh api -X DELETE repos/acme/app/branches/main/protection").rule, "github-protection");
+    assert.equal(check("gh api repos/acme/app/rulesets -X POST").rule, "github-protection");
+    assert.equal(check("gh api -X PUT repos/acme/app/pulls/7/merge").rule, "github-protection");
+    assert.equal(check("gh api graphql -f query='mutation { resolveReviewThread(input:{}) { clientMutationId } }'").rule, "github-protection");
+    assert.equal(check("gh event listen").rule, "gh-listen");
+    assert.equal(check("git merge prototype/pricing").rule, "prototype-merge");
+    assert.equal(check("git cherry-pick origin/prototype/pricing").rule, "prototype-merge");
+    assert.equal(check("git rebase prototype/pricing").rule, "prototype-merge");
+    assert.equal(check("gh pr create --head prototype/pricing --title x").rule, "prototype-merge");
+    assert.equal(check("gh pr create --title x", "prototype/pricing").rule, "prototype-merge");
+  });
+
+  it("allows disabling auto-merge, normal gh reads/PR creation, and aborting merges", () => {
+    allows([
+      "gh pr merge 12 --disable-auto",
+      "gh pr view 12 --json state",
+      "gh pr review 12 --comment -b ok",
+      "gh api repos/acme/app/issues",
+      "gh pr create --head agent/fix-1 --title x",
+      "git merge --abort",
+    ]);
+  });
+});

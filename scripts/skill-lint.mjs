@@ -30,6 +30,10 @@ const REF_CONTENTS_LINE_LIMIT = 100;
 const REF_CONTENTS_TOP_LINES = 15;
 const REF_CONTENTS_RE = /^(?:#{2,3}\s+)?Contents\b/i;
 const INSTALLED_SKILL_RE = /(?:^|[\s"'=(])(\.(?:claude|agents)\/(skills\/[^\s"'`)|;&]+))/gm;
+const MODEL_NAME_RE = /\b(?:claude[- ]?(?:3|4|opus|sonnet|haiku)|gpt-[345]\w*|o[134]-mini|gemini[- ]?[1234]\w*|opus|sonnet|haiku)\b/gi;
+const AUTHOR_ARTIFACT_RE = /\b(?:Kody|Greptile|XState|Alchemy|Cloudflare|rat-stack|ratstack)\b/gi;
+const ROOT_SCRIPT_CMD_RE = /\bnode\s+scripts\/[^\s"'`)|;&]+\.mjs\b/;
+const MIN_EVALS_PER_SKILL = 3;
 // Files that a skill names because they live in the user's project, not here.
 const PROJECT_FILES = new Set(["AGENTS.md", "CLAUDE.md", "GLOSSARY.md", "GLOSSARY-MAP.md", "README.md", "CONTEXT.md"]);
 
@@ -168,7 +172,7 @@ export function lint(rootArg) {
       }
     }
   };
-  const checkInstalledSkillPointers = (file, lines, seen) => {
+    const checkInstalledSkillPointers = (file, lines, seen) => {
     for (const l of lines) {
       if (l.inFrontmatter) continue;
       const scanText = l.fence ? l.t : inlineCodeSpans(l.t).join("\n");
@@ -187,6 +191,23 @@ export function lint(rootArg) {
         if (!pathExists(join(root, target))) {
           add(file, l.n, "pointer", `path \`${raw}\` points to a file that does not exist`, `create ${target}, fix the path, or remove the pointer.`);
         }
+      }
+    }
+  };
+  const checkSkillProseInvariants = (file, lines) => {
+    for (const l of lines) {
+      if (l.fence || l.inFrontmatter) continue;
+      const prose = stripInlineCode(l.t);
+      MODEL_NAME_RE.lastIndex = 0;
+      for (const m of prose.matchAll(MODEL_NAME_RE)) {
+        add(file, l.n, "model-name", `skill text names model \`${m[0]}\``, "remove the model name. A human picks the model.");
+      }
+      AUTHOR_ARTIFACT_RE.lastIndex = 0;
+      for (const m of prose.matchAll(AUTHOR_ARTIFACT_RE)) {
+        add(file, l.n, "author-artifact", `skill text contains single-author leftover \`${m[0]}\``, "remove author-specific tool or repo names from shipped skill files.");
+      }
+      if (!prose.includes("Held by:") && ROOT_SCRIPT_CMD_RE.test(l.t)) {
+        add(file, l.n, "skill-script-location", "skill runs a repo-root `scripts/*.mjs` command", "move the script inside `skills/<name>/scripts/` because the installer copies only skill folders.");
       }
     }
   };
@@ -326,8 +347,9 @@ export function lint(rootArg) {
     }
     checkInstalledSkillPointers(file, lines, seen);
 
-    // Rule 3: Held by.
+    // Rule 3: Held by & prose invariants (no model names, no author artifacts, no root script commands).
     checkHeldBy(file, lines);
+    checkSkillProseInvariants(file, lines);
 
     // Rule 4: a typed workflow must not run another typed workflow.
     if (s.typed) {
@@ -354,9 +376,14 @@ export function lint(rootArg) {
   // Rule 2b, rule 3 and CONVENTIONS.md reference rules for the other .md files of a skill, in subfolders too.
   for (const folder of folders) {
     const skillDir = join(skillsDir, folder);
+    const skillEntry = skills.get(folder);
     for (const e of readdirSync(skillDir, { withFileTypes: true, recursive: true })) {
       const file = join(e.parentPath, e.name);
       if (!e.isFile() || !e.name.endsWith(".md") || file === join(skillDir, "SKILL.md")) continue;
+      const relInSkill = relative(skillDir, file).split(sep).join("/");
+      if (skillEntry && !skillEntry.text.includes(relInSkill)) {
+        add(file, 1, "ref-orphan", `reference file \`${relInSkill}\` is never linked from \`skills/${folder}/SKILL.md\``, `link to \`${relInSkill}\` from \`skills/${folder}/SKILL.md\` or delete the unused file.`);
+      }
       let text;
       try {
         text = readFileSync(file, "utf8");
@@ -371,6 +398,7 @@ export function lint(rootArg) {
         }
       }
       checkHeldBy(file, lines);
+      checkSkillProseInvariants(file, lines);
       const seen = new Set();
       checkInstalledSkillPointers(file, lines, seen);
       for (const l of lines) {
@@ -433,6 +461,30 @@ export function lint(rootArg) {
         if (!listed.has(folder)) {
           add(startFile, b + 1, "router", `skills/${folder}/ is not in the router block`, `add \`${folder} | ${skills.get(folder)?.typed ? "typed" : "agent"} | purpose\` between the markers.`);
         }
+      }
+    }
+    const notBuiltLine = start.text.split(/\r?\n/).findIndex((l) => /^\*\*Not built yet:\*\*/.test(l.trim()));
+    if (notBuiltLine !== -1) {
+      const raw = start.text.split(/\r?\n/)[notBuiltLine];
+      for (const span of inlineCodeSpans(raw)) {
+        const name = span.trim().replace(/^\//, "");
+        if (skills.has(name)) {
+          add(startFile, notBuiltLine + 1, "not-built-yet", `\`${name}\` is listed as "Not built yet" but \`skills/${name}/\` exists`, `remove \`${name}\` from the "Not built yet" line.`);
+        }
+      }
+    }
+  }
+
+  // Rule 8: when evals/ exists, every skill has at least MIN_EVALS_PER_SKILL eval files.
+  const evalsDir = join(root, "evals");
+  if (pathExists(evalsDir) && statSync(evalsDir).isDirectory()) {
+    for (const folder of folders) {
+      const dir = join(evalsDir, folder);
+      const count = pathExists(dir) && statSync(dir).isDirectory()
+        ? readdirSync(dir).filter((f) => /^\d\d-.+\.md$/.test(f)).length
+        : 0;
+      if (count < MIN_EVALS_PER_SKILL) {
+        add(join(skillsDir, folder, "SKILL.md"), 1, "eval-count", `skill \`${folder}\` has ${count} eval(s) in \`evals/${folder}/\` (minimum ${MIN_EVALS_PER_SKILL})`, `add at least ${MIN_EVALS_PER_SKILL} \`NN-name.md\` eval files under \`evals/${folder}/\`.`);
       }
     }
   }

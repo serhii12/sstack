@@ -626,3 +626,40 @@ test("ref-chain: reference files cannot link to other reference files, backlinks
   assert.equal(rules(trav, "pointer").length, 1);
   assert.match(rules(trav, "pointer")[0].message, /\.\./);
 });
+
+test("prose invariants: model names, author leftovers, orphan ref files, root script commands, not-built-yet clash, and eval count", () => {
+  const bad = run({
+    "skills/helper/SKILL.md": skillText({
+      name: "helper",
+      body: [
+        "Run Opus for hard tasks.",
+        "Copied from rat-stack setup.",
+        "Run `node scripts/install.mjs`.",
+      ].join("\n"),
+    }),
+    "skills/helper/ORPHAN.md": "# Orphan\n",
+    "skills/start/SKILL.md": skillText({
+      name: "start",
+      typed: true,
+      body: [
+        "<!-- skills:begin -->",
+        "start | typed | Sort",
+        "helper | agent | Help",
+        "<!-- skills:end -->",
+        "**Not built yet:** `helper`, `future-skill`.",
+      ].join("\n"),
+    }),
+    "evals/start/01-a.md": "# a\n",
+    "evals/start/02-b.md": "# b\n",
+    "evals/start/03-c.md": "# c\n",
+    "evals/helper/01-a.md": "# a\n",
+  });
+  assert.equal(rules(bad, "model-name").length, 1);
+  assert.equal(rules(bad, "author-artifact").length, 1);
+  assert.equal(rules(bad, "skill-script-location").length, 1);
+  assert.equal(rules(bad, "ref-orphan").length, 1);
+  assert.equal(rules(bad, "not-built-yet").length, 1);
+  const evalHits = rules(bad, "eval-count").map((h) => h.path);
+  assert.ok(evalHits.includes("skills/helper/SKILL.md"));
+  assert.ok(!evalHits.includes("skills/start/SKILL.md"));
+});
