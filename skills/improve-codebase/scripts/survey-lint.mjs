@@ -162,6 +162,8 @@ export function checkReport(text, root) {
     candidates.push({ id, n: l.n, title: m[2].trim() });
   }
 
+  // The last candidate with a valid rank. One variable keeps the check to one pass over the candidates.
+  let lastRanked = null;
   for (let i = 0; i < candidates.length; i++) {
     const c = candidates[i];
     const end = candidates[i + 1]?.n ?? candEnd;
@@ -192,11 +194,12 @@ export function checkReport(text, root) {
         add(rank.n, "rank", `the rank \`${value}\` of C${c.id} is not one of ${RANKS.join(", ")}`, "write `Rank: Strong`, `Rank: Worth a look` or `Rank: Speculative`.");
       } else {
         // The strongest candidates come first. RANKS lists the ranks from strong to weak.
-        const before = candidates.slice(0, i).findLast((x) => x.rankAt !== undefined);
+        const before = lastRanked;
         if (before && at < before.rankAt) {
           add(rank.n, "rank-order", `C${c.id} has the rank \`${RANKS[at]}\` and comes after C${before.id} with the rank \`${RANKS[before.rankAt]}\``, `move C${c.id} above C${before.id}. Put the strongest candidates first.`);
         }
         c.rankAt = at;
+        lastRanked = c;
       }
     }
     const filesField = fields.get("Files");
