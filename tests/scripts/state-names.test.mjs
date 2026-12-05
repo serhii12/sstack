@@ -228,11 +228,9 @@ test("T4, T5: the field lines of INDEX-FORMAT.md name the lists of evidence-chec
   sameNames(fieldValues("reviewer"), evidence.REVIEWERS, where("reviewer"), `REVIEWERS in ${EVIDENCE}`);
 });
 
-test("T6: start and the AGENTS.md template list the same task types, and each word of the note starts one type", () => {
+test("T6: each word of the note of start starts one task type of its table", () => {
   const start = read("skills/start/SKILL.md");
   const startTypes = tableRows(section(start, "## Task types", "skills/start/SKILL.md")).map((r) => r[0]);
-  const agentTypes = tableRows(section(read("templates/AGENTS.md"), "## Task types", "templates/AGENTS.md")).map((r) => r[0]);
-  sameNames(startTypes, agentTypes, "skills/start/SKILL.md (## Task types)", "templates/AGENTS.md (## Task types)");
   const note = /^Task type: <(.+)>$/m.exec(section(start, "## Handoff note", "skills/start/SKILL.md"));
   assert.ok(note, "skills/start/SKILL.md has no `Task type: <...>` line in the note template");
   const words = note[1].split("|").map((x) => x.trim().toLowerCase());

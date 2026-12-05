@@ -163,9 +163,9 @@ The retro skill reads this list and adds a row for each rule that it changes.
 
 | Rule | Written in | Held by | Changed |
 | --- | --- | --- | --- |
-| No commits or direct pushes to main or master | AGENTS.md rule 2 | .claude/hooks/guard-git.mjs (Claude Code), .codex/hooks/guard-git.mjs (Codex, after you trust it) | install |
-| No plain force push | AGENTS.md rule 3 | .claude/hooks/guard-git.mjs (Claude Code), .codex/hooks/guard-git.mjs (Codex, after you trust it) | install |
-| Never skip checks | AGENTS.md rule 4 | .claude/hooks/guard-git.mjs (Claude Code), .codex/hooks/guard-git.mjs (Codex, after you trust it), .githooks/prepare-commit-msg | install |
+| No commits or direct pushes to main or master | AGENTS.md rule 1 | .claude/hooks/guard-git.mjs (Claude Code), .codex/hooks/guard-git.mjs (Codex, after you trust it) | install |
+| No plain force push | AGENTS.md rule 2 | .claude/hooks/guard-git.mjs (Claude Code), .codex/hooks/guard-git.mjs (Codex, after you trust it) | install |
+| Never skip checks | AGENTS.md rule 3 | .claude/hooks/guard-git.mjs (Claude Code), .codex/hooks/guard-git.mjs (Codex, after you trust it), .githooks/prepare-commit-msg | install |
 | Every commit passes the project check | .githooks/prepare-commit-msg | .githooks/prepare-commit-msg, .stack/check (placeholder, no fence yet) | install |
 `;
 

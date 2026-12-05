@@ -29,7 +29,7 @@ Every rule in this project and what holds it. `No fence yet` means nothing enfor
 
 | Rule | Written in | Held by | Changed |
 | --- | --- | --- | --- |
-| No commits to main or master | AGENTS.md rule 2 | .claude/hooks/guard-git.mjs | <date> |
+| No commits to main or master | AGENTS.md rule 1 | .claude/hooks/guard-git.mjs | <date> |
 | Flag a function that mixes parsing and I/O | CODING_STANDARDS.md | No fence yet (reviewer) | <date>, retro of <session> |
 ```
 

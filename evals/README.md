@@ -12,14 +12,7 @@ An eval is a test case for a skill. One file holds one eval. People read the pro
 
 ## Parts of an eval file
 
-Write each part in this order.
-
-1. `# Eval <skill>/<NN>: <title>` heading.
-2. `## Prompt` (or `## User prompt`). The text the user types.
-3. `## Setup`. What the repo holds before the run.
-4. `## Expected behaviors`. A checklist.
-5. `## Failure looks like`. What a bad run does.
-6. `## Checks`. The machine-readable block. It is optional.
+`bun run lint:skills` checks that each eval has four parts in this order: the prompt, the setup, the expected behaviors, and what a failure looks like. The first line is `# Eval <skill>/<NN>: <title>`. The `## Checks` block is optional.
 
 An eval with no `## Checks` block is "manual only". The runner lists it and does not count it as a pass. A person reads the transcript and marks each expected behavior.
 
