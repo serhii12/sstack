@@ -133,5 +133,5 @@ After the user confirms, do these steps:
 
 1. Reply with `Status: CONFIRMED by the user` and the summary title.
 2. Change each `proposed` decision record from this grill to `accepted`, as domain-memory says.
-3. Say what you propose to do next. Then wait. If a workflow started this grill, return to that workflow. Keep this conversation. The next step needs what you both said here.
+3. Say what you propose to do next. If the change needs a spec, tell the user to type `/spec` next, in this session. `spec` is a typed skill, so do not start it yourself. Then wait. If a workflow started this grill, return to that workflow. Keep this conversation. The next step needs what you both said here.
 No fence yet

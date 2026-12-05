@@ -147,7 +147,7 @@ node scripts/install.mjs --dry-run /path/to/project
 node scripts/install.mjs /path/to/project
 ```
 
-Use `--tool claude`, `--tool codex` or `--tool both` to choose the agent tool. The default is `claude`. With `codex`, the installer copies the skills to `.agents/skills/`, the folder that Codex reads. In that copy, it changes each `.claude/skills/` path to `.agents/skills/`. It copies the git guard to `.codex/hooks/` and its hook entry to `.codex/hooks.json`. Codex runs that hook only after you trust the project and the hook `sstack git guard` in `/hooks`. Codex gets no `.claude/` folder and no `CLAUDE.md` link. For Codex, the installer prints no permission rules and writes no `.codex/config.toml`. `docs/agents/permissions.md` lists the commands. With `both`, the installer does the two, and the Claude Code deny rules also name the `.codex/` guard files. The steps below are for `claude`.
+Use `--tool claude`, `--tool codex` or `--tool both` to choose the agent tool. The default is `claude`. With `codex`, the installer copies the skills to `.agents/skills/`, the folder that Codex reads. In that copy, it changes each `.claude/skills/` path to `.agents/skills/`. It also changes a typed command in a code span, such as `/spec`, to `$spec`, because a Codex user types `$name`. It copies the git guard to `.codex/hooks/` and its hook entry to `.codex/hooks.json`. Codex runs that hook only after you trust the project and the hook `sstack git guard` in `/hooks`. Codex gets no `.claude/` folder and no `CLAUDE.md` link. For Codex, the installer prints no permission rules and writes no `.codex/config.toml`. `docs/agents/permissions.md` lists the commands. With `both`, the installer does the two, and the Claude Code deny rules also name the `.codex/` guard files. The steps below are for `claude`.
 
 The installer does these steps:
 
@@ -167,8 +167,9 @@ After the install, the installer prints the next steps. It prints only the steps
 3. Put the fast checks of your project in `.stack/check`: lint, format and typecheck. The agent cannot edit that file. Until you do, no commit runs a check, and every commit gets a warning. Each commit waits for that file, so keep its run time to a few seconds. Run the tests in CI. The merge gate blocks a pull request until its CI checks pass. On an empty repo, the first ticket adds the check commands. Put the fast ones in `.stack/check` after that ticket.
 4. Type `/setup` once to choose the issue tracker.
 5. Commit the new files. Get them into the default branch on `origin` with a pull request or a push by a person. `/build` makes each task branch from that branch. If the stack is not there, the build has no `AGENTS.md`, no skills, no git hook and no check.
-6. For Codex only: trust the project, then trust the hook `sstack git guard` in `/hooks`. Until then, Codex skips the guard with no warning. In Codex, type `$name` where these steps say `/name`.
-7. Type `/start` and say what you want done.
+6. Turn on branch protection for the default branch on the git host. The git guard checks only the agent, not a person or a tool with no guard. Type `/setup` and ask for branch protection.
+7. For Codex only: trust the project, then trust the hook `sstack git guard` in `/hooks`. Until then, Codex skips the guard with no warning. In Codex, type `$name` where these steps say `/name`.
+8. Type `/start` and say what you want done.
 
 ## Check the stack
 

@@ -241,6 +241,30 @@ test("T6: each word of the note of start starts one task type of its table", () 
   }
 });
 
+const TEMPLATE = "templates/AGENTS.md";
+/** True when the frontmatter of skills/<name>/SKILL.md sets disable-model-invocation: true. */
+const isTyped = (name) => /^disable-model-invocation:\s*true\s*$/m.test(read(`skills/${name}/SKILL.md`).split("\n---")[0]);
+// The skills that start a path of work. The command list of the template must name each one.
+const ENTRY_SKILLS = ["start", "setup", "grill", "spec", "tickets", "build", "diagnose", "peer-review", "land", "triage"];
+
+test("T6: each command in the list of the AGENTS.md template is a skill, typed or agent as the list says, and each entry skill is there", () => {
+  const body = section(read(TEMPLATE), "## Commands", TEMPLATE);
+  assert.match(body, /^The mark \(agent\) shows an agent skill\./m, `${TEMPLATE} (## Commands) does not say what the mark (agent) means. ${ANCHOR}`);
+  const folders = readdirSync(join(ROOT, "skills"));
+  const named = new Set();
+  for (const line of body.split("\n").filter((l) => l.startsWith("- "))) {
+    for (const m of line.matchAll(/`\/([a-z][a-z-]*)`( \(agent\))?/g)) {
+      const [, name, mark] = m;
+      named.add(name);
+      assert.ok(folders.includes(name), `${TEMPLATE} (## Commands) names /${name}, and skills/${name}/ does not exist. Fix: name a real skill.`);
+      const typed = isTyped(name);
+      assert.equal(!mark, typed, `${TEMPLATE} (## Commands) shows /${name} ${mark ? "with" : "without"} the mark (agent), and skills/${name}/SKILL.md is ${typed ? "a typed" : "an agent"} skill. Fix: ${typed ? "remove" : "add"} the mark.`);
+    }
+  }
+  const missing = ENTRY_SKILLS.filter((n) => !named.has(n));
+  assert.deepEqual(missing, [], `${TEMPLATE} (## Commands) does not name ${list(missing)}. Fix: add a line for each one.`);
+});
+
 // ---------------------------------------------------------------------------
 // Triage
 // ---------------------------------------------------------------------------

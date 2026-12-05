@@ -8,7 +8,7 @@ import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, 
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { install, InstallUsageError } from "../../scripts/install.mjs";
+import { codexText, install, InstallUsageError } from "../../scripts/install.mjs";
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "scripts", "install.mjs");
 const CODEX_HOOKS = readFileSync(join(dirname(SCRIPT), "..", "templates", "codex-hooks.json"), "utf8");
@@ -117,6 +117,96 @@ test("--tool both: both skill trees, CLAUDE.md and the Claude settings, and only
     assert.equal(readFileSync(join(target, ".claude/skills/grill/SKILL.md"), "utf8"), SKILL_TEXT);
     assert.doesNotMatch(readFileSync(join(target, ".agents/skills/grill/SKILL.md"), "utf8"), /\.claude\//);
   });
+});
+
+// ---- a typed command: Codex starts a skill with $name, Claude Code with /name ----
+// Codex CLI 0.174.0, skill-creator references/openai_yaml.md: a skill with allow_implicit_invocation: false
+// "can still be invoked explicitly via `$skill`".
+
+const TYPED_SKILL = "---\nname: spec\ndescription: Writes a spec.\ndisable-model-invocation: true\n---\n\n# Spec\n";
+// Each near miss must stay as it is: a path, a URL, the temp folder, an agent skill, a word that is no skill, a longer name.
+const NEAR_MISS = [
+  "Read `skills/spec/SKILL.md` and `.claude/skills/spec/REFERENCE.md`.",
+  "See https://example.com/spec and `https://example.com/spec`.",
+  "Write it to `/tmp` or `/tmp/sstack/spec-x.md`.",
+  "The user can type `/grill` first.",
+  "Some tools have their own `/ship` and `/review` commands.",
+  "Do not confuse `/specs`, `/spec-x` or `/spec/x` with the command.",
+  "Type /spec with no backticks.",
+].join("\n");
+const COMMANDS = "Next, type `/spec`. Or type `/spec <feature>` or `/spec 12 again`.\n";
+const COMMANDS_CODEX = "Next, type `$spec`. Or type `$spec <feature>` or `$spec 12 again`.\n";
+const SCRIPT_MESSAGE = 'const FIX = `copy it into a task branch with \\`/spec\\`, with tests`;\n';
+const SCRIPT_MESSAGE_CODEX = 'const FIX = `copy it into a task branch with \\`$spec\\`, with tests`;\n';
+
+function withTypedSkill(fn) {
+  withDirs((source, target) => {
+    write(source, "skills/spec/SKILL.md", TYPED_SKILL + COMMANDS + NEAR_MISS + "\n");
+    write(source, "skills/spec/scripts/fix.mjs", SCRIPT_MESSAGE);
+    write(source, "skills/grill/SKILL.md", "---\nname: grill\ndescription: Grills.\n---\n\n" + COMMANDS + NEAR_MISS + "\n");
+    write(source, "templates/AGENTS.md", COMMANDS);
+    fn(source, target);
+  });
+}
+
+test("codexText: a backticked /name of a typed skill becomes $name, with or without arguments, and every near miss stays", () => {
+  assert.equal(codexText(COMMANDS, ["spec"]), COMMANDS_CODEX);
+  assert.equal(codexText(SCRIPT_MESSAGE, ["spec"]), SCRIPT_MESSAGE_CODEX);
+  assert.equal(codexText(NEAR_MISS, ["spec"]), NEAR_MISS.replaceAll(".claude/skills/", ".agents/skills/"));
+  assert.equal(codexText(COMMANDS, []), COMMANDS, "with no typed skill, only the path changes");
+  assert.equal(codexText(COMMANDS), COMMANDS);
+});
+
+test("--tool codex: the skills say `$spec` for a typed skill, keep `/grill` for an agent skill, and AGENTS.md is not changed", () => {
+  withTypedSkill((source, target) => {
+    install({ source, target, tool: "codex", log: quiet, claudeVersion: () => null });
+    const spec = readFileSync(join(target, ".agents/skills/spec/SKILL.md"), "utf8");
+    assert.ok(spec.includes(COMMANDS_CODEX), "the typed commands become $spec");
+    assert.ok(spec.includes(NEAR_MISS.replaceAll(".claude/skills/", ".agents/skills/")), "the near misses stay");
+    const grill = readFileSync(join(target, ".agents/skills/grill/SKILL.md"), "utf8");
+    assert.ok(grill.includes(COMMANDS_CODEX), "another skill that names /spec says $spec too");
+    assert.match(grill, /`\/grill` first/, "an agent skill keeps /name");
+    assert.equal(readFileSync(join(target, ".agents/skills/spec/scripts/fix.mjs"), "utf8"), SCRIPT_MESSAGE_CODEX);
+    assert.equal(readFileSync(join(target, "AGENTS.md"), "utf8"), COMMANDS, "AGENTS.md serves both tools, so it keeps /name");
+  });
+});
+
+test("--tool claude and --tool both: the Claude Code copy keeps /name", () => {
+  for (const tool of ["claude", "both"]) {
+    withTypedSkill((source, target) => {
+      install({ source, target, tool, log: quiet, claudeVersion: () => null });
+      assert.equal(readFileSync(join(target, ".claude/skills/spec/SKILL.md"), "utf8"), TYPED_SKILL + COMMANDS + NEAR_MISS + "\n", tool);
+      assert.equal(readFileSync(join(target, ".claude/skills/spec/scripts/fix.mjs"), "utf8"), SCRIPT_MESSAGE, tool);
+      if (tool === "both") assert.ok(readFileSync(join(target, ".agents/skills/spec/SKILL.md"), "utf8").includes(COMMANDS_CODEX), "both: the Codex copy says $spec");
+    });
+  }
+});
+
+test("--tool codex with the real stack: no skill file says a backticked /name of a typed skill, and each changed script still parses", () => {
+  const repo = join(dirname(SCRIPT), "..");
+  const target = mkdtempSync(join(tmpdir(), "install-codex-real-"));
+  try {
+    mkdirSync(join(target, ".git"));
+    install({ target, tool: "codex", log: quiet, claudeVersion: () => null });
+    const typed = readdirSync(join(repo, "skills")).filter((n) => /^disable-model-invocation: true$/m.test(readFileSync(join(repo, "skills", n, "SKILL.md"), "utf8").split("\n---")[0]));
+    assert.ok(typed.includes("spec") && typed.includes("land") && !typed.includes("grill"), `typed skills: ${typed.join(", ")}`);
+    const left = new RegExp(`\`/(?:${typed.join("|")})[\` \\\\]`);
+    let changed = 0;
+    for (const rel of listAll(join(target, ".agents/skills"))) {
+      if (!/\.(md|mjs)$/.test(rel)) continue;
+      const text = readFileSync(join(target, ".agents/skills", rel), "utf8");
+      assert.doesNotMatch(text, left, `.agents/skills/${rel}`);
+      if (!rel.endsWith(".mjs") || text === readFileSync(join(repo, "skills", rel), "utf8").replaceAll(".claude/skills/", ".agents/skills/")) continue;
+      changed++;
+      // node, not process.execPath: under bun test, `bun --check` runs the script.
+      const r = spawnSync("node", ["--check", join(target, ".agents/skills", rel)], { encoding: "utf8" });
+      assert.equal(r.status, 0, `.agents/skills/${rel} does not parse after the rewrite: ${r.stderr}`);
+    }
+    assert.ok(changed > 0, "the test checked no changed script");
+    assert.match(readFileSync(join(target, ".agents/skills/spec/SKILL.md"), "utf8"), /`\$tickets`/);
+  } finally {
+    rmSync(target, { recursive: true, force: true });
+  }
 });
 
 test("no --tool means claude: nothing goes to .agents/ or .codex/", () => {

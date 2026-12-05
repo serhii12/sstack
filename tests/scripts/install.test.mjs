@@ -5,7 +5,7 @@ import { chmodSync, existsSync, lstatSync, mkdtempSync, mkdirSync, readFileSync,
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ALLOW_RULES, ensureGitignore, GITIGNORE_HEADER, GITIGNORE_RULES, install, InstallRefusal, isOlderVersion, lookupClaudeVersion, NEVER_ALLOW, permissionLines, permissionRules, STARTER_PERMISSIONS } from "../../scripts/install.mjs";
+import { ALLOW_RULES, ensureGitignore, GITIGNORE_HEADER, GITIGNORE_RULES, install, InstallRefusal, isOlderVersion, lookupClaudeVersion, NEVER_ALLOW, permissionLines, permissionRules, STARTER_ENFORCEMENT, STARTER_PERMISSIONS } from "../../scripts/install.mjs";
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "scripts", "install.mjs");
 
@@ -526,6 +526,82 @@ test("this repo: CLAUDE.md is a relative symlink to AGENTS.md, and templates/ ha
 });
 
 // Codex run r3: the old line "read .claude/skills/<name>/SKILL.md" made Codex open a typed skill that the user did not name.
+test("templates/AGENTS.md: the typed command line maps /name to $name in Codex, names both skill files and forbids a typed skill the user did not name", () => {
+  const text = readFileSync(join(REPO, "templates", "AGENTS.md"), "utf8");
+  const line = text.split("\n").find((l) => l.startsWith("A typed command is a skill that only the user starts."));
+  assert.ok(line, 'templates/AGENTS.md has no line that starts with "A typed command is a skill that only the user starts." Fix: put the typed command line back under ## Commands.');
+  assert.match(line, /In Codex, the user types `\$<name>` in place of `\/<name>`\./);
+  assert.match(line, /`\.claude\/skills\/<name>\/SKILL\.md` \(Claude Code\)/);
+  assert.match(line, /`\.agents\/skills\/<name>\/SKILL\.md` \(Codex\)/);
+  assert.match(line, /Do not open a typed skill that the user did not name\./);
+  assert.doesNotMatch(text, /cannot run a typed command, read/, "the old line is gone");
+});
+
+// peer-review tells the agent that AGENTS.md names the subagent depth setting. Repo rule 2 keeps the tool name out of the skill.
+test("templates/AGENTS.md: the pointer of peer-review to the subagent depth setting resolves", () => {
+  const peer = readFileSync(join(REPO, "skills", "peer-review", "SKILL.md"), "utf8");
+  assert.match(peer, /If your agent tool has this setting, `AGENTS\.md` names it in the section for that tool\./, "skills/peer-review/SKILL.md no longer points to AGENTS.md for the depth setting. If you removed the pointer on purpose, remove this test too.");
+  const text = readFileSync(join(REPO, "templates", "AGENTS.md"), "utf8");
+  const at = text.indexOf("\n## Agent tool settings\n");
+  assert.ok(at !== -1, "templates/AGENTS.md has no ## Agent tool settings section. Fix: put it back, with one line for each agent tool.");
+  const section = text.slice(at + 1).split(/\n(?=## )/)[0];
+  assert.match(section, /^- Claude Code: `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH=1` turns off nested subagents\./m, "templates/AGENTS.md (## Agent tool settings) does not name CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH for Claude Code. Fix: put the line back.");
+});
+
+// A rule number in another file goes stale when a rule is added to the template. Each key phrase names one standing rule.
+const RULE_KEYS = [
+  { ref: /main or master/, rule: /^Never commit or push directly to `main` or `master`\./ },
+  { ref: /force push/i, rule: /^Never use a plain force push/ },
+  { ref: /skip checks/i, rule: /^Never skip checks\./ },
+  { ref: /prototype/i, rule: /^Never merge a `prototype\/` branch\./ },
+  { ref: /real result/i, rule: /^Report the real result\./ },
+  { ref: /one branch for each task/i, rule: /^Use one branch for each task\./ },
+];
+
+function standingRules() {
+  const text = readFileSync(join(REPO, "templates", "AGENTS.md"), "utf8");
+  const at = text.indexOf("\n## Standing rules\n");
+  assert.ok(at !== -1, "templates/AGENTS.md has no ## Standing rules section");
+  const body = text.slice(at + 1).split(/\n(?=## )/)[0];
+  const rules = [...body.matchAll(/^(\d+)\. (.+)$/gm)];
+  rules.forEach((m, i) => assert.equal(Number(m[1]), i + 1, `templates/AGENTS.md: standing rule ${i + 1} has the number ${m[1]}`));
+  return rules.map((m) => m[2]);
+}
+
+/** Each line of the skills and of the starter docs that names "AGENTS.md rule N". */
+function ruleReferences() {
+  const out = STARTER_ENFORCEMENT.split("\n").map((line) => ({ file: "scripts/install.mjs (STARTER_ENFORCEMENT)", line }));
+  const skills = join(REPO, "skills");
+  for (const rel of readdirSync(skills, { recursive: true })) {
+    if (!/\.(md|mjs)$/.test(rel)) continue;
+    for (const line of readFileSync(join(skills, rel), "utf8").split("\n")) out.push({ file: `skills/${rel}`, line });
+  }
+  return out.flatMap(({ file, line }) => [...line.matchAll(/AGENTS\.md rule (\d+)/g)].map((m) => ({ file, line, n: Number(m[1]) })));
+}
+
+test("templates/AGENTS.md: each \"AGENTS.md rule N\" in the starter docs and the skills names the Nth standing rule", () => {
+  const rules = standingRules();
+  const refs = ruleReferences();
+  assert.ok(refs.some((r) => r.file.startsWith("scripts/")) && refs.some((r) => r.file === "skills/retro/REFERENCE.md"), "the test found no rule number in STARTER_ENFORCEMENT or in skills/retro/REFERENCE.md");
+  for (const { file, line, n } of refs) {
+    const keys = RULE_KEYS.filter((k) => k.ref.test(line));
+    assert.equal(keys.length, 1, `${file}: the line "${line.trim()}" must name exactly one key phrase of the test. Fix: name the rule as its key phrase in RULE_KEYS of tests/scripts/install.test.mjs does.`);
+    const rule = rules[n - 1] ?? "(no such rule)";
+    assert.match(rule, keys[0].rule, `${file}: "${line.trim()}" names AGENTS.md rule ${n}, and rule ${n} of templates/AGENTS.md is "${rule.slice(0, 70)}". Fix: use the number of the rule in templates/AGENTS.md.`);
+  }
+});
+
+test("templates/AGENTS.md: the hard rules that the last rule names are the rules that protect the repo", () => {
+  const rules = standingRules();
+  const last = rules.at(-1);
+  const range = /Rules (\d+) to (\d+) stay hard/.exec(last);
+  assert.ok(range, `templates/AGENTS.md: the last standing rule names no "Rules N to M stay hard". It is "${last.slice(0, 70)}"`);
+  const hard = rules.slice(Number(range[1]) - 1, Number(range[2]));
+  const want = RULE_KEYS.filter((k) => !/one branch/.test(k.ref.source)).map((k) => k.rule);
+  assert.equal(hard.length, want.length, `templates/AGENTS.md: "Rules ${range[1]} to ${range[2]} stay hard" covers ${hard.length} rules, and ${want.length} rules protect the repo`);
+  for (const w of want) assert.ok(hard.some((r) => w.test(r)), `templates/AGENTS.md: "Rules ${range[1]} to ${range[2]} stay hard" leaves out the rule ${w}`);
+});
+
 test("CLAUDE.md: a missing CLAUDE.md becomes a relative symlink to AGENTS.md", () => {
   withDirs((source, target) => {
     const out = [];
@@ -898,7 +974,7 @@ test("ensureGitignore: works alone on a folder", () => {
 
 const stepsOf = (out) => out.slice(out.findIndex((l) => l.startsWith("Next steps")));
 
-test("next steps: an empty repo with no origin hears about AGENTS.md, the missing check, /setup, the remote and /start", () => {
+test("next steps: an empty repo with no origin hears about AGENTS.md, the missing check, /setup, the remote, branch protection and /start", () => {
   const source = makeSource();
   const target = mkdtempSync(join(tmpdir(), "install-next-"));
   try {
@@ -914,8 +990,9 @@ test("next steps: an empty repo with no origin hears about AGENTS.md, the missin
     assert.match(steps[3], /^3\. Type \/setup once/);
     assert.match(steps[4], /^4\. This repo has no origin remote\. \/build makes each task branch from the default branch of origin\. Add a remote, then commit the new files and push them to that branch\.$/);
     assert.doesNotMatch(steps.join("\n"), /origin\/main/, "the default branch can have another name");
-    assert.match(steps[5], /^5\. Then type \/start/);
-    assert.equal(steps.length, 6);
+    assert.match(steps[5], /^5\. Turn on branch protection for the default branch on the git host\. The git guard checks only the agent, not a person or a tool with no guard\. Type \/setup and ask for branch protection\.$/);
+    assert.match(steps[6], /^6\. Then type \/start/);
+    assert.equal(steps.length, 7);
   } finally {
     rmSync(source, { recursive: true, force: true });
     rmSync(target, { recursive: true, force: true });
@@ -939,13 +1016,14 @@ test("next steps: a repo with an origin and a package.json is told to fill .stac
   });
 });
 
-test("next steps: a repo that already has a tracker doc and a real check is not told to run /setup or to fill .stack/check", () => {
+test("next steps: a repo that already has a tracker doc and a real check is not told to choose a tracker or to fill .stack/check", () => {
   withGitTarget((source, target) => {
     write(target, "docs/agents/tracker.md", "# Tracker\n");
     write(target, ".stack/check", "#!/bin/sh\nexec npm test\n", 0o755);
     const text = install({ source, target, log: quiet, claudeVersion: () => null }).nextSteps.join("\n");
-    assert.doesNotMatch(text, /\/setup/);
+    assert.doesNotMatch(text, /Type \/setup once/);
     assert.doesNotMatch(text, /\.stack\/check/);
+    assert.match(text, /Turn on branch protection for the default branch on the git host\./, "every install names branch protection");
     assert.match(text, /Then type \/start/);
   });
 });
