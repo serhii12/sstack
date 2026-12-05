@@ -41,17 +41,4 @@ Covered by a text file: none
 
 For a before and after pair, write which image is `before` and which is `after`, and add the words "The check passes only if the after image shows it and the before image does not."
 
-## Use the reply
-
-1. Save the whole reply, word for word, to `.artifacts/<task>/evidence/reviews/<name>.md`. Do not fix it or shorten it.
-2. Copy each verdict into the index as `matches`, `does-not-match` or `cannot-tell`. The script reads your copy and the saved reply and compares them.
-3. Read the "Also" lines. A report of personal data means that you must not share the images. Delete them, and mark the check `untested` with that reason.
-4. If the reply has no block for a check, start a new reviewer for that check.
-
-## When subagents are not available
-
-Tell the user. Open the images yourself, so that you see their pixels. Write the same blocks into the reply file, and set `reviewer` to `same-context` in the index. Say in the report that the review is weaker, because you carry the reasoning of the author. Suggest a new `/prove` run from a fresh session.
-
-## What this review cannot do
-
-A reviewer can be wrong. It can miss a small defect, and it can be too kind. The script makes the review harder to fake, and it does not make it true. A person must open the images before a change that matters ships.
+Save the full reply verbatim to `.artifacts/<task>/evidence/reviews/<name>.md` and follow step 5 of [SKILL.md](SKILL.md).

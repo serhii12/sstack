@@ -93,11 +93,11 @@ Add one line to the reviewer standards: CODING_STANDARDS.md at the repo root, or
 
 ## Updating the enforcement list
 
-Add or change one row in `docs/agents/enforcement.md` for every rule that this retro touched. The row says what holds the rule now. Keep the format of the file. If the file does not exist, create it, and `docs/agents/` too, with the format in [REFERENCE.md](REFERENCE.md). The agent can write this file. The stack repo itself keeps its own list at `.stack/enforcement.md`. Leave that one alone.
+Add or change one row in `docs/agents/enforcement.md` for every rule that this retro touched. The row says what holds the rule now. Keep the format of the file. If the file does not exist, create it, and `docs/agents/` too, with the format in [REFERENCE.md](REFERENCE.md). The agent can write this file.
 
 The settings template denies agent edits under `.stack/`, `.githooks/`, `.claude/hooks/` and to the `.claude/` settings files. This stops an agent from weakening its own fences. Held by: templates/claude-settings.json (Edit deny rules), hooks/guard-git.mjs (shell writes)
 
-If a change needs one of those paths, do not use a shell command to get around the deny rule. Show the user the exact text. Ask the user to apply it. No fence yet
+If a change needs one of those paths, show the user the exact text and ask the user to apply it. Shell writes to those paths are blocked. Held by: hooks/guard-git.mjs
 
 ## Report and next command
 
@@ -105,4 +105,4 @@ List each approved item. Give the files written and the failing run that you saw
 
 Tell the user to type `/peer-review` next and to commit its review file. Then `/land` pushes the branch, opens the pull request and merges it through the merge gate. `/land` stops when the branch has no review file. If the user declined every item, there is no next command.
 
-`retro` never runs another typed skill. It tells the user the next command to type. No fence yet
+`retro` never runs another typed skill. It tells the user the next command to type. Held by: scripts/skill-lint.mjs

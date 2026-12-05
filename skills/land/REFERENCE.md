@@ -1,6 +1,6 @@
 # land reference
 
-Contents: Exit codes of land-check.mjs. Exit codes of land-wait.mjs. Exit codes of land-evidence.mjs. States of a land run. The risk config. The starter config. The fences. The checks. Approval of a high risk. The evidence branch. Without gh. GitHub rules that a person must switch on. What the scripts cannot see.
+Contents: Exit codes of land-check.mjs. Exit codes of land-wait.mjs. Exit codes of land-evidence.mjs. States of a land run. The risk config. Without gh. GitHub rules that a person must switch on. What the scripts cannot see.
 
 If a script exits with a code that `SKILL.md` does not name, read this file. If you set up a repo, or if `gh` does not work, read it too.
 
@@ -94,83 +94,9 @@ The scripts hold these tables: `GATE_STATES`, `REVIEW_STATES` and `MERGE_PHASES`
 
 ## The risk config
 
-A person writes `.stack/risk.json` on the default branch. The scripts read it from the default branch only. A change to it in a pull request has no effect on that pull request, and the change itself is high risk.
+A person writes `.stack/risk.json` on the default branch. The scripts read it from the default branch only. Run `node .claude/skills/land/scripts/land-risk.mjs --default-config` to print the default config, and `--check-config <file>` to check edits.
 
-- A path gets the first level that matches, in the order `high`, `medium`, `low`. A path that matches no glob is medium.
-- `high` and `medium` globs ignore case. `low` globs need the exact case.
-- Only a high risk needs a person. Low and medium merge when the other gates pass.
-- If the file does not exist, the starter config below applies. The scripts say so in one line.
-- Each level that the file names replaces the default list of that level. A level that the file does not name keeps its default list. Write `"high": []` to clear the default high list.
-- `requiredChecks` holds the check name and the app slug of each required check. Add `appId` to pin the app by its number. The GitHub Actions app has the slug `github-actions`.
-- `notHuman` lists accounts of people that automation uses. Their approvals do not count.
-- An error in the file stops the gate with exit 14: bad JSON, a wrong type or a key that the scripts do not know. A person fixes the file.
-
-## The starter config
-
-This is the default config. Copy it to `.stack/risk.json` and change it for the project.
-
-```json
-{
-  "levels": {
-    "high": [
-      "**/AGENTS.md", "**/CLAUDE.md", "**/GEMINI.md", "**/.mcp.json", "**/.cursorrules",
-      "**/.codex/**", "**/.gemini/**", "**/.cursor/**", "docs/agents/**", ".github/**",
-      "**/.gitmodules", "**/.envrc", "lefthook.yml", "lefthook.yaml", ".lefthook.yml", ".lefthook.yaml", ".pre-commit-config.yaml",
-      "**/package.json", "**/package-lock.json", "**/npm-shrinkwrap.json", "**/yarn.lock", "**/pnpm-lock.yaml", "**/pnpm-workspace.yaml", "**/bun.lock", "**/bun.lockb", "**/bunfig.toml", "**/.npmrc", "**/.yarnrc", "**/.yarnrc.yml", "**/.pnpmfile.cjs", "**/deno.json", "**/deno.jsonc", "**/deno.lock",
-      "**/Pipfile", "**/Pipfile.lock", "**/pyproject.toml", "**/poetry.lock", "**/uv.lock", "**/pdm.lock", "**/setup.py", "**/setup.cfg", "**/requirements*.txt", "**/requirements*.in",
-      "**/Gemfile", "**/Gemfile.lock", "**/*.gemspec", "**/go.mod", "**/go.sum", "**/go.work", "**/go.work.sum", "**/Cargo.toml", "**/Cargo.lock", "**/composer.json", "**/composer.lock",
-      "**/pom.xml", "**/build.gradle", "**/build.gradle.kts", "**/settings.gradle", "**/settings.gradle.kts", "**/gradle.lockfile", "**/gradle-wrapper.properties", "**/mix.exs", "**/mix.lock",
-      "**/Podfile", "**/Podfile.lock", "**/Package.swift", "**/Package.resolved", "**/packages.lock.json", "**/Directory.Packages.props", "**/*.csproj", "**/*.fsproj", "**/*.vbproj", "**/*.nuspec",
-      "**/pubspec.yaml", "**/pubspec.lock", "**/flake.nix", "**/flake.lock", "**/vcpkg.json", "**/conanfile.txt", "**/conanfile.py"
-    ],
-    "medium": [],
-    "low": ["docs/**", "**/*.md"]
-  },
-  "requiredChecks": [],
-  "allowNoChecks": false,
-  "mergeMethod": "squash",
-  "ignoreOutdatedThreads": false,
-  "notHuman": []
-}
-```
-
-## The fences
-
-The config cannot lower these paths. They hold the checks themselves. Case does not matter.
-
-- CI workflow files: `.github/workflows/`, `.github/actions/`, `.circleci/`, `.buildkite/`, `.woodpecker/`, and `.gitlab-ci.yml`, `Jenkinsfile` and similar files at the root.
-- Git hook folders: `.githooks/` and `.husky/`, in any folder.
-- The agent tool folders that hold the guard, the skills and the hooks: `.claude/`, `.agents/` and `.codex/`, in any folder.
-- `.stack/`, with the risk config `.stack/risk.json`.
-- `CODEOWNERS`, in any folder.
-- A path with `..`, `.`, an empty part, a backslash or a control character. A fence name with a hidden character, a dot or a space at its end also counts as the fence.
-- A rename counts the old and the new path. A pull request with no changed file, or with more files than GitHub lists, is high.
-
-## The checks
-
-- If `requiredChecks` names checks, each one must pass on the head by exact name and app. If two runs have the same name, both must pass. Only `success` passes.
-- If `requiredChecks` is empty, every check run and every commit status on the head must pass, and one must succeed. A skipped or neutral run does not fail.
-- If no check exists on the head, the scripts stop (exit 14 and 18). A person picks one of two ways. The first way is to add a CI check that runs on pull requests. The second way is to set `"requiredChecks": []` and `"allowNoChecks": true` in `.stack/risk.json` on the default branch.
-
-## Approval of a high risk
-
-Either of these counts:
-
-1. A review `APPROVED` on the head commit. It must be the latest review of an account of type `User`. That account must have write access. The author, the gh user and each commit author of the pull request do not count. A bot and a `notHuman` account do not count.
-2. The word of the user in the session. After a stop with exit 21, the user types a clear instruction to merge that pull request. Then the agent passes `--owner-approved <sha>`, with the head sha of the risk report. The script skips only the approval gate, and only while that sha is the head. After a push, the user must approve the new head. Before the merge it posts this note: "Merged on the word of the repo owner in the session. Risk: high, rule <rule>." If the note does not post, nothing merges (exit 27).
-
-GitHub does not let an author approve the own pull request. So a person who works alone uses way 2.
-
-## The evidence branch
-
-`land-evidence.mjs <task>` puts each file that the evidence index names on the branch `evidence/<task>` of the same repo: images, video and text output. A file that the index does not name stays local, and so does each reply of the image reviewer. Each run with a change adds one commit on top. The script never forces a push. The links in the body point to the commit, so they stay valid.
-
-- The script prints the evidence table for the body. Each file name in it is a link. Below the table it prints one caption and one line for each image and video.
-- The link form is `https://github.com/<owner>/<repo>/blob/<commit>/<path>?raw=true`. GitHub keeps this address in the page, and a browser of a signed-in person with access loads the image. A test in a private repo showed the images inline.
-
-- The gate never merges an `evidence/` branch, and never deletes one (exit 13).
-- A person deletes old evidence branches. Nothing else removes them.
-- Everyone who can read the repo can read the evidence. In a private repo, GitHub shows the images only to a signed-in person with access. An address on `raw.githubusercontent.com` does not work there.
+Built-in fences (CI workflows, `.githooks/`, `.husky/`, `.claude/`, `.agents/`, `.codex/`, `.stack/`, `CODEOWNERS`) stay high risk and cannot be lowered. `land-lib.mjs` holds the exact rules and globs. Private repos need `?raw=true` blob links on `evidence/<task>` because `raw.githubusercontent.com` fails for signed-in private readers.
 
 ## Without gh
 

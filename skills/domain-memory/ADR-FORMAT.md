@@ -41,8 +41,8 @@ Every record has one status line with a bold label. Use exactly one of these:
 | `**Status:** accepted` | The decision is in force. |
 | `**Status:** superseded by NNNN` | Record NNNN replaces this one. Record NNNN must exist. |
 
-Do not write status as a plain `Status:` line, a `## Status` heading or frontmatter. A tool that reads the status looks for the one form above and misses the others. To retire a decision with no replacement, write a short new record that says so. Then supersede the old record with the new record.
-No fence yet (planned: skills/domain-memory/scripts/adr-lint.mjs)
+Do not write status as a plain `Status:` line, a `## Status` heading or frontmatter. To retire a decision with no replacement, write a short new record that says so. Then supersede the old record with the new record.
+Held by: skills/domain-memory/scripts/adr-lint.mjs
 
 ## Revisit if
 
@@ -58,13 +58,13 @@ If a section adds no real value, leave it out. Most records do not need these se
 
 ## Numbering
 
-Find the highest number in `docs/adr/` and add one. Two agents that work in parallel can pick the same number. Before you commit, make sure that no other record has the same number. If there is a clash, renumber your record.
-No fence yet (planned: skills/domain-memory/scripts/adr-lint.mjs)
+Find the highest number in `docs/adr/` and add one. Run `node .claude/skills/domain-memory/scripts/adr-lint.mjs` before you commit to catch number clashes.
+Held by: skills/domain-memory/scripts/adr-lint.mjs
 
 ## Changing a decision
 
-Records are history. Do not rewrite an accepted record. Write a new record. Then set the status line of the old record to `**Status:** superseded by NNNN`. That line is the only edit to the old record.
-No fence yet (planned: skills/domain-memory/scripts/adr-lint.mjs)
+Records are history. Write a new record, then set the status line of the old record to `**Status:** superseded by NNNN`. Change nothing else in the old record.
+Held by: skills/domain-memory/scripts/adr-lint.mjs
 
 ## What qualifies
 

@@ -196,7 +196,7 @@ The guard runs in Claude Code, and in Codex after you trust its hook. No other a
 
 ## Rules for changing the stack
 
-Read `CONVENTIONS.md`. Every rule in a skill says what enforces it (`Held by:`) or admits that nothing does (`No fence yet`). `.stack/enforcement.md` lists them.
+Read `CONVENTIONS.md`. Every rule in a skill says what enforces it (`Held by:`) or admits that nothing does (`No fence yet`). Run `node scripts/skill-lint.mjs --json` for the live count.
 
 ## License
 

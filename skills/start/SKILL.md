@@ -13,7 +13,7 @@ disable-model-invocation: true
 
 - `start` reads and sorts. It does not edit repo files, create branches, or run commands that change anything. The handoff note is the only file that it writes. No fence yet
 - If the user asks you to skip the sort or the note, say in one line what is lost. Then skip it, and name the skipped step in your reply. No fence yet
-- `start` never calls another typed skill. It tells the user the command to type. Some agent tools block an agent that starts a typed skill. [NOTES.md](NOTES.md) has what is confirmed. No fence yet
+- `start` never calls another typed skill. It tells the user the command to type. Held by: scripts/skill-lint.mjs
 
 ## Commands that exist today
 
@@ -133,4 +133,4 @@ Open questions: How many retries?
 
 ## Notes
 
-Platform facts that this skill relies on, and open questions, are in [NOTES.md](NOTES.md). When you change this skill or add a skill, read that file. To find where a task stands, where its state is stored and who moves it, read [STATES.md](STATES.md).
+To find where a task stands, where its state is stored and who moves it, read [STATES.md](STATES.md).

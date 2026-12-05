@@ -1,6 +1,6 @@
 # Index format
 
-Contents: Folder layout. The index. Fields. Rules the script checks. Example.
+Contents: Folder layout. The index. Fields.
 
 ## Folder layout
 
@@ -91,18 +91,4 @@ A `review`:
 - `images`: every image of the entry. Video is not listed.
 - `reply`: the saved reply, as `{ path, sha256 }`. It must hold a `Check:` block with a `Verdict:` line for this check. The block must name each image.
 
-## Rules the script checks
-
-| Rule | Fails when |
-| --- | --- |
-| `schema` | A field is missing or has the wrong type. |
-| `ticket` | The ticket file is missing or has no checks. |
-| `check-missing`, `check-unknown`, `check-duplicate` | A check has no entry, an entry has no check, or a check has two entries. |
-| `status`, `evidence-required`, `reason` | The status is wrong, a `pass` or `fail` names no file, or a reason is missing. |
-| `path`, `file-missing`, `file-empty` | A file, the index or the evidence folder leaves the project or the folder. A file does not exist, has no bytes or holds only white space. |
-| `sha256` | The hash is missing or the file changed after it was indexed. |
-| `media-magic`, `png-ihdr`, `png-end`, `media-type` | The bytes of a file do not agree with its extension. A PNG has no header or is cut short. |
-| `review`, `review-images`, `review-reply` | A visual `pass` has no `matches` verdict, an image was not reviewed, or the reply disagrees. |
-| `viewport` | A visual `pass` lacks a phone width and a desktop width, or the declared width does not fit the image. |
-| `phase` | At level `red-then-green` a `pass` lacks a `before` or an `after` file. |
-| `commit`, `dirty-tree` | The commit is not HEAD or an ancestor. With `--strict-head`: it is not HEAD, or the tree has changes. |
+Run `node .claude/skills/prove/scripts/evidence-check.mjs check <task>` to check all schema, path, hash, media, viewport, phase and review rules. Held by: skills/prove/scripts/evidence-check.mjs
