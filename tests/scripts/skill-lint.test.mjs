@@ -25,6 +25,11 @@ function skillText({ name, description = "Does a thing.", typed = false, body = 
   ].join("\n");
 }
 
+/** One eval file with the four parts. `parts` can drop or reorder them. */
+function evalText(parts = ["Prompt", "Setup", "Expected behaviors", "Failure looks like"]) {
+  return ["# Eval: a case", "", ...parts.flatMap((p) => [`## ${p}`, "", "Text.", ""])].join("\n");
+}
+
 const ROUTER = (rows) => ["<!-- skills:begin -->", ...rows, "<!-- skills:end -->"].join("\n");
 
 /** Build a clean fixture, apply overrides, return the root dir. Callers rm it via cleanup. */
@@ -42,6 +47,12 @@ function fixture(overrides = {}) {
     "skills/helper/SKILL.md": skillText({ name: "helper", body: "Help. No fence yet" }),
     ...overrides,
   };
+  // Each skill gets 3 evals, unless the test names a file in its evals folder (null leaves that file out).
+  for (const rel of Object.keys({ ...files })) {
+    const m = rel.match(/^skills\/([^/]+)\/SKILL\.md$/);
+    if (!m || files[rel] === null || Object.keys(files).some((k) => k.startsWith(`evals/${m[1]}/`))) continue;
+    for (const n of ["01", "02", "03"]) files[`evals/${m[1]}/${n}-case.md`] = evalText();
+  }
   // Each skill gets its generated agents/openai.yaml, unless the test names that file (null leaves it out).
   for (const [rel, content] of Object.entries({ ...files })) {
     const m = rel.match(/^skills\/([^/]+)\/SKILL\.md$/);
@@ -648,4 +659,50 @@ test("model-name: a model name in SKILL.md or in a reference file fails, a near 
   assert.deepEqual(ref.map((p) => [p.path, p.line]), [["skills/helper/REF.md", 3]]);
   const near = run({ "skills/helper/SKILL.md": skillText({ name: "helper", body: "Read `GEMINI.md`. Write no opuses and no sonnets. Use the model that the user picked. No fence yet" }) });
   assert.deepEqual(rules(near, "model-name"), []);
+});
+
+// ---- evals ----
+
+test("evals-min: 3 evals pass, 2 fail, and a file that is not NN-name.md does not count", () => {
+  const two = { "evals/helper/01-a.md": evalText(), "evals/helper/02-b.md": evalText() };
+  assert.deepEqual(rules(run({ ...two, "evals/helper/03-c.md": evalText() }), "evals-min"), []);
+  for (const files of [two, { ...two, "evals/helper/queries.md": "# Queries\n" }, { ...two, "evals/helper/3-c.md": evalText() }]) {
+    const bad = rules(run(files), "evals-min");
+    assert.equal(bad.length, 1);
+    assert.equal(bad[0].path, "evals/helper");
+    assert.match(bad[0].message, /skill `helper` has 2 eval file\(s\)/);
+  }
+});
+
+test("evals-min: a skill with no evals folder fails, and so does every skill when evals/ is missing", () => {
+  const none = rules(run({ "evals/helper/01-a.md": null }), "evals-min");
+  assert.deepEqual(none.map((p) => p.path), ["evals/helper"]);
+  assert.match(none[0].message, /has 0 eval file\(s\)/);
+  const root = fixture();
+  try {
+    rmSync(join(root, "evals"), { recursive: true });
+    assert.deepEqual(rules(lint(root), "evals-min").map((p) => p.path), ["evals/deliver", "evals/helper", "evals/start"]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("eval-parts: a missing part, a part out of order and a part only inside a code fence fail", () => {
+  const withFile = (text) => rules(run({ "evals/helper/01-a.md": text, "evals/helper/02-b.md": evalText(), "evals/helper/03-c.md": evalText() }), "eval-parts");
+  assert.deepEqual(withFile(evalText(["User prompt", "Setup", "Expected behavior", "What a failure looks like"])), []);
+  const missing = withFile(evalText(["Prompt", "Expected behaviors", "Failure looks like"]));
+  assert.deepEqual(missing.map((p) => [p.path, p.line]), [["evals/helper/01-a.md", 1]]);
+  assert.match(missing[0].message, /no `## Setup` part/);
+  const order = withFile(evalText(["Setup", "Prompt", "Expected behaviors", "Failure looks like"]));
+  assert.equal(order.length, 1);
+  assert.equal(order[0].line, 3);
+  assert.match(order[0].message, /`## Setup` is above a part that comes before it/);
+  const fenced = withFile(["# Eval", "", "## Prompt", "", "```", "## Setup", "```", "", "## Expected behaviors", "", "## Failure looks like", ""].join("\n"));
+  assert.match(fenced[0].message, /no `## Setup` part/);
+});
+
+test("eval-parts: a folder in evals/ with no skill is checked too, and it needs no minimum", () => {
+  const r = run({ "evals/_smoke/01-a.md": evalText(["Prompt", "Setup"]) });
+  assert.deepEqual(rules(r, "evals-min"), []);
+  assert.equal(rules(r, "eval-parts").length, 2);
 });

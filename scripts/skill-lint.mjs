@@ -33,6 +33,15 @@ const MODEL_NAME_RE = /\b(?:opus|sonnet|haiku|claude-\d[\w.-]*|gpt-\d[\w.-]*|o[1
 const REF_CONTENTS_LINE_LIMIT = 100;
 const REF_CONTENTS_TOP_LINES = 15;
 const REF_CONTENTS_RE = /^(?:#{2,3}\s+)?Contents\b/i;
+// Evals: each skill has at least 3, and each eval file has four parts in this order.
+const MIN_EVALS = 3;
+const EVAL_FILE_RE = /^\d\d-.+\.md$/;
+const EVAL_PARTS = [
+  { re: /^##\s+(?:User prompt|Prompt)\s*$/i, heading: "## Prompt" },
+  { re: /^##\s+Setup\s*$/i, heading: "## Setup" },
+  { re: /^##\s+Expected behaviors?\s*$/i, heading: "## Expected behaviors" },
+  { re: /^##\s+(?:What a failure|Failure) looks like\s*$/i, heading: "## Failure looks like" },
+];
 const INSTALLED_SKILL_RE = /(?:^|[\s"'=(])(\.(?:claude|agents)\/(skills\/[^\s"'`)|;&]+))/gm;
 // Files that a skill names because they live in the user's project, not here.
 const PROJECT_FILES = new Set(["AGENTS.md", "CLAUDE.md", "GLOSSARY.md", "GLOSSARY-MAP.md", "README.md", "CONTEXT.md"]);
@@ -404,6 +413,42 @@ export function lint(rootArg) {
             add(file, l.n, "ref-chain", `reference file links to another reference file \`${target}\``, "link to reference files from `SKILL.md` only, or refer to the file name in backticks without a markdown link.");
           }
         }
+      }
+    }
+  }
+
+  // Rule 8: each skill has at least 3 evals. A file counts when its name is `NN-name.md`.
+  const evalsDir = join(root, "evals");
+  const isDir = (p) => pathExists(p) && statSync(p).isDirectory();
+  const evalFiles = (dir) => (isDir(dir) ? readdirSync(dir).filter((f) => EVAL_FILE_RE.test(f)).sort() : []);
+  for (const folder of skills.keys()) {
+    const count = evalFiles(join(evalsDir, folder)).length;
+    if (count < MIN_EVALS) {
+      add(join(evalsDir, folder), 1, "evals-min", `skill \`${folder}\` has ${count} eval file(s) in evals/${folder}/ (at least ${MIN_EVALS})`, `add evals/${folder}/NN-name.md files until the skill has ${MIN_EVALS}.`);
+    }
+  }
+  // Rule 9: each eval file has the four parts in order. This covers every folder in evals/, also one with no skill.
+  const evalFolders = isDir(evalsDir) ? readdirSync(evalsDir, { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith(".")).map((e) => e.name).sort() : [];
+  for (const folder of evalFolders) {
+    for (const name of evalFiles(join(evalsDir, folder))) {
+      const file = join(evalsDir, folder, name);
+      let text;
+      try {
+        text = readFileSync(file, "utf8");
+      } catch (err) {
+        throw new LintError(`cannot read ${file}: ${err.message}`);
+      }
+      const headings = scanLines(text, 0).filter((l) => !l.fence && /^##\s/.test(l.t));
+      let after = 0;
+      for (const part of EVAL_PARTS) {
+        const hit = headings.find((l) => l.n > after && part.re.test(l.t.trim()));
+        if (hit) {
+          after = hit.n;
+          continue;
+        }
+        const early = headings.find((l) => part.re.test(l.t.trim()));
+        if (early) add(file, early.n, "eval-parts", `the part \`${part.heading}\` is above a part that comes before it`, "put the parts in this order: the prompt, the setup, the expected behaviors, what a failure looks like.");
+        else add(file, 1, "eval-parts", `the eval has no \`${part.heading}\` part`, `add a \`${part.heading}\` heading with its text.`);
       }
     }
   }
