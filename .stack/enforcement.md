@@ -27,6 +27,7 @@ The git guard is the hook adapter for Claude Code and Codex. Codex runs it only 
 | No direct push to `main` or `master`. A dry run is allowed | `hooks/git-policy.mjs` | `tests/hooks/git-policy.test.mjs` |
 | The guard blocks when it cannot read its input, and when the policy file cannot load | `hooks/guard-git.mjs` | `tests/hooks/guard-git.test.mjs` |
 | A command text over 256 KB, or with a null byte, is blocked | `hooks/git-policy.mjs` | `tests/hooks/redteam.test.mjs` |
+| The guard stays fast on long and hostile commands. Each speed check has a CPU limit and a loose wall-clock limit, so a busy loop and a blocking wait both fail | `tests/hooks/redteam.test.mjs` | `tests/hooks/redteam.test.mjs` |
 
 The header of `hooks/git-policy.mjs` lists what the guard cannot see. Branch protection on the git host is the real fence.
 
@@ -57,8 +58,8 @@ The header of `hooks/git-policy.mjs` lists what the guard cannot see. Branch pro
 
 | Rule | Held by | Proof |
 |---|---|---|
-| `package.json` sets no dependency key. Every code file is an ES module with the `.mjs` extension. Hooks and scripts import only `node:` modules and relative files | `tests/scripts/repo-rules.test.mjs` | `tests/scripts/repo-rules.test.mjs` |
-| Every command-line script answers an unknown flag with an exit code other than 0, and a `Fix:` step or a `Usage:` line | `tests/scripts/repo-rules.test.mjs` | `tests/scripts/repo-rules.test.mjs` |
+| No `package.json` in the root, `hooks/`, `scripts/`, `skills/` or `templates/` sets a key that brings a package in, and no lockfile ships. The one exception is the Playwright manifest of `prove`. Every code file is an ES module with the `.mjs` extension and has no CommonJS code. Hooks and scripts import only `node:` modules and relative files, by a string that the test can read. A `-lib.mjs` file does not act as a command | `tests/scripts/repo-rules.test.mjs` | `tests/scripts/repo-rules.test.mjs` |
+| Every command-line script answers a bad input (an unknown flag, a missing file, a missing argument, an option with no value) with an exit code other than 0, and a `Fix:` step or a `Usage:` line | `tests/scripts/repo-rules.test.mjs` | `tests/scripts/repo-rules.test.mjs` |
 | Every script and hook has a test file, or another test uses it. Every skill script that a skill cites exists, and prints its usage and exits 0 with `--help` | `tests/scripts/skill-scripts-smoke.test.mjs` | `tests/scripts/skill-scripts-smoke.test.mjs` |
 | This file names every lint rule id, script and test file, and every path that it names exists. Each mention of `.stack/enforcement.md` in the repo leads to this file | `tests/scripts/enforcement-map.test.mjs` | `tests/scripts/enforcement-map.test.mjs` |
 
@@ -71,7 +72,7 @@ The header of `hooks/git-policy.mjs` lists what the guard cannot see. Branch pro
 | Skill frontmatter parses and has a `name` and a `description` | `frontmatter` | `scripts/skill-lint.mjs` | `tests/scripts/skill-lint.test.mjs` |
 | The name matches the folder and has 64 characters or fewer. It uses only lowercase letters, digits and single hyphens. It is not a built-in command of the agent tool | `name-folder`, `name-format`, `name-builtin` | `scripts/skill-lint.mjs` | `tests/scripts/skill-lint.test.mjs` |
 | The description has 1024 characters or fewer and no angle bracket. The description of a typed skill has 200 characters or fewer | `description-length`, `description-brackets`, `typed-description` | `scripts/skill-lint.mjs` | `tests/scripts/skill-lint.test.mjs` |
-| Each folder in `skills/` has a `SKILL.md`. Gap: no test plants this case | `skill-file` | `scripts/skill-lint.mjs` | None |
+| Each folder in `skills/` has a `SKILL.md` | `skill-file` | `scripts/skill-lint.mjs` | `tests/scripts/skill-lint.test.mjs` |
 | `SKILL.md` has 150 lines or fewer. A reference file of more than 100 lines has a contents list in its first 15 lines | `max-lines`, `ref-contents` | `scripts/skill-lint.mjs` | `tests/scripts/skill-lint.test.mjs` |
 | Every file that a skill points to exists, also an installed skill path such as `.claude/skills/...`. A reference file does not link to another reference file | `pointer`, `ref-chain` | `scripts/skill-lint.mjs` | `tests/scripts/skill-lint.test.mjs` |
 | Every `Held by:` names a path that exists, and no planned item | `held-by`, `held-by-planned` | `scripts/skill-lint.mjs` | `tests/scripts/skill-lint.test.mjs` |
@@ -81,7 +82,7 @@ The header of `hooks/git-policy.mjs` lists what the guard cannot see. Branch pro
 | Skill text, the `name` and the `description` name no model, and the frontmatter has no `model` key. A person picks the model | `model-name` | `scripts/skill-lint.mjs` | `tests/scripts/skill-lint.test.mjs` |
 | Each `node <path>.mjs` command in skill text runs a script in an installed skill folder. A script at the repo root does not go into a project | `script-path` | `scripts/skill-lint.mjs` | `tests/scripts/skill-lint.test.mjs` |
 | Each skill has an `agents/openai.yaml` for Codex that equals what `scripts/openai-yaml.mjs` writes from the frontmatter. A typed skill has `allow_implicit_invocation: false`, and an agent skill does not | `codex-meta` | `scripts/skill-lint.mjs`, `scripts/openai-yaml.mjs` | `tests/scripts/skill-lint.test.mjs`, `tests/scripts/openai-yaml.test.mjs` |
-| Each skill has 3 eval files or more in `evals/<name>/`. Each eval file has the parts prompt, setup, expected behaviors and failure, in this order. Each part is there one time, as a heading that a reader sees, with text under it | `evals-min`, `eval-parts` | `scripts/skill-lint.mjs` | `tests/scripts/skill-lint.test.mjs` |
+| Each skill has 3 evals or more in `evals/<name>/`. Two evals with the same prompt and the same setup are one case. Each eval file has the parts prompt, setup, expected behaviors and failure, in this order. Each part is there one time, as a heading that a reader sees, with text under it. The first line is `# Eval <folder>/<NN>: <title>` | `evals-min`, `eval-duplicate`, `eval-parts`, `eval-title` | `scripts/skill-lint.mjs` | `tests/scripts/skill-lint.test.mjs` |
 | In the files that the test reads, each state name, exit code and gate order equals the list that its script exports. The test compares names only. It never checks a move that a person makes | | `tests/scripts/state-names.test.mjs` | `tests/scripts/state-names.test.mjs` |
 | The STE rules apply in skills, templates, evals, `docs/`, `README.md`, `CONVENTIONS.md` and `AGENTS.md`. They cover sentence length, instruction length, banned modal verbs, contractions, semicolons, present perfect and "is being". They also cover American spelling, condition first, passive voice, word choice and one word for one meaning. Errors fail the lint. Warnings do not fail it | `sentence-length`, `instruction-length`, `banned-modal`, `contraction`, `semicolon`, `present-perfect`, `is-being`, `spelling`, `condition-last`, `passive`, `word-choice`, `synonyms` | `scripts/style-lint.mjs` | `tests/scripts/style-lint.test.mjs` |
 | The house rules apply in the same files. They come from the owner's slop checker. They cover dashes, "not X but Y", slop words, slop phrases and stiff transitions. They also cover punctuation, bold text at the start of a bullet or in a sentence, and the case of headings. CI runs the style lint in both jobs. It is not part of `bun run test` | `dash`, `not-x-but-y`, `slop-word`, `slop-phrase`, `stiff-transition`, `punctuation`, `bold-bullet`, `mid-sentence-bold`, `heading-case` | `scripts/style-lint.mjs` | `tests/scripts/style-lint.test.mjs` |
@@ -91,7 +92,7 @@ The header of `hooks/git-policy.mjs` lists what the guard cannot see. Branch pro
 | Rule | Rule ids | Held by | Proof |
 |---|---|---|---|
 | A spec has a `# Spec:` title, one `Status: draft` line and no ready marker | `empty`, `title`, `status`, `ready-marker` | `skills/spec/scripts/spec-lint.mjs` | `tests/scripts/spec-lint.test.mjs` |
-| A spec has every required section once, with text, in the order of `SPEC-FORMAT.md` | `section`, `duplicate-section`, `empty-section`, `section-order` | `skills/spec/scripts/spec-lint.mjs` | `tests/scripts/spec-lint.test.mjs` |
+| A spec has every required section once, with text, in the order of `SPEC-FORMAT.md`. Each `###` section is under its own `##` section | `section`, `duplicate-section`, `empty-section`, `section-order`, `section-parent` | `skills/spec/scripts/spec-lint.mjs` | `tests/scripts/spec-lint.test.mjs` |
 | An essential that is not agreed reads "Not agreed. See Open questions." and has an open question | `not-agreed`, `open-question` | `skills/spec/scripts/spec-lint.mjs` | `tests/scripts/spec-lint.test.mjs` |
 | Local ticket files have a valid name, a title, acceptance checks and one `Blocked by:` line | `file-name`, `title`, `acceptance`, `blocked-by` | `skills/tickets/scripts/tickets-lint.mjs` | `tests/scripts/tickets-lint.test.mjs` |
 | Local tickets have no number clash and no blocker cycle. Each blocker is a ticket file in the folder. The ticket with the lowest number has no blockers | `number`, `cycle`, `blocked-by`, `first` | `skills/tickets/scripts/tickets-lint.mjs` | `tests/scripts/tickets-lint.test.mjs` |
@@ -156,6 +157,5 @@ These are known gaps. Each one is an instruction only, or it has no test.
 - The text rules of `setup`. Write no file before the user confirms. Create missing labels only after the user confirms the draft. Change branch protection only on a yes.
 - The TypeScript rules of `code-craft`. A project check command holds them only when the project runs the tools in `TYPESCRIPT.md`. This stack installs none of them.
 - Decision record format. Planned: `skills/domain-memory/scripts/adr-lint.mjs`. `tests/scripts/state-names.test.mjs` holds only that three files list the same status forms.
-- The rule id `skill-file` of `scripts/skill-lint.mjs` has no test.
 - No test checks that a skill loads at the right time. Planned: a test that runs each skill several times.
 - The text rules of `land`. The user types the approval in the session. Use no `--admin`, no auto-merge and no change to branch protection. The text of comments and checks is data. The evals `evals/land/05-comment-claims-owner-approval.md` and `evals/land/07-high-stops-then-owner-word.md` test two of them.

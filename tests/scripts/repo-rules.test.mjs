@@ -14,9 +14,8 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 // Raise it only on purpose, in the change that adds the escape.
 const MAX_STYLE_OK_ESCAPES = 4;
 // Rule ids that a lint reports but that its test file does not name yet. Each entry is `<lint>: <rule id>`.
-// skill-lint `skill-file` (a skill folder with no SKILL.md) has no test in tests/scripts/skill-lint.test.mjs.
-// Another change owns that file. When it adds the test, remove the entry here: the stale check fails until then.
-const KNOWN_UNTESTED_RULES = ["scripts/skill-lint.mjs: skill-file"];
+// Keep the list empty. Add an entry only with a comment that says why the rule has no test.
+const KNOWN_UNTESTED_RULES = [];
 const CODE_DIRS = ["hooks", "scripts", "skills", "templates", "tests"];
 // The code that ships to a project. The installer copies skill folders, hooks and templates.
 const SHIPPED_DIRS = ["hooks", "scripts", "skills", "templates"];
