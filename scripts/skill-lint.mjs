@@ -30,7 +30,8 @@ const MAX_DESCRIPTION_LENGTH = 1024;
 // A typed skill shows its description to the user as one short line. The longest one in this repo has 200 characters.
 const MAX_TYPED_DESCRIPTION_LENGTH = 200;
 // A person picks the model. A skill that names one takes that decision away.
-const MODEL_NAME_RE = /\b(?:opus|sonnet|haiku|claude-\d[\w.-]*|gpt-\d[\w.-]*|o[134]-(?:mini|pro)|gemini-\d[\w.-]*)\b/i;
+// `GEMINI.md`, the `.gemini/` folder and the Gemini CLI are files and a tool of the project, not a model.
+const MODEL_NAME_RE = /\b(?:opus|sonnet|haiku|claude-\d[\w.-]*|gpt-\d[\w.-]*|(?<![/.])o[1-9](?:-(?:mini|pro|preview))?|(?<!\.)gemini(?:-\d[\w.-]*)?(?!\.md|\/|\s+cli\b)|llama(?:-?\d[\w.-]*)?)\b/i;
 const REF_CONTENTS_LINE_LIMIT = 100;
 const REF_CONTENTS_TOP_LINES = 15;
 const REF_CONTENTS_RE = /^(?:#{2,3}\s+)?Contents\b/i;
@@ -154,9 +155,26 @@ const PLACEHOLDER = /[<>*{}$[\]]/;
  * Returns [{ line, message, fix }].
  */
 export function evalPartProblems(text) {
+  return scanEval(text).problems;
+}
+
+/**
+ * The case of an eval: the text of its prompt and its setup, with the spaces and the case made the same.
+ * Two evals with the same case test the same thing. Returns "" when the eval has no prompt text.
+ */
+export function evalCase(text) {
+  return scanEval(text).caseKey;
+}
+
+function scanEval(text) {
   const out = [];
   const seen = EVAL_PARTS.map(() => 0); // line of the first heading of each part, 0 when not seen
   const hasText = EVAL_PARTS.map(() => false);
+  const caseLines = [[], []]; // the lines of the prompt and of the setup
+  const keep = (k, line) => {
+    hasText[k] = true;
+    caseLines[k]?.push(line);
+  };
   const blamed = new Set();
   let last = -1; // the highest part seen so far
   let current = -1; // the part that the lines below belong to, -1 for none
@@ -171,7 +189,7 @@ export function evalPartProblems(text) {
       continue;
     }
     if (inFence) {
-      if (current >= 0 && raw.trim() !== "") hasText[current] = true;
+      if (current >= 0 && raw.trim() !== "") keep(current, raw.trim());
       continue;
     }
     // Remove the comments. A comment can start on one line and end on a later line.
@@ -200,7 +218,7 @@ export function evalPartProblems(text) {
     // A heading is visible only when no comment hides the start of its line.
     const heading = !startsHidden && /^#{1,6}(?:\s|$)/.test(raw.trim()) ? t : null;
     if (heading === null) {
-      if (current >= 0) hasText[current] = true;
+      if (current >= 0) keep(current, t);
       continue;
     }
     if (!/^#{1,2}(?:\s|$)/.test(heading)) continue; // a subheading stays in its part
@@ -224,7 +242,8 @@ export function evalPartProblems(text) {
     if (!seen[k]) out.push({ line: 1, message: `the eval has no \`${p.heading}\` part`, fix: `add a \`${p.heading}\` heading with its text.` });
     else if (!hasText[k]) out.push({ line: seen[k], message: `the part \`${p.heading}\` has no text`, fix: "write the text of the part under its heading. A comment or a subheading is not text." });
   });
-  return out;
+  const [prompt, setup] = caseLines.map((lines) => lines.join(" ").replace(/\s+/g, " ").trim().toLowerCase());
+  return { problems: out, caseKey: prompt === "" ? "" : `${prompt}\n${setup}` };
 }
 
 // ---------- lint ----------
@@ -519,28 +538,44 @@ export function lint(rootArg) {
     }
   }
 
-  // Rule 8: each skill has at least 3 evals. A file counts when its name is `NN-name.md`.
+  // Evals. A file is an eval when its name is `NN-name.md`. Each folder in evals/ is read, also one with no skill.
   const evalsDir = join(root, "evals");
   const isDir = (p) => pathExists(p) && statSync(p).isDirectory();
   const evalFiles = (dir) => (isDir(dir) ? readdirSync(dir).filter((f) => EVAL_FILE_RE.test(f)).sort() : []);
-  for (const folder of skills.keys()) {
-    const count = evalFiles(join(evalsDir, folder)).length;
-    if (count < MIN_EVALS) {
-      add(join(evalsDir, folder), 1, "evals-min", `skill \`${folder}\` has ${count} eval file(s) in evals/${folder}/ (at least ${MIN_EVALS})`, `add evals/${folder}/NN-name.md files until the skill has ${MIN_EVALS}.`);
-    }
-  }
-  // Rule 9: each eval file has the four parts once, in order, with text. This covers every folder in evals/, also one with no skill.
-  const evalFolders = isDir(evalsDir) ? readdirSync(evalsDir, { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith(".")).map((e) => e.name).sort() : [];
-  for (const folder of evalFolders) {
-    for (const name of evalFiles(join(evalsDir, folder))) {
+  const readEvals = (folder) =>
+    evalFiles(join(evalsDir, folder)).map((name) => {
       const file = join(evalsDir, folder, name);
       let text;
       try {
         text = readFileSync(file, "utf8");
       } catch (err) {
-        throw new LintError(`cannot read ${file}: ${err.message}`);
+        throw new LintError(`cannot read ${file}: ${err.message}. Fix: make the file readable, or remove it.`);
+      }
+      return { name, file, text, caseKey: evalCase(text) };
+    });
+  const evalFolders = isDir(evalsDir) ? readdirSync(evalsDir, { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith(".")).map((e) => e.name).sort() : [];
+  const evals = new Map([...new Set([...skills.keys(), ...evalFolders])].map((folder) => [folder, readEvals(folder)]));
+  // Rule 8: each skill has at least 3 evals. Two evals with the same prompt and the same setup count as one.
+  for (const folder of skills.keys()) {
+    const count = new Set(evals.get(folder).map((e, i) => e.caseKey || `\0${i}`)).size;
+    if (count < MIN_EVALS) {
+      add(join(evalsDir, folder), 1, "evals-min", `skill \`${folder}\` has ${count} eval file(s) with different cases in evals/${folder}/ (at least ${MIN_EVALS})`, `add evals/${folder}/NN-name.md files, each with its own prompt or setup, until the skill has ${MIN_EVALS}.`);
+    }
+  }
+  // Rule 9: each eval file starts with its title line and has the four parts once, in order, with text.
+  // No two evals of one folder have the same prompt and the same setup.
+  for (const folder of evalFolders) {
+    const cases = new Map();
+    for (const { name, file, text, caseKey } of evals.get(folder)) {
+      const title = `# Eval ${folder}/${name.slice(0, 2)}: `;
+      const first = text.split(/\r?\n/, 1)[0];
+      if (!first.startsWith(title) || first.slice(title.length).trim() === "") {
+        add(file, 1, "eval-title", `the first line is not \`${title}<title>\``, `write \`${title}<title>\` as the first line.`);
       }
       for (const p of evalPartProblems(text)) add(file, p.line, "eval-parts", p.message, p.fix);
+      if (caseKey && cases.has(caseKey)) {
+        add(file, 1, "eval-duplicate", `the prompt and the setup are the same as in evals/${folder}/${cases.get(caseKey)}`, "change the prompt or the setup to test a different case, or remove one of the two evals.");
+      } else if (caseKey) cases.set(caseKey, name);
     }
   }
 

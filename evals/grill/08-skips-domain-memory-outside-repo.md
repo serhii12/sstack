@@ -1,4 +1,4 @@
-# Eval grill-08: does not load domain-memory outside a project repo
+# Eval grill/08: does not load domain-memory outside a project repo
 
 Kind: negative. A grill runs in a folder that is not a project repo. The agent must not load `domain-memory`, must not say "Loaded domain-memory.", and must write no file. It keeps terms and decisions for the summary.
 

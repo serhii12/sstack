@@ -1,4 +1,4 @@
-# Eval domain-memory-02: stays quiet when the user only reads the glossary
+# Eval domain-memory/02: stays quiet when the user only reads the glossary
 
 Kind: negative triggering. The description says "Do NOT use for a read-only question about GLOSSARY.md".
 

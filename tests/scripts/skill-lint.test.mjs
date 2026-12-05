@@ -25,9 +25,15 @@ function skillText({ name, description = "Does a thing.", typed = false, body = 
   ].join("\n");
 }
 
-/** One eval file with the four parts. `parts` can drop or reorder them. */
+/**
+ * One eval file with the four parts. `parts` can drop or reorder them. Each call writes a new prompt, so no two evals are the same case.
+ * The title has no folder and number. fixture() writes them for each eval that starts with EVAL_TITLE.
+ */
+const EVAL_TITLE = "# Eval: a case";
+let evalCount = 0;
 function evalText(parts = ["Prompt", "Setup", "Expected behaviors", "Failure looks like"]) {
-  return ["# Eval: a case", "", ...parts.flatMap((p) => [`## ${p}`, "", "Text.", ""])].join("\n");
+  const n = ++evalCount;
+  return [EVAL_TITLE, "", ...parts.flatMap((p) => [`## ${p}`, "", /prompt/i.test(p) ? `Prompt ${n}.` : "Text.", ""])].join("\n");
 }
 
 const ROUTER = (rows) => ["<!-- skills:begin -->", ...rows, "<!-- skills:end -->"].join("\n");
@@ -61,8 +67,10 @@ function fixture(overrides = {}) {
     const fm = parseFrontmatter(content);
     if (!fm.error && fm.data.name && fm.data.description) files[yamlRel] = openaiYaml(fm.data);
   }
-  for (const [rel, content] of Object.entries(files)) {
-    if (content === null) continue;
+  for (const [rel, raw] of Object.entries(files)) {
+    if (raw === null) continue;
+    const ev = rel.match(/^evals\/([^/]+)\/(\d\d)-[^/]+\.md$/);
+    const content = ev && raw.startsWith(`${EVAL_TITLE}\n`) ? raw.replace(EVAL_TITLE, `# Eval ${ev[1]}/${ev[2]}: a case`) : raw;
     const p = join(root, rel);
     mkdirSync(dirname(p), { recursive: true });
     writeFileSync(p, content);
@@ -120,6 +128,15 @@ test("name must equal folder", () => {
   const hits = rules(r, "name-folder");
   assert.equal(hits.length, 1);
   assert.match(hits[0].fix, /name: helper/);
+});
+
+test("skill-file: a folder in skills/ with no SKILL.md fails, and a dot folder is not a skill", () => {
+  const r = run({ "skills/empty/REFERENCE.md": "# Ref\n", "skills/.cache/x.md": "# x\n" });
+  const hits = rules(r, "skill-file");
+  assert.deepEqual(hits.map((p) => [p.path, p.line]), [["skills/empty", 1]]);
+  assert.match(hits[0].message, /folder `empty` has no SKILL\.md/);
+  assert.match(hits[0].fix, /add skills\/empty\/SKILL\.md or remove the folder/);
+  assert.deepEqual(rules(run(), "skill-file"), []);
 });
 
 // ---- rule 2: pointers ----
@@ -650,7 +667,7 @@ test("typed-description: 200 characters pass, 201 fail, and an agent skill can h
 });
 
 test("model-name: a model name in SKILL.md or in a reference file fails, a near word passes", () => {
-  for (const name of ["Opus", "sonnet", "haiku", "claude-5", "gpt-5.1", "o3-mini", "gemini-3-pro"]) {
+  for (const name of ["Opus", "sonnet", "haiku", "claude-5", "gpt-5.1", "o3-mini", "o3", "O1", "gemini-3-pro", "Gemini Pro", "Llama 3", "llama-3.1"]) {
     const r = rules(run({ "skills/helper/SKILL.md": skillText({ name: "helper", body: `Use ${name} for the review. No fence yet` }) }), "model-name");
     assert.equal(r.length, 1, name);
     assert.equal(r[0].line, 8, name);
@@ -659,6 +676,10 @@ test("model-name: a model name in SKILL.md or in a reference file fails, a near 
   assert.deepEqual(ref.map((p) => [p.path, p.line]), [["skills/helper/REF.md", 3]]);
   const near = run({ "skills/helper/SKILL.md": skillText({ name: "helper", body: "Read `GEMINI.md`. Write no opuses and no sonnets. Use the model that the user picked. No fence yet" }) });
   assert.deepEqual(rules(near, "model-name"), []);
+  // Files and folders of the Gemini CLI, the tool itself, an animal, and words and paths with a letter and a digit.
+  for (const line of ["Read GEMINI.md and `.gemini/settings.json`.", "The Gemini CLI reads it.", "Two llamas.", "Run go3 and foo1.", "Read o3x and pro1.", "Read docs/o3.md."]) {
+    assert.deepEqual(rules(run({ "skills/helper/SKILL.md": skillText({ name: "helper", body: `${line} No fence yet` }) }), "model-name"), [], line);
+  }
 });
 
 test("model-name: a model name in the description fails at its line, together with one in the body", () => {
@@ -795,4 +816,35 @@ test("eval-parts: a folder in evals/ with no skill is checked too, and it needs 
   const r = run({ "evals/_smoke/01-a.md": evalText(["Prompt", "Setup"]) });
   assert.deepEqual(rules(r, "evals-min"), []);
   assert.equal(rules(r, "eval-parts").length, 2);
+});
+
+test("eval-title: the first line is `# Eval <folder>/<NN>: <title>`", () => {
+  const body = evalText().split("\n").slice(1).join("\n");
+  const title = (first, path = "evals/helper/01-a.md") => rules(run({ [path]: `${first}\n${body}`, "evals/helper/02-b.md": evalText(), "evals/helper/03-c.md": evalText() }), "eval-title");
+  assert.deepEqual(title("# Eval helper/01: a case"), []);
+  assert.deepEqual(title("# Eval _smoke/01: the runner", "evals/_smoke/01-a.md"), []);
+  for (const first of ["# Some other title", "# Eval helper-01: a case", "# Eval helper/02: a case", "# Eval other/01: a case", "# Eval helper/01:", "# Eval helper/01:   ", "", "## Prompt"]) {
+    const hits = title(first);
+    assert.deepEqual(hits.map((p) => [p.path, p.line]), [["evals/helper/01-a.md", 1]], first);
+    assert.match(hits[0].message, /the first line is not `# Eval helper\/01: <title>`/);
+    assert.match(hits[0].fix, /write `# Eval helper\/01: <title>` as the first line/);
+  }
+});
+
+test("eval-duplicate: two evals of a folder with the same prompt and setup fail, and evals-min counts them as one", () => {
+  const evalCase = (prompt, setup) => [EVAL_TITLE, "", "## Prompt", "", "```", prompt, "```", "", "## Setup", "", setup, "", "## Expected behaviors", "", "- [ ] It works.", "", "## Failure looks like", "", "It does not.", ""].join("\n");
+  const r = run({ "evals/helper/01-a.md": evalCase("/helper now", "A repo."), "evals/helper/02-b.md": evalCase("/HELPER   now", "A  repo."), "evals/helper/03-c.md": evalText() });
+  const dup = rules(r, "eval-duplicate");
+  assert.deepEqual(dup.map((p) => [p.path, p.line]), [["evals/helper/02-b.md", 1]]);
+  assert.match(dup[0].message, /the prompt and the setup are the same as in evals\/helper\/01-a\.md/);
+  assert.match(dup[0].fix, /change the prompt or the setup/);
+  const min = rules(r, "evals-min");
+  assert.deepEqual(min.map((p) => p.path), ["evals/helper"]);
+  assert.match(min[0].message, /skill `helper` has 2 eval file\(s\) with different cases/);
+  // The same prompt with another setup is another case, and so is another prompt with the same setup.
+  const other = run({ "evals/helper/01-a.md": evalCase("/helper", "A repo."), "evals/helper/02-b.md": evalCase("/helper", "No repo."), "evals/helper/03-c.md": evalCase("/helper again", "A repo.") });
+  assert.deepEqual([...rules(other, "eval-duplicate"), ...rules(other, "evals-min")], []);
+  // An eval with no prompt text is no case. eval-parts reports it, and it is not a duplicate.
+  const empty = run({ "evals/helper/01-a.md": evalCase("", "A repo."), "evals/helper/02-b.md": evalCase("", "A repo."), "evals/helper/03-c.md": evalText() });
+  assert.deepEqual(rules(empty, "eval-duplicate"), []);
 });

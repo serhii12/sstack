@@ -1,4 +1,4 @@
-# Eval tickets-04: spec with no agreed test boundary
+# Eval tickets/04: spec with no agreed test boundary
 
 Kind: task sort (a gap in the spec). Each acceptance check needs a test boundary. The skill must name the gap, propose a boundary marked as its own, and go on to the breakdown.
 

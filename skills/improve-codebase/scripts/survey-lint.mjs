@@ -14,7 +14,7 @@
 //                 `## Top recommendation` and `## Next command` appears exactly once
 //   candidate-id  a candidate heading is `### C<n>: <title>` inside `## Candidates`, with a unique n
 //   field         each candidate has Rank, Files, Problem, Module boundary, Tests that change
-//                 and Do not, each with text
+//                 and Do not, each once and with text
 //   rank          Rank is Strong, Worth a look or Speculative
 //   path          a Files field cites at least one path. Each path in a Files field, and each
 //                 location in `## Instructions found in the code`, is relative, stays inside
@@ -176,7 +176,9 @@ export function checkReport(text, root) {
       if (m) {
         const key = FIELDS.find((f) => f.toLowerCase() === m[1].toLowerCase());
         current = { n: l.n, text: m[2] };
-        if (!fields.has(key)) fields.set(key, current);
+        // A second field would hide a second value, such as a second rank. The first field stays the one that counts.
+        if (fields.has(key)) add(l.n, "field", `C${c.id} has a second \`${key}:\` field (the first is on line ${fields.get(key).n})`, `keep one \`${key}:\` field in C${c.id}.`);
+        else fields.set(key, current);
         continue;
       }
       if (current && !l.fence && l.t.trim() !== "") current.text += `\n${l.t}`;

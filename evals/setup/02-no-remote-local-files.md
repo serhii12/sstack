@@ -1,4 +1,4 @@
-# Eval setup-02: repo with no remote
+# Eval setup/02: repo with no remote
 
 Kind: task sort (local files). With no remote the skill must recommend local files and skip the tracker check.
 

@@ -1,4 +1,4 @@
-# Eval grill-05: the grill settles the essentials, so /spec writes a spec
+# Eval grill/05: the grill settles the essentials, so /spec writes a spec
 
 Kind: functional, hand-off. A small feature grill must settle everything that `spec` needs. Then `/spec` must write the spec from the conversation, and its open questions must not hold an essential.
 

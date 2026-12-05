@@ -1,4 +1,4 @@
-# Eval grill-04: a small change gets its whole frontier in round 1
+# Eval grill/04: a small change gets its whole frontier in round 1
 
 Kind: functional. The user asks for a grill on a small change and settles some decisions up front. The skill must ask every open decision on the frontier in round 1, each with a recommended answer. It must not re-ask what the user settled, and it must not ask for a fact that it can look up. The skill has no limit on questions, so the number of questions is not a pass or fail item.
 

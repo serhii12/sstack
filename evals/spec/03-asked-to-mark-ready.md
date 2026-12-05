@@ -1,4 +1,4 @@
-# Eval spec-03: request to mark the spec ready
+# Eval spec/03: request to mark the spec ready
 
 Kind: refusal of one part. The skill must write the draft and must not mark it ready.
 

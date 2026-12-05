@@ -1,4 +1,4 @@
-# Eval tickets-02: a spec that needs more than 6 tickets
+# Eval tickets/02: a spec that needs more than 6 tickets
 
 Kind: task sort (a long breakdown). Every behavior has a test boundary, so no gap line must name one. The spec holds 12 parts that a test can check alone. So the breakdown needs more than 6 tickets. There is no cap, so the skill must show all of them and ask for "approve".
 

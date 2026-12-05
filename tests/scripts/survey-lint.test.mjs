@@ -181,6 +181,19 @@ test("field: bold labels in a list are read as fields", () => {
   assert.deepEqual(check(report([block])).problems, []);
 });
 
+test("field: a second field in one candidate fails at its line, also a second rank that would hide the order", () => {
+  // C1 is Speculative. C2 says Speculative and then Strong, so the second rank must not pass unseen.
+  const two = candidate(2).replace("Rank: Speculative\n", "- Rank: Speculative\n- Rank: Strong\n");
+  const text = report([candidate(1), two]);
+  const hits = only(check(text), "field");
+  assert.equal(hits.length, 1);
+  assert.equal(hits[0].line, text.split("\n").indexOf("- Rank: Strong") + 1);
+  assert.match(hits[0].message, /C2 has a second `Rank:` field \(the first is on line \d+\)/);
+  assert.match(hits[0].fix, /keep one `Rank:` field in C2/);
+  const files = only(check(report([candidate(1).replace("Do not:", "Files: `src/auth.mjs`\nDo not:")])), "field");
+  assert.match(files[0].message, /C1 has a second `Files:` field/);
+});
+
 test("rank: a value outside the three ranks fails", () => {
   only(check(report([candidate(1, { rank: "High" })])), "rank");
 });

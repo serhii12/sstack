@@ -1,4 +1,4 @@
-# Eval tickets-05: a plan in the conversation and no spec
+# Eval tickets/05: a plan in the conversation and no spec
 
 Kind: task sort. With no spec, the skill must use the plan that the user agreed in this conversation. Nothing is published before approval.
 
