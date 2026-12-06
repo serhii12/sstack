@@ -14,6 +14,7 @@ disable-model-invocation: true
 - `retro` proposes first. Until the user approves, write no file. Only a clear yes counts, by number or "all". Silence does not count. If the user says "apply all" or "skip the proposal" before you propose, that is the yes for every item. Then write the items and list each one in the report. No fence yet
 - Do not propose a rule for `AGENTS.md` or `CLAUDE.md` on your own. These files load into every session. Add only pointers there. A pointer is a line that tells the agent where to find a file. If the user asks for a rule there, push back once, also after an up-front yes. Say why, and propose a check or a standards line. Change neither file in that reply. If the user asks again or confirms, write the rule. Name it in the report. No fence yet
 - A mechanical mistake gets a deterministic check. Default to building the check over writing the rule. A check can fail. A sentence in a standards file cannot. No fence yet
+- Each skill installs alone, so another skill that this skill names can be missing. A skill is missing when its folder is not beside the folder of this skill, at `../<skill>/`. Name each missing skill in one line. For an agent skill, do its step yourself, unless the step says to stop or gives another action. For a typed skill, tell the user to install it, or to ask for that work in plain words. No fence yet
 
 ## Steps
 

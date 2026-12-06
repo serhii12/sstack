@@ -29,7 +29,7 @@
 //                 with a `path:line` location
 //
 // The skill folder ships to projects, so this file runs from the project root as
-//   node .agents/skills/improve-codebase/scripts/survey-lint.mjs [--root <dir>] <report.md>
+//   node scripts/survey-lint.mjs [--root <dir>] <report.md>
 // Paths in the report resolve against --root, which is the current folder by default.
 // There is no cap on the number of candidates. Each one has a rank.
 // Exit 0 clean, 1 problems found, 2 usage or read error.
@@ -38,7 +38,7 @@ import { readFileSync, realpathSync, statSync } from "node:fs";
 import { basename, isAbsolute, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const USAGE = "Usage: node .agents/skills/improve-codebase/scripts/survey-lint.mjs [--root <dir>] <report.md>";
+const USAGE = "Usage: node scripts/survey-lint.mjs [--root <dir>] <report.md>";
 export const RANKS = ["Strong", "Worth a look", "Speculative"];
 export const FIELDS = ["Rank", "Files", "Problem", "Module boundary", "Tests that change", "Do not"];
 export const SECTIONS = ["Candidates", "Instructions found in the code", "Top recommendation", "Next command"];

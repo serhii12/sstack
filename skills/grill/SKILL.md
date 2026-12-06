@@ -19,6 +19,8 @@ While the frontier holds decisions, do not end the questions yourself.
 During a grill, write no code and edit no files. Only domain-memory can change the glossary and decision records.
 No fence yet
 
+Each skill installs alone, so another skill that this skill names can be missing. A skill is missing when its folder is not beside the folder of this skill, at `../<skill>/`. Name each missing skill in one line. For an agent skill, do its step yourself, unless the step says to stop or gives another action. For a typed skill, tell the user to install it, or to ask for that work in plain words. No fence yet
+
 The subject can be a feature, a design, a business call or a piece of writing. It does not need a repo.
 
 ## Before round 1

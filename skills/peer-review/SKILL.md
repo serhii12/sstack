@@ -12,6 +12,8 @@ description: Reviews code changes in this repo on two separate axes, Standards a
 - Report the Standards and Spec findings apart. Never merge or re-rank them.
 - Write the findings to `.artifacts/<task>/review.md` with a status on each.
 No fence yet
+- Each skill installs alone, so another skill that this skill names can be missing. A skill is missing when its folder is not beside the folder of this skill, at `../<skill>/`. Name each missing skill in one line. For an agent skill, do its step yourself, unless the step says to stop or gives another action. For a typed skill, tell the user to install it, or to ask for that work in plain words. No fence yet
+- A path that starts with `scripts/` is in the folder of this skill. In a project install, that folder is `.agents/skills/peer-review/`. When you run a command, put the folder path before it. No fence yet
 
 Review the whole change along two axes. The "Standards" axis asks whether the change follows how this repo writes code. The "Spec" axis asks whether the change does what the spec or ticket asked, at the test boundaries that the team agreed. Each axis is a separate reviewer that has not seen your reasoning. At the end, write the findings to a file. Then a later gate can check that nothing is left open.
 
@@ -19,7 +21,7 @@ The name is `peer-review` because Claude Code already includes the commands `/re
 
 ## 1. Get the diff
 
-Run `node .agents/skills/peer-review/scripts/review-range.mjs --stat` from the project root. If the user or the caller named a base, add `--base <ref>` to the command. The script covers commits since the base, staged and unstaged changes, and new files. It lists lockfiles but leaves their diff out. `--include-lockfiles` shows it. Read the header to see what the script included.
+Run `node scripts/review-range.mjs --stat` from the project root. If the user or the caller named a base, add `--base <ref>` to the command. The script covers commits since the base, staged and unstaged changes, and new files. It lists lockfiles but leaves their diff out. `--include-lockfiles` shows it. Read the header to see what the script included.
 
 - Exit 0: continue.
 - Exit 3: there is nothing to review. Tell the user, and stop. Do not start reviewers. Do not write a review file.
@@ -33,7 +35,7 @@ No fence yet
 
 ## 2. Find the sources
 
-- For Standards, read `AGENTS.md`, `CLAUDE.md`, CONTRIBUTING.md, CODING_STANDARDS.md, `GLOSSARY.md`, accepted decision records and any other file that says how to write code. If no file documents a standard, the Standards reviewer uses the baseline in [SMELLS.md](SMELLS.md). A documented repo rule always overrides the baseline. Also load the agent skill `code-craft`. Give the Standards reviewer `.agents/skills/code-craft/RULES.md`. If the diff has a file that ends in `.ts`, `.tsx`, `.mts` or `.cts`, also give it `.agents/skills/code-craft/TYPESCRIPT.md`.
+- For Standards, read `AGENTS.md`, `CLAUDE.md`, CONTRIBUTING.md, CODING_STANDARDS.md, `GLOSSARY.md`, accepted decision records and any other file that says how to write code. If no file documents a standard, the Standards reviewer uses the baseline in [SMELLS.md](SMELLS.md). A documented repo rule always overrides the baseline. Also load the agent skill `code-craft`. Give the Standards reviewer `../code-craft/RULES.md`. If the diff has a file that ends in `.ts`, `.tsx`, `.mts` or `.cts`, also give it `../code-craft/TYPESCRIPT.md`. If `code-craft` is missing, write `none` on the `Code rules:` line of the brief.
 - For Spec, use the spec or ticket that the user named. If the user named none, look in `.artifacts/<task>/`. Then look for an issue number in the commit messages. Then look for a file under `docs/`, `specs/` or `.scratch/` that matches the branch. If you find nothing, ask. If the user says there is no spec, skip the Spec reviewer and record "no spec available". Do not write requirements from the code.
 - For agreed test boundaries, take them from the spec or ticket. If none are written, say "none agreed".
 
@@ -90,7 +92,7 @@ Number the findings `S1`, `S2` for Standards and `P1`, `P2` for Spec (P for sPec
 
 Give every finding one `Severity:` value, `high`, `medium` or `low`. Write every finding, and do not filter by severity.
 
-Run `node .agents/skills/peer-review/scripts/review-lint.mjs .artifacts/<task>/review.md` to check headings, ranges, statuses, severities and cited file paths.
+Run `node scripts/review-lint.mjs .artifacts/<task>/review.md` to check headings, ranges, statuses, severities and cited file paths.
 Held by: skills/peer-review/scripts/review-lint.mjs
 
 If the caller asks for a follow-up review of the commits after an earlier review, keep the earlier blocks of `.artifacts/<task>/review.md`. The base is the sha after `to` on the last `Range:` line. Append a `## Follow-up` block with its own `Range:` line and its findings. Number them on from the last `S` and `P` numbers.

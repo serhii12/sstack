@@ -28,7 +28,7 @@
 // block closes only on a fence of the same character that is at least as long.
 //
 // The skill folder ships to projects, so this file runs from the project root as
-//   node .agents/skills/spec/scripts/spec-lint.mjs <spec-file>...
+//   node scripts/spec-lint.mjs <spec-file>...
 // In the stack repo it is skills/spec/scripts/spec-lint.mjs.
 // Exit 0 clean, 1 problems found, 2 usage or read error.
 
@@ -36,7 +36,7 @@ import { readFileSync, realpathSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const USAGE = "Usage: node .agents/skills/spec/scripts/spec-lint.mjs <spec-file>...";
+const USAGE = "Usage: node scripts/spec-lint.mjs <spec-file>...";
 const NOT_AGREED = "Not agreed. See Open questions.";
 
 // Required sections, in the order of SPEC-FORMAT.md. `essential` is the name that

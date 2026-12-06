@@ -16,6 +16,10 @@ Each ticket is a thin working piece (Matt Pocock calls it a tracer bullet). It c
 Publish nothing before the user gives a clear yes, such as "approve" or "yes".
 No fence yet
 
+Each skill installs alone, so another skill that this skill names can be missing. A skill is missing when its folder is not beside the folder of this skill, at `../<skill>/`. Name each missing skill in one line. For an agent skill, do its step yourself, unless the step says to stop or gives another action. For a typed skill, tell the user to install it, or to ask for that work in plain words. No fence yet
+
+A path that starts with `scripts/` is in the folder of this skill. In a project install, that folder is `.agents/skills/tickets/`. When you run a command, put the folder path before it. No fence yet
+
 ## Steps
 
 1. Find the tracker. Read `docs/agents/tracker.md` and use its "Publish tickets" section. If the file is missing, write local files under `.scratch/<feature>/tickets/`. Tell the user they can type `/setup` to choose a tracker.
@@ -27,7 +31,7 @@ No fence yet
 5. Show the breakdown and ask (format below). Iterate until the user approves it.
 6. Publish blockers first, so each ticket can name real blockers. Copy the evidence level of the handoff note in this session to the `Evidence level:` line of each ticket. If there is no note, write `behavior`. Follow `docs/agents/tracker.md`. Use the templates in [TICKET-FORMAT.md](TICKET-FORMAT.md). For local files, use the same `<feature>` folder as the spec. On GitHub or GitLab, if the spec is an issue, make each ticket a sub-issue of it. If the tracker doc has native blocking links, use them. Give each ticket the `ready-for-agent` state, as the next section says.
    No fence yet
-7. Check local tickets. Skip this step for GitHub and GitLab. From the project root, run `node .agents/skills/tickets/scripts/tickets-lint.mjs`. Run it alone and with this relative path, so that a permission rule can match it. It checks every file under `.scratch/*/tickets/`. Fix every problem that it prints. It has no cap on the number of tickets. If the project or the user set a cap, add `--max <n>`. Run it again until it exits 0. Exit code 2 means that the script cannot run. If the script is missing or exits 2, read each file for the same checks. Then say in your report that the lint did not run. Held by: skills/tickets/scripts/tickets-lint.mjs
+7. Check local tickets. Skip this step for GitHub and GitLab. From the project root, run `node scripts/tickets-lint.mjs`. Run it alone and with this relative path, so that a permission rule can match it. It checks every file under `.scratch/*/tickets/`. Fix every problem that it prints. It has no cap on the number of tickets. If the project or the user set a cap, add `--max <n>`. Run it again until it exits 0. Exit code 2 means that the script cannot run. If the script is missing or exits 2, read each file for the same checks. Then say in your report that the lint did not run. Held by: skills/tickets/scripts/tickets-lint.mjs
 8. Report. Do not close or edit the spec. Reply with the list of tickets (link or path, title, blockers). Then show the frontier. List the tickets that can start now. For each other ticket, name the tickets that it waits on. Then name the next command. For a ticket on the frontier, type `/build <ticket>` in a fresh session. A ticket with open blockers waits.
    Before the first `/build`, run `git status --short -- GLOSSARY.md docs/`. If it lists files, name each one in the report. Tell the user to commit them and get them into the default branch on `origin` first. `/build` makes each task branch from that branch, so the build and its reviewers read the old glossary and records. No skill commits the local spec and ticket files under `.scratch/`. `/build` reads them from this checkout.
 

@@ -15,7 +15,7 @@
 // line. The header says when the clone is shallow, and it shows the date that git read from --since.
 //
 // The skill folder ships to projects, so this file runs from the project root as
-//   node .agents/skills/improve-codebase/scripts/churn.mjs [--commits <n>] [--since <date>] [--top <n>] [dir]
+//   node scripts/churn.mjs [--commits <n>] [--since <date>] [--top <n>] [dir]
 // In the stack repo it is skills/improve-codebase/scripts/churn.mjs.
 //
 // Exit codes:
@@ -31,7 +31,7 @@ import { basename, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
-const USAGE = "Usage: node .agents/skills/improve-codebase/scripts/churn.mjs [--commits <n>] [--since <date>] [--top <n>] [dir]";
+const USAGE = "Usage: node scripts/churn.mjs [--commits <n>] [--since <date>] [--top <n>] [dir]";
 export const DEFAULT_COMMITS = 200;
 export const DEFAULT_TOP = 20;
 // `git log -n` takes a 32-bit number. A larger value is a usage error, and git must not see it.

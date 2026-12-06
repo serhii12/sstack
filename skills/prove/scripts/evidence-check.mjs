@@ -32,12 +32,12 @@
 //   images, are the only checks on what an image shows.
 //
 // Usage:
-//   node .agents/skills/prove/scripts/evidence-check.mjs <task> [--repo <dir>] [--ticket <file>]
+//   node scripts/evidence-check.mjs <task> [--repo <dir>] [--ticket <file>]
 //        [--strict-head] [--require-fresh-reviewer] [--json]
-//   node .agents/skills/prove/scripts/evidence-check.mjs fill-hashes <task> [--repo <dir>] [--write]
+//   node scripts/evidence-check.mjs fill-hashes <task> [--repo <dir>] [--write]
 //   (`hash` is an old name of `fill-hashes`. A guard that parses shell text can read `hash` as the
 //   shell builtin and refuse the command, so the documented name is `fill-hashes`.)
-//   node .agents/skills/prove/scripts/evidence-check.mjs report <task> [--repo <dir>]
+//   node scripts/evidence-check.mjs report <task> [--repo <dir>]
 //
 // Exit 0 the evidence is sound and every check is `pass`.
 // Exit 1 the evidence has problems. Each problem prints as `path  rule  what is wrong  Fix: ...`.
@@ -61,9 +61,9 @@ import { extname, isAbsolute, join, posix, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const USAGE =
-  "Usage: node .agents/skills/prove/scripts/evidence-check.mjs <task> [--repo <dir>] [--ticket <file>] [--strict-head] [--require-fresh-reviewer] [--json]\n" +
-  "       node .agents/skills/prove/scripts/evidence-check.mjs fill-hashes <task> [--repo <dir>] [--write]\n" +
-  "       node .agents/skills/prove/scripts/evidence-check.mjs report <task> [--repo <dir>]";
+  "Usage: node scripts/evidence-check.mjs <task> [--repo <dir>] [--ticket <file>] [--strict-head] [--require-fresh-reviewer] [--json]\n" +
+  "       node scripts/evidence-check.mjs fill-hashes <task> [--repo <dir>] [--write]\n" +
+  "       node scripts/evidence-check.mjs report <task> [--repo <dir>]";
 
 export const STATUSES = ["pass", "fail", "untested"];
 export const LEVELS = ["cite", "content", "behavior", "red-then-green", "checks"];
@@ -253,7 +253,7 @@ export function check({ repo, task, ticket, strictHead = false, requireFresh = f
   try {
     evReal = realpathSync(evDir);
   } catch {
-    throw new UsageError(`${indexRel} does not exist. Fix: gather the evidence first, then write the index. See skills/prove/INDEX-FORMAT.md.`);
+    throw new UsageError(`${indexRel} does not exist. Fix: gather the evidence first, then write the index. See INDEX-FORMAT.md.`);
   }
   // The evidence must stay in the project. A linked `.artifacts/<task>` or `evidence` folder
   // can put it on a shared or public disk, where nobody checks who reads it.
@@ -316,7 +316,7 @@ export function check({ repo, task, ticket, strictHead = false, requireFresh = f
       }
       if (text !== null) {
         expected = parseAcceptanceChecks(text);
-        if (expected === null) add(ticketRel, "ticket", "the file has no `## Acceptance checks` heading", "add the heading and a `- [ ]` list. See skills/tickets/TICKET-FORMAT.md.");
+        if (expected === null) add(ticketRel, "ticket", "the file has no `## Acceptance checks` heading", "add the heading and a `- [ ]` list. See ../tickets/TICKET-FORMAT.md.");
         else if (expected.length === 0) add(ticketRel, "ticket", "the `## Acceptance checks` list has no `- [ ]` items", "add at least one check.");
         else {
           const dup = expected.filter((c, i) => expected.indexOf(c) !== i);
@@ -431,7 +431,7 @@ export function check({ repo, task, ticket, strictHead = false, requireFresh = f
     }
     const digest = sha256(buf);
     if (!isText(f.sha256) || !/^[0-9a-f]{64}$/.test(f.sha256)) {
-      add(rel, "sha256", "the index has no valid sha256 for this file", `run \`node .agents/skills/prove/scripts/evidence-check.mjs fill-hashes ${task} --write\`, or write "${digest}".`);
+      add(rel, "sha256", "the index has no valid sha256 for this file", `run \`node scripts/evidence-check.mjs fill-hashes ${task} --write\`, or write "${digest}".`);
       ok = false;
     } else if (f.sha256 !== digest) {
       add(rel, "sha256", `the file changed after it was indexed (index ${f.sha256.slice(0, 12)}, file ${digest.slice(0, 12)})`, "capture the evidence again, then update the hash. Never edit a file after you index it.");

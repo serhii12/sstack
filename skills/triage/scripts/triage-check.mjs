@@ -51,8 +51,8 @@
 //   decision     the `Decision:` line names one of the three wontfix cases
 //
 // The skill folder ships to projects, so this file runs from the project root as
-//   node .agents/skills/triage/scripts/triage-check.mjs [--labels <file>] <report.md>...
-//   node .agents/skills/triage/scripts/triage-check.mjs [--labels <file>] --json <file | ->
+//   node scripts/triage-check.mjs [--labels <file>] <report.md>...
+//   node scripts/triage-check.mjs [--labels <file>] --json <file | ->
 // In the stack repo it is skills/triage/scripts/triage-check.mjs.
 //
 // Exit codes:
@@ -65,7 +65,7 @@ import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const USAGE = "Usage: node .agents/skills/triage/scripts/triage-check.mjs [--labels <file>] <report.md>... | [--labels <file>] --json <file | ->";
+const USAGE = "Usage: node scripts/triage-check.mjs [--labels <file>] <report.md>... | [--labels <file>] --json <file | ->";
 export const LABEL_MAP_FILE = "docs/agents/triage-labels.md";
 export const EXIT = { OK: 0, PROBLEMS: 1, USAGE: 2, INPUT: 3 };
 export const CATEGORIES = ["bug", "enhancement"];

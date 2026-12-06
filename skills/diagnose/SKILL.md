@@ -20,6 +20,8 @@ Follow these rules in this order. Print the `Red command:` line as plain text in
 7. Write every result in the notebook, including each disproved cause. A first cause that was right also gets an entry. Held by: evals/diagnose/01-failing-test-planted-bug.md (the notebook file only)
 8. Before you show anything, write `<REDACTED>` in place of every secret. No fence yet
 
+Each skill installs alone, so another skill that this skill names can be missing. A skill is missing when its folder is not beside the folder of this skill, at `../<skill>/`. Name each missing skill in one line. For an agent skill, do its step yourself, unless the step says to stop or gives another action. For a typed skill, tell the user to install it, or to ask for that work in plain words. No fence yet
+
 ## When this skill fits
 
 Use it for one failure that you can name as a symptom. A symptom is an error, a wrong output, a flaky test, or a slow run with a known before and after. This skill does not audit a codebase for problems that nobody saw.

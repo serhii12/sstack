@@ -17,7 +17,7 @@
 //               `<ref>` may change only its `**Status:**` line to `superseded by NNNN`
 //
 // Usage (from project root):
-//   node .agents/skills/domain-memory/scripts/adr-lint.mjs [--max-lines <n>] [--git-base <ref>] [path...]
+//   node scripts/adr-lint.mjs [--max-lines <n>] [--git-base <ref>] [path...]
 // Default target: docs/adr plus any per-context docs/adr folders linked from GLOSSARY-MAP.md.
 // Exit 0 clean, 1 problems found, 2 usage or read error.
 
@@ -26,7 +26,7 @@ import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "n
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const USAGE = "Usage: node .agents/skills/domain-memory/scripts/adr-lint.mjs [--max-lines <n>] [--git-base <ref>] [path...]";
+const USAGE = "Usage: node scripts/adr-lint.mjs [--max-lines <n>] [--git-base <ref>] [path...]";
 export const STATUS_FORMS = ["proposed", "accepted", "superseded by NNNN"];
 export const DEFAULT_MAX_LINES = 45;
 

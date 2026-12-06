@@ -9,6 +9,10 @@ disable-model-invocation: true
 
 `spec` is a typed workflow. It runs only when the user types `/spec`. It reads this conversation and turns it into one spec. A spec is a written record of what the user decided. A fresh session can then pick up the work without the user explaining it again. A spec records decisions the user made. It is never the place to make new decisions.
 
+Each skill installs alone, so another skill that this skill names can be missing. A skill is missing when its folder is not beside the folder of this skill, at `../<skill>/`. Name each missing skill in one line. For an agent skill, do its step yourself, unless the step says to stop or gives another action. For a typed skill, tell the user to install it, or to ask for that work in plain words. No fence yet
+
+A path that starts with `scripts/` is in the folder of this skill. In a project install, that folder is `.agents/skills/spec/`. When you run a command, put the folder path before it. No fence yet
+
 ## It asks nothing new
 
 Work only from this conversation, the code, `GLOSSARY.md` and the decision records in `docs/adr/`. Do not interview the user. Do not settle an open decision yourself. Invent nothing. If little was agreed, still write the spec. If an essential is missing, write it as an open question. The one question is the check of the test boundaries in step 5. Matt Pocock's `to-spec` asks it too.
@@ -66,7 +70,7 @@ No fence yet
    Held by: evals/spec/01-complete-summary.md
 6. Write the spec in the format in [SPEC-FORMAT.md](SPEC-FORMAT.md). Each line must trace to the plan or to a file you read. Copy exact numbers, orderings and "must not" rules as the user gave them. Write the user stories short. Under "Open questions", put each missing essential and each item that the user or the summary names as open. Add each gap that you found, marked `(found by the agent)`. Put the "Assumed without asking" items of the grill in the section of that name.
    Held by: skills/spec/scripts/spec-lint.mjs (sections only)
-7. Check the spec. From the project root, run `node .agents/skills/spec/scripts/spec-lint.mjs <spec-file>`. Run it alone and with this relative path, so that a permission rule can match it. Its last line gives the count of problems. For a tracker, save the body to a file first. Fix every problem that it prints. Run it again until it exits 0. Exit code 2 means that the script cannot run. If the script is missing or exits 2, check the spec by hand against [SPEC-FORMAT.md](SPEC-FORMAT.md). Then say in your report that the lint did not run. Held by: skills/spec/scripts/spec-lint.mjs
+7. Check the spec. From the project root, run `node scripts/spec-lint.mjs <spec-file>`. Run it alone and with this relative path, so that a permission rule can match it. Its last line gives the count of problems. For a tracker, save the body to a file first. Fix every problem that it prints. Run it again until it exits 0. Exit code 2 means that the script cannot run. If the script is missing or exits 2, check the spec by hand against [SPEC-FORMAT.md](SPEC-FORMAT.md). Then say in your report that the lint did not run. Held by: skills/spec/scripts/spec-lint.mjs
 8. Publish it as `docs/agents/tracker.md` says. If the user typed text after `/spec`, use it as the feature name. Otherwise make a short lowercase name with dashes. If a local file already exists, ask before you replace it. On GitHub or GitLab, run the check from the tracker doc before the first write.
    No fence yet
 9. Report. Reply with the link or path, the list of open questions and assumptions, and the next command. Name the gaps that you found as statements. Ask no question in the report. If an essential is missing, the first line is the "Missing from the spec" line. The next command is then `/grill`, then `/spec` again. Otherwise, the next command is `/tickets`, typed in this same session. In the same session, `/tickets` does not have to fetch a long spec from the tracker.

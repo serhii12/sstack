@@ -91,4 +91,4 @@ A `review`:
 - `images`: every image of the entry. Video is not listed.
 - `reply`: the saved reply, as `{ path, sha256 }`. It must hold a `Check:` block with a `Verdict:` line for this check. The block must name each image.
 
-Run `node .agents/skills/prove/scripts/evidence-check.mjs check <task>` to check all schema, path, hash, media, viewport, phase and review rules. Held by: skills/prove/scripts/evidence-check.mjs
+Run `node scripts/evidence-check.mjs check <task>` to check all schema, path, hash, media, viewport, phase and review rules. Held by: skills/prove/scripts/evidence-check.mjs

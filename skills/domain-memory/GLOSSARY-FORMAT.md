@@ -28,7 +28,7 @@ _Avoid_: Client, buyer, account
 - Keep definitions tight. Write one or two sentences at most. Say what the thing is. Leave out what it does.
 - Bold other glossary terms inside a definition (`**Order**`).
 - Include only domain terms specific to this project, never general programming concepts.
-- Write no code detail (file names, function names, types, tables or settings). Run `node .agents/skills/domain-memory/scripts/glossary-lint.mjs` to check format, cross-references, `_Avoid_` clashes and code detail. Held by: skills/domain-memory/scripts/glossary-lint.mjs
+- Write no code detail (file names, function names, types, tables or settings). Run `node scripts/glossary-lint.mjs` to check format, cross-references, `_Avoid_` clashes and code detail. Held by: skills/domain-memory/scripts/glossary-lint.mjs
 - When natural clusters of terms form, group the terms under subheadings. If all terms belong to one area, a flat list is fine.
 - Keep it short. A long glossary usually holds detail that never belonged there. When the user asks you to clean it up, cut that detail first. Then consider whether to split the file.
 

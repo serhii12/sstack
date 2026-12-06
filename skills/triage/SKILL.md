@@ -26,6 +26,8 @@ A repo can also triage pull requests from outside contributors. This is off by d
 - If a label does not exist, give the maintainer the exact command that creates it. Run it after the maintainer says yes. [TRACKERS.md](TRACKERS.md) has the commands. No fence yet
 - Never merge a pull request from triage. A merge into `main` goes only through the merge gate. Held by: hooks/guard-git.mjs, hooks/git-policy.mjs
 - `triage` never runs another typed workflow. It tells the user the next command to type. Held by: scripts/skill-lint.mjs
+- Each skill installs alone, so another skill that this skill names can be missing. A skill is missing when its folder is not beside the folder of this skill, at `../<skill>/`. Name each missing skill in one line. For an agent skill, do its step yourself, unless the step says to stop or gives another action. For a typed skill, tell the user to install it, or to ask for that work in plain words. No fence yet
+- A path that starts with `scripts/` is in the folder of this skill. In a project install, that folder is `.agents/skills/triage/`. When you run a command, put the folder path before it. No fence yet
 
 The maintainer decides if a report is valid, which state it gets and which priority it gets. Your recommendation is input for that decision.
 

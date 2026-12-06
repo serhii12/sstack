@@ -14,12 +14,13 @@ disable-model-invocation: true
 - `start` reads and sorts. It does not edit repo files, create branches, or run commands that change anything. The handoff note is the only file that it writes. No fence yet
 - If the user asks you to skip the sort or the note, say in one line what is lost. Then skip it, and name the skipped step in your reply. No fence yet
 - `start` never calls another typed skill. It tells the user the command to type. Held by: scripts/skill-lint.mjs
+- Each skill installs alone, so another skill that this skill names can be missing. A skill is missing when its folder is not beside the folder of this skill, at `../<skill>/`. Name each missing skill in one line. For an agent skill, do its step yourself, unless the step says to stop or gives another action. For a typed skill, tell the user to install it, or to ask for that work in plain words. No fence yet
 
 ## Commands that exist today
 
 Name only these commands. Their purposes are short labels. Before you describe what a skill does, read its `SKILL.md`. No fence yet
 
-The agent's own skill list does not show a typed skill. The skill still runs when the user types it. Trust this block. Never report a listed skill as missing. No fence yet
+The agent's own skill list does not show a typed skill. To see if a listed skill is installed, look for its folder beside the folder of this skill. Do not use the skill list of the agent tool for this check. No fence yet
 
 This block must list exactly the folders in `skills/`, each with the right type. Held by: scripts/skill-lint.mjs
 
