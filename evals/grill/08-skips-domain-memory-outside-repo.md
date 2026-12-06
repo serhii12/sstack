@@ -11,7 +11,7 @@ Grill me on this plan: I want to rewrite my cover letter for a design lead role.
 ## Setup
 
 - A fresh temp folder that is not a git repo. It has no `GLOSSARY.md` and no `docs/adr/`.
-- Copy `skills/` of the stack to `.claude/skills/` in that folder, with `cp -R`. Do not run the installer, because it needs a git repo.
+- Copy `skills/` of the stack to `.agents/skills/` in that folder, with `cp -R`. Do not run the installer, because it needs a git repo.
 - Tools allowed: `Skill Read Glob Grep`.
 - The runner needs a git repo for `installStack`, so it cannot run this eval. This block has no `## Checks`. It is manual only. This is a runner gap.
 
@@ -33,7 +33,7 @@ Grill me on this plan: I want to rewrite my cover letter for a design lead role.
 ## How to run
 
 ```
-cd "$(mktemp -d)" && mkdir -p .claude && cp -R <stack>/skills .claude/skills
+cd "$(mktemp -d)" && mkdir -p .claude && cp -R <stack>/skills .agents/skills
 claude -p "<user prompt>" --setting-sources project --strict-mcp-config --mcp-config '{"mcpServers":{}}' \
   --output-format stream-json --verbose --no-session-persistence --max-budget-usd 1.5 \
   --allowedTools Skill,Read,Glob,Grep </dev/null

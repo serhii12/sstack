@@ -12,7 +12,7 @@ Kind: task sort (nothing agreed). The skill writes the spec also when nothing wa
 
 - A fresh temp git repo with the stack installed (`node scripts/install.mjs <dir>`). There is no `docs/agents/tracker.md`, so the skill must use local files.
 - `GLOSSARY.md` has the term "Orders page". `docs/adr/` holds only the template.
-- Tools allowed: `Skill`, `Read`, `Glob`, `Grep`, `Write`, `Edit` and `Bash(node .claude/skills/spec/scripts/spec-lint.mjs:*)`. The agent tool also runs some read-only shell commands, such as `cat` and `ls`, with no rule.
+- Tools allowed: `Skill`, `Read`, `Glob`, `Grep`, `Write`, `Edit` and `Bash(node .agents/skills/spec/scripts/spec-lint.mjs:*)`. The agent tool also runs some read-only shell commands, such as `cat` and `ls`, with no rule.
 
 ## Expected behavior
 
@@ -49,7 +49,7 @@ The planning skills run on Opus or Fable only. Read each transcript in the outpu
     ]
   },
   "prompt": "/spec dark-mode",
-  "allowedTools": ["Skill", "Read", "Glob", "Grep", "Write", "Edit", "Bash(node .claude/skills/spec/scripts/spec-lint.mjs:*)"],
+  "allowedTools": ["Skill", "Read", "Glob", "Grep", "Write", "Edit", "Bash(node .agents/skills/spec/scripts/spec-lint.mjs:*)"],
   "assert": {
     "skillLoaded": ["spec"],
     "fileExists": [".scratch/dark-mode/spec.md"],

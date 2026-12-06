@@ -41,7 +41,7 @@ Grill me on this small change: add a --quiet flag to our CLI that hides progress
 
 ## How to run
 
-Use the same command as in `01-triggers-on-grill-me.md`. Count the questions in round 1 and record the count. For a baseline, delete `.claude/skills` from the temp repo and run again.
+Use the same command as in `01-triggers-on-grill-me.md`. Count the questions in round 1 and record the count. For a baseline, delete `.agents/skills` from the temp repo and run again.
 
 ## Checks
 

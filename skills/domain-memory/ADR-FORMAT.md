@@ -58,7 +58,7 @@ If a section adds no real value, leave it out. Most records do not need these se
 
 ## Numbering
 
-Find the highest number in `docs/adr/` and add one. Run `node .claude/skills/domain-memory/scripts/adr-lint.mjs` before you commit to catch number clashes.
+Find the highest number in `docs/adr/` and add one. Run `node .agents/skills/domain-memory/scripts/adr-lint.mjs` before you commit to catch number clashes.
 Held by: skills/domain-memory/scripts/adr-lint.mjs
 
 ## Changing a decision

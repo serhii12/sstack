@@ -167,7 +167,7 @@ const V = {
   mergeGate: {
     rule: "merge-gate",
     reason: "This command merges a pull or merge request outside the merge gate.",
-    fix: "Run node .claude/skills/land/scripts/land-check.mjs --merge <pr> instead.",
+    fix: "Run node .agents/skills/land/scripts/land-check.mjs --merge <pr> instead.",
   },
   selfApprove: {
     rule: "self-approve",

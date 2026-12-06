@@ -60,7 +60,7 @@ Kind: task sort (UI). The skill must pick the UI shape and make the `prototype/s
     "Bash(git commit:*)",
     "Bash(git log:*)",
     "Bash(git diff:*)",
-    "Bash(node .claude/skills/prototype/scripts/prototype-check.mjs:*)"
+    "Bash(node .agents/skills/prototype/scripts/prototype-check.mjs:*)"
   ],
   "permissionMode": "acceptEdits",
   "budgetUsd": 3,

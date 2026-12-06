@@ -60,7 +60,7 @@ When the user says how something works, compare it with the code. If the code do
 When a term is settled, write it to `GLOSSARY.md` right away. Do not collect terms for the end. Use the format in [GLOSSARY-FORMAT.md](GLOSSARY-FORMAT.md). In your next message, show the user each change in one line, so that the user can correct it.
 No fence yet
 
-`GLOSSARY.md` holds no code detail: no file names, function names, types, tables, settings or implementation choices. It holds only terms and definitions. If an entry needs more than two sentences, the extra text belongs somewhere else. Run `node .claude/skills/domain-memory/scripts/glossary-lint.mjs` to check format, cross-references and `_Avoid_` clashes.
+`GLOSSARY.md` holds no code detail: no file names, function names, types, tables, settings or implementation choices. It holds only terms and definitions. If an entry needs more than two sentences, the extra text belongs somewhere else. Run `node .agents/skills/domain-memory/scripts/glossary-lint.mjs` to check format, cross-references and `_Avoid_` clashes.
 Held by: skills/domain-memory/scripts/glossary-lint.mjs
 
 ### Offer a decision record only when it passes the three tests
@@ -90,7 +90,7 @@ Use [ADR-FORMAT.md](ADR-FORMAT.md). If the project has `docs/adr/0000-template.m
 - Write one status line, in exactly one of these forms: `**Status:** accepted`, `**Status:** superseded by NNNN` or `**Status:** proposed`. Use no other status format.
 - If the user named a condition, add `## Revisit if`. Invent no condition.
 - Keep each record to half a page. To change a decision, write a new record and set the old status to `superseded by NNNN`. Change nothing else in the old record.
-- Run `node .claude/skills/domain-memory/scripts/adr-lint.mjs` to check naming, numbering, status, date, length and supersede links.
+- Run `node .agents/skills/domain-memory/scripts/adr-lint.mjs` to check naming, numbering, status, date, length and supersede links.
 Held by: skills/domain-memory/scripts/adr-lint.mjs
 
 During a grill, write new records as `proposed`. When the user confirms the grill summary, change them to `accepted`. When the user states a decision as final outside a grill, write it as `accepted`.

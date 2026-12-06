@@ -47,7 +47,7 @@ The user judges if the prototype answers the question and if it is good enough. 
    ```
 
 6. Build it as LOGIC.md or UI.md says. Put every new file in `prototypes/<name>/`. Keep the state in memory. Write no tests, no abstractions, and no error handling beyond what makes it run. Use no real database, no network call and no secret. Held by: skills/prototype/scripts/prototype-check.mjs (no test files only)
-7. Run the check. From the project root, run `node .claude/skills/prototype/scripts/prototype-check.mjs <name>`. Run it alone, with this relative path, so that a permission rule can match it. Fix each problem that it prints. Run it again until it exits 0. Held by: skills/prototype/scripts/prototype-check.mjs
+7. Run the check. From the project root, run `node .agents/skills/prototype/scripts/prototype-check.mjs <name>`. Run it alone, with this relative path, so that a permission rule can match it. Fix each problem that it prints. Run it again until it exits 0. Held by: skills/prototype/scripts/prototype-check.mjs
    - Exit 1: a rule is broken. Each line says what failed and how to fix it.
    - Exit 2: fix the command. Exit 3: git or the base branch is missing. Say in the report that the check did not run.
 8. Hand it over and stop. Tell the user the question, the command that runs the prototype, and what to look at. Ask: "Does this answer the question? What is your verdict?" Then wait for the user.

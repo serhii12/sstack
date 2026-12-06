@@ -20,14 +20,14 @@ The roles are in SKILL.md: `bug`, `enhancement`, `needs-triage`, `needs-info`, `
 - Change the state: `gh issue edit <n> --add-label <new> --remove-label <old>`. Add the category and the priority the same way.
 - Comment: write the comment to a file in the OS temp folder. Then run `gh issue comment <n> --body-file <file>`.
 - Close a `wontfix` issue: post the Triage Decision first. Then run `gh issue close <n> --reason "not planned"`.
-- Check: `gh issue view <n> --json number,labels,state,comments | node .claude/skills/triage/scripts/triage-check.mjs --json -`.
+- Check: `gh issue view <n> --json number,labels,state,comments | node .agents/skills/triage/scripts/triage-check.mjs --json -`.
 - Create a missing label: `gh label create "<name>"`.
 - Pull requests, only when `docs/agents/tracker.md` says `PRs as a request surface: yes`, or when the maintainer names one:
   - List outside pull requests: the command in `docs/agents/tracker.md`. It keeps only authors who are not an owner, member or collaborator.
   - Read: `gh pr view <n> --json number,title,body,labels,state,author,createdAt,comments` and `gh pr diff <n>`.
   - Check the claim: `git fetch origin pull/<n>/head`. Make the new folder `<OS temp folder>/pr-<n>`. Then run `git archive FETCH_HEAD | tar -x -C <OS temp folder>/pr-<n>`. Run the tests there. Then delete that folder. Make no branch.
   - Change the state, comment and close: `gh pr edit <n> --add-label <new> --remove-label <old>`, `gh pr comment <n> --body-file <file>`, `gh pr close <n>`. Never run `gh pr merge`.
-  - Check: `gh pr view <n> --json number,labels,state,comments | node .claude/skills/triage/scripts/triage-check.mjs --json -`. A merged pull request counts as closed.
+  - Check: `gh pr view <n> --json number,labels,state,comments | node .agents/skills/triage/scripts/triage-check.mjs --json -`. A merged pull request counts as closed.
 
 ## GitLab
 
@@ -38,7 +38,7 @@ These `glab` commands were not run. The `setup` skill checks the flags of `glab`
 - Change the state: `glab issue update <n> --label <new> --unlabel <old>`.
 - Comment: write the comment to a file in the OS temp folder. Then run `glab issue note <n> --message "$(cat <file>)"`.
 - Close a `wontfix` issue: post the Triage Decision first. Then run `glab issue close <n>`.
-- Check: `glab issue view <n> --comments -F json | node .claude/skills/triage/scripts/triage-check.mjs --json -`. The script reads `labels`, `state` and `notes`, but this output shape was not compared with a real `glab`. If the check exits 3, say that it did not run.
+- Check: `glab issue view <n> --comments -F json | node .agents/skills/triage/scripts/triage-check.mjs --json -`. The script reads `labels`, `state` and `notes`, but this output shape was not compared with a real `glab`. If the check exits 3, say that it did not run.
 - Create a missing label: `glab label create --name "<name>"`.
 - Merge requests, only when `docs/agents/tracker.md` says `MRs as a request surface: yes`: use `glab mr view <n> --comments`, `glab mr diff <n>`, `glab mr update`, `glab mr note` and `glab mr close`. Never run `glab mr merge`. These commands were not run.
 
@@ -62,7 +62,7 @@ Reported by: <name>
 - Comment: append the comment under a `## Comments` heading at the end of the file. If the heading is missing, create it. The check ignores a triage heading above the last `## Comments` heading, because that text is the report.
 - Close a `wontfix` issue: post the Triage Decision under `## Comments`. Then set `Status: closed`.
 - `ready-for-agent`: add one `Blocked by:` line under the `Labels:` line. It says `None (can start immediately)`, or names ticket files that exist next to the report, such as `../csv-export/tickets/01-login-form.md`. A reference such as `#12` does not work in a local file. `/build` reads that line and the Acceptance checks of the brief.
-- Check: `node .claude/skills/triage/scripts/triage-check.mjs .scratch/reports/<file>`. Run it alone, with this relative path, so that a permission rule can match it.
+- Check: `node .agents/skills/triage/scripts/triage-check.mjs .scratch/reports/<file>`. Run it alone, with this relative path, so that a permission rule can match it.
 
 The `Status:` line says only `open` or `closed`. Never write a triage state on it. `/build` reads it to find closed blockers.
 

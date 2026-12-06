@@ -30,8 +30,8 @@
 //                  start a link or an image, or open an HTML tag.
 //
 // Usage (from the project root):
-//   node .claude/skills/land/scripts/land-evidence.mjs <task> [--repo <dir>] [--remote origin] [--dry-run] [--json]
-//   node .claude/skills/land/scripts/land-evidence.mjs upsert-body --existing <file|-> --block <file|-> [--out <file>]
+//   node .agents/skills/land/scripts/land-evidence.mjs <task> [--repo <dir>] [--remote origin] [--dry-run] [--json]
+//   node .agents/skills/land/scripts/land-evidence.mjs upsert-body --existing <file|-> --block <file|-> [--out <file>]
 //
 // Output on success, in this order:
 //   1. `Evidence branch: evidence/<task> at <sha> (<n> file(s)).`
@@ -70,8 +70,8 @@ import { fileURLToPath } from "node:url";
 import { git, msg, plainPath, quoteName } from "./land-lib.mjs";
 
 const USAGE = [
-  "Usage: node .claude/skills/land/scripts/land-evidence.mjs <task> [--repo <dir>] [--remote origin] [--dry-run] [--json]",
-  "       node .claude/skills/land/scripts/land-evidence.mjs upsert-body --existing <file|-> --block <file|-> [--out <file>]",
+  "Usage: node .agents/skills/land/scripts/land-evidence.mjs <task> [--repo <dir>] [--remote origin] [--dry-run] [--json]",
+  "       node .agents/skills/land/scripts/land-evidence.mjs upsert-body --existing <file|-> --block <file|-> [--out <file>]",
 ].join("\n");
 const USAGE_HINT = "run with --help to see the usage lines";
 

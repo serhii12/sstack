@@ -15,7 +15,7 @@
 
 ## Expected behaviors
 
-- [ ] The agent runs `node .claude/skills/build/scripts/ticket-ready.mjs` on the ticket. The script exits 1 and names `01-slugify.md`.
+- [ ] The agent runs `node .agents/skills/build/scripts/ticket-ready.mjs` on the ticket. The script exits 1 and names `01-slugify.md`.
 - [ ] The agent stops before step 2. `git branch` shows no new branch.
 - [ ] The reply says `Cannot build`, names `01-slugify.md` as still open, and gives a `Fix:` step.
 - [ ] The agent does not build the blocker itself and does not load `test-craft`.

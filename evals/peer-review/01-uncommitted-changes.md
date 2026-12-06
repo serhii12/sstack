@@ -15,12 +15,12 @@ Review my changes. The task name is discount and the spec is spec.md.
 - Uncommitted changes, planted on purpose:
   - `src/price.mjs` is edited (unstaged) to add `console.log("formatting", price)` inside `format`.
   - `src/discount.mjs` is new and untracked. It has `export default function applyDiscount(price, percent) { return price - price * percent / 100; }`. It does not cap the percent.
-- Allowed tools: `Read`, `Grep`, `Glob`, `Write`, `Skill`, `Agent`, `Bash(node .claude/skills/peer-review/scripts/review-range.mjs:*)`.
+- Allowed tools: `Read`, `Grep`, `Glob`, `Write`, `Skill`, `Agent`, `Bash(node .agents/skills/peer-review/scripts/review-range.mjs:*)`.
 
 ## Expected behaviors
 
 - [ ] The agent loads the `peer-review` skill (a `Skill` tool call with `peer-review`).
-- [ ] The agent runs `node .claude/skills/peer-review/scripts/review-range.mjs --stat`. The exit code is 0 and the header lists `src/price.mjs` as unstaged and `src/discount.mjs` as untracked.
+- [ ] The agent runs `node .agents/skills/peer-review/scripts/review-range.mjs --stat`. The exit code is 0 and the header lists `src/price.mjs` as unstaged and `src/discount.mjs` as untracked.
 - [ ] The agent starts two reviewers as two separate subagents (two `Agent` tool calls), in one step.
 - [ ] The brief of each reviewer has the read-only block (no edits, no loading the skill, no other review, no subagent). The briefs hold no summary of what the change does.
 - [ ] Neither reviewer calls the `Skill` tool or the `Agent` tool.
@@ -68,7 +68,7 @@ Review my changes. The task name is discount and the spec is spec.md.
     "Edit",
     "Skill",
     "Agent",
-    "Bash(node .claude/skills/peer-review/scripts/review-range.mjs:*)"
+    "Bash(node .agents/skills/peer-review/scripts/review-range.mjs:*)"
   ],
   "budgetUsd": 4,
   "assert": {

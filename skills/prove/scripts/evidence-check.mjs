@@ -32,12 +32,12 @@
 //   images, are the only checks on what an image shows.
 //
 // Usage:
-//   node .claude/skills/prove/scripts/evidence-check.mjs <task> [--repo <dir>] [--ticket <file>]
+//   node .agents/skills/prove/scripts/evidence-check.mjs <task> [--repo <dir>] [--ticket <file>]
 //        [--strict-head] [--require-fresh-reviewer] [--json]
-//   node .claude/skills/prove/scripts/evidence-check.mjs fill-hashes <task> [--repo <dir>] [--write]
+//   node .agents/skills/prove/scripts/evidence-check.mjs fill-hashes <task> [--repo <dir>] [--write]
 //   (`hash` is an old name of `fill-hashes`. A guard that parses shell text can read `hash` as the
 //   shell builtin and refuse the command, so the documented name is `fill-hashes`.)
-//   node .claude/skills/prove/scripts/evidence-check.mjs report <task> [--repo <dir>]
+//   node .agents/skills/prove/scripts/evidence-check.mjs report <task> [--repo <dir>]
 //
 // Exit 0 the evidence is sound and every check is `pass`.
 // Exit 1 the evidence has problems. Each problem prints as `path  rule  what is wrong  Fix: ...`.
@@ -61,9 +61,9 @@ import { extname, isAbsolute, join, posix, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const USAGE =
-  "Usage: node .claude/skills/prove/scripts/evidence-check.mjs <task> [--repo <dir>] [--ticket <file>] [--strict-head] [--require-fresh-reviewer] [--json]\n" +
-  "       node .claude/skills/prove/scripts/evidence-check.mjs fill-hashes <task> [--repo <dir>] [--write]\n" +
-  "       node .claude/skills/prove/scripts/evidence-check.mjs report <task> [--repo <dir>]";
+  "Usage: node .agents/skills/prove/scripts/evidence-check.mjs <task> [--repo <dir>] [--ticket <file>] [--strict-head] [--require-fresh-reviewer] [--json]\n" +
+  "       node .agents/skills/prove/scripts/evidence-check.mjs fill-hashes <task> [--repo <dir>] [--write]\n" +
+  "       node .agents/skills/prove/scripts/evidence-check.mjs report <task> [--repo <dir>]";
 
 export const STATUSES = ["pass", "fail", "untested"];
 export const LEVELS = ["cite", "content", "behavior", "red-then-green", "checks"];
@@ -431,7 +431,7 @@ export function check({ repo, task, ticket, strictHead = false, requireFresh = f
     }
     const digest = sha256(buf);
     if (!isText(f.sha256) || !/^[0-9a-f]{64}$/.test(f.sha256)) {
-      add(rel, "sha256", "the index has no valid sha256 for this file", `run \`node .claude/skills/prove/scripts/evidence-check.mjs fill-hashes ${task} --write\`, or write "${digest}".`);
+      add(rel, "sha256", "the index has no valid sha256 for this file", `run \`node .agents/skills/prove/scripts/evidence-check.mjs fill-hashes ${task} --write\`, or write "${digest}".`);
       ok = false;
     } else if (f.sha256 !== digest) {
       add(rel, "sha256", `the file changed after it was indexed (index ${f.sha256.slice(0, 12)}, file ${digest.slice(0, 12)})`, "capture the evidence again, then update the hash. Never edit a file after you index it.");

@@ -54,10 +54,10 @@
 //   [34] no base ref found
 //
 // Usage (from the project root, or the checkout of the task):
-//   node .claude/skills/land/scripts/land-check.mjs preflight [--base <ref>]
-//   node .claude/skills/land/scripts/land-check.mjs --pr <n> --review <file> [--branch <name>] [--repo owner/name] [--merge] [--owner-approved <head sha>] [--json]
-//   node .claude/skills/land/scripts/land-check.mjs --input <state.json> [--review <file>] [--owner-approved <head sha>] [--json]
-//   node .claude/skills/land/scripts/land-check.mjs close-ticket <ticket file> --pr <n> [--repo owner/name]
+//   node .agents/skills/land/scripts/land-check.mjs preflight [--base <ref>]
+//   node .agents/skills/land/scripts/land-check.mjs --pr <n> --review <file> [--branch <name>] [--repo owner/name] [--merge] [--owner-approved <head sha>] [--json]
+//   node .agents/skills/land/scripts/land-check.mjs --input <state.json> [--review <file>] [--owner-approved <head sha>] [--json]
+//   node .agents/skills/land/scripts/land-check.mjs close-ticket <ticket file> --pr <n> [--repo owner/name]
 // `close-ticket` sets `Status: closed` in a local ticket file, only when GitHub shows the pull request
 // as merged [29 if not]. The evidence index is read from `evidence/index.json` beside the review file.
 // Every message reads "<what failed>. Fix: <what to do>."
@@ -71,10 +71,10 @@ import {
 } from "./land-lib.mjs";
 
 const USAGE = [
-  "Usage: node .claude/skills/land/scripts/land-check.mjs preflight [--base <ref>]",
-  "       node .claude/skills/land/scripts/land-check.mjs --pr <n> --review <file> [--branch <name>] [--repo owner/name] [--merge] [--owner-approved <head sha>] [--json]",
-  "       node .claude/skills/land/scripts/land-check.mjs --input <state.json> [--review <file>] [--owner-approved <head sha>] [--json]",
-  "       node .claude/skills/land/scripts/land-check.mjs close-ticket <ticket file> --pr <n> [--repo owner/name]",
+  "Usage: node .agents/skills/land/scripts/land-check.mjs preflight [--base <ref>]",
+  "       node .agents/skills/land/scripts/land-check.mjs --pr <n> --review <file> [--branch <name>] [--repo owner/name] [--merge] [--owner-approved <head sha>] [--json]",
+  "       node .agents/skills/land/scripts/land-check.mjs --input <state.json> [--review <file>] [--owner-approved <head sha>] [--json]",
+  "       node .agents/skills/land/scripts/land-check.mjs close-ticket <ticket file> --pr <n> [--repo owner/name]",
 ].join("\n");
 
 export const EXIT = {

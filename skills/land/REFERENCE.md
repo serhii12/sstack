@@ -94,7 +94,7 @@ The scripts hold these tables: `GATE_STATES`, `REVIEW_STATES` and `MERGE_PHASES`
 
 ## The risk config
 
-A person writes `.stack/risk.json` on the default branch. The scripts read it from the default branch only. Run `node .claude/skills/land/scripts/land-risk.mjs --default-config` to print the default config, and `--check-config <file>` to check edits.
+A person writes `.stack/risk.json` on the default branch. The scripts read it from the default branch only. Run `node .agents/skills/land/scripts/land-risk.mjs --default-config` to print the default config, and `--check-config <file>` to check edits.
 
 Built-in fences (CI workflows, `.githooks/`, `.husky/`, `.claude/`, `.agents/`, `.codex/`, `.stack/`, `CODEOWNERS`) stay high risk and cannot be lowered. `land-lib.mjs` holds the exact rules and globs. Private repos need `?raw=true` blob links on `evidence/<task>` because `raw.githubusercontent.com` fails for signed-in private readers.
 

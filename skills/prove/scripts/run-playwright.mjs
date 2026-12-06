@@ -20,8 +20,8 @@
 // the same folder. This file is new code in Node, so the stack needs no Bash.
 //
 // The skill folder ships to projects, so this file runs from the project root as
-//   node .claude/skills/prove/scripts/run-playwright.mjs <capture.mjs> [script arguments...]
-//   node .claude/skills/prove/scripts/run-playwright.mjs --dry-run <capture.mjs>
+//   node .agents/skills/prove/scripts/run-playwright.mjs <capture.mjs> [script arguments...]
+//   node .agents/skills/prove/scripts/run-playwright.mjs --dry-run <capture.mjs>
 // Exit codes: the exit code of the capture script, 2 usage error, 3 the install failed.
 
 import { spawnSync } from "node:child_process";
@@ -30,7 +30,7 @@ import { homedir, platform, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const USAGE = "Usage: node .claude/skills/prove/scripts/run-playwright.mjs [--dry-run] <capture.mjs> [script arguments...]";
+const USAGE = "Usage: node .agents/skills/prove/scripts/run-playwright.mjs [--dry-run] <capture.mjs> [script arguments...]";
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const MANIFEST_DIR = join(HERE, "playwright");
 export const EXIT = { USAGE: 2, INSTALL: 3 };

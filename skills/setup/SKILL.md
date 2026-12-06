@@ -21,7 +21,7 @@ disable-model-invocation: true
 
 It knows four trackers: GitHub (with `gh`), GitLab (with `glab`), local markdown files under `.scratch/`, and **Other**. Other is any tracker with no seed doc, such as Jira or Linear. For Other, the user describes the workflow, and `setup` records it as free text.
 
-Each known tracker has a seed doc that `setup` copies and fills in. The seed docs travel with this skill. In a project they are in `.claude/skills/setup/`. In the stack repo they are here:
+Each known tracker has a seed doc that `setup` copies and fills in. The seed docs travel with this skill. In a project they are in `.agents/skills/setup/`. In the stack repo they are here:
 
 - [tracker/github.md](tracker/github.md): GitHub issues through `gh`
 - [tracker/gitlab.md](tracker/gitlab.md): GitLab issues through `glab`
@@ -41,7 +41,7 @@ The user can also ask for the git hooks or the risk settings. Do the tracker and
    - `gh --version` and `glab --version`: which tool is installed, and which version?
    - `docs/agents/tracker.md` and `docs/agents/triage-labels.md`: if they exist, read them.
    - `.scratch/`: if it exists, local files can already be in use.
-   - `.claude/skills/triage/`: if it exists, the triage skill is installed, and step 5 runs.
+   - `.agents/skills/triage/`: if it exists, the triage skill is installed, and step 5 runs.
    - If a check is denied or fails, say so in one line and do the next check. Do not ask the user about it. Step 4 checks the tool later.
 2. **Recommend one tracker and ask one question.** Pick in this order: the tracker that the user typed or named, the host of the remote, then local files. Word the question so that "yes" accepts your recommendation. Use these three lines, and keep `Recommended: yes.` as it is:
 

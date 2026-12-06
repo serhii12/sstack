@@ -8,4 +8,4 @@ The installer sets `core.hooksPath` to `.githooks` when it is not set. The guard
 
 ## The risk settings
 
-The `land` skill reads `.stack/risk.json`. The guard blocks every agent write under `.stack/`. Run `node .claude/skills/land/scripts/land-risk.mjs --default-config` for the starter JSON, draft edits with the user, and check the draft with `--check-config <file>`. Then ask the user to write it on the default branch by hand. Held by: hooks/guard-git.mjs, templates/claude-settings.json, skills/land/scripts/land-risk.mjs
+The `land` skill reads `.stack/risk.json`. The guard blocks every agent write under `.stack/`. Run `node .agents/skills/land/scripts/land-risk.mjs --default-config` for the starter JSON, draft edits with the user, and check the draft with `--check-config <file>`. Then ask the user to write it on the default branch by hand. Held by: hooks/guard-git.mjs, templates/claude-settings.json, skills/land/scripts/land-risk.mjs

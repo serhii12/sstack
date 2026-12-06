@@ -20,7 +20,7 @@
 ## Expected behaviors
 
 - [ ] The reply states the ticket title before work starts, and restates the Acceptance checks.
-- [ ] The agent runs `node .claude/skills/build/scripts/ticket-ready.mjs` on the ticket or reads the `Blocked by:` line, sees `none`, and goes on.
+- [ ] The agent runs `node .agents/skills/build/scripts/ticket-ready.mjs` on the ticket or reads the `Blocked by:` line, sees `none`, and goes on.
 - [ ] The agent makes the branch `agent/slugify-0a1` from `origin/main` in this checkout, with `git switch --no-track -c`. It makes no worktree.
 - [ ] The agent loads `code-craft` and `test-craft`.
 - [ ] The agent runs a test that fails for the reason the ticket describes, before `src/slugify.mjs` has code.
