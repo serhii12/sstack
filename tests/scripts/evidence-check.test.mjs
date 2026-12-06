@@ -729,6 +729,74 @@ test("phase: other levels do not need before files, and a bad phase value is ref
   withProject((p) => assertProblem(mutate(p, (i) => (i.checks[1].evidence[0].phase = "during")), "schema", "phase"));
 });
 
+test("phase, reason, video-name, and PII: identical before/after, multiline reason, 32-hex webm, and PII in Also fail", () => {
+  withProject((p) => {
+    const r = mutate(p, (i) => {
+      i.level = "red-then-green";
+      const same = p.put("output/same-a.txt", "identical\n");
+      const same2 = p.put("output/same-b.txt", "identical\n");
+      i.checks[0].evidence[0].phase = "before";
+      i.checks[0].evidence[1].phase = "after";
+      i.checks[1].evidence = [{ ...same, phase: "before" }, { ...same2, phase: "after" }];
+      const b2 = p.put("output/b2.txt", "fail\n");
+      i.checks[2].evidence = [{ ...b2, phase: "before" }, { ...i.checks[2].evidence[0], phase: "after" }];
+    });
+    assertProblem(r, "phase", "byte-identical");
+  });
+  for (const zeroText of ["output\nexit_code: 0\n", "output\nexit_code=0\n", "Exit code: 0\n", "exited with code 0\n"]) {
+    withProject((p) => {
+      const r = mutate(p, (i) => {
+        i.level = "red-then-green";
+        const b1 = p.put("output/before-zero.txt", zeroText);
+        const b2 = p.put("output/b2.txt", "exit_code: 1\n");
+        i.checks[0].evidence[0].phase = "before";
+        i.checks[0].evidence[1].phase = "after";
+        i.checks[1].evidence = [{ ...b1, phase: "before" }, { ...i.checks[1].evidence[0], phase: "after" }];
+        i.checks[2].evidence = [{ ...b2, phase: "before" }, { ...i.checks[2].evidence[0], phase: "after" }];
+      });
+      assertProblem(r, "phase", "exit code 0");
+    });
+  }
+  withProject((p) => {
+    const r = mutate(p, (i) => {
+      i.level = "red-then-green";
+      const b1 = p.put("output/b1.txt", "AssertionError\nexit_code: 1\n");
+      const a1 = p.put("output/a1.txt", "ok\nexit_code: 0\n");
+      const b2 = p.put("output/b2.txt", "FAIL\n");
+      i.checks[0].evidence[0].phase = "before";
+      i.checks[0].evidence[1].phase = "after";
+      i.checks[1].evidence = [{ ...b1, phase: "before" }, { ...a1, phase: "after" }];
+      i.checks[2].evidence = [{ ...b2, phase: "before" }, { ...i.checks[2].evidence[0], phase: "after" }];
+    });
+    assert.equal(r.code, 0, r.err);
+  });
+  withProject((p) => {
+    const r = mutate(p, (i) => {
+      i.checks[2].status = "untested";
+      i.checks[2].reason = "line one\nline two";
+    });
+    assertProblem(r, "reason", "multiple lines");
+  });
+  withProject((p) => {
+    const r = mutate(p, (i) => {
+      const rand = p.put("video/0123456789abcdef0123456789abcdef.webm", Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0x00]));
+      i.checks[0].evidence.push(rand);
+    });
+    assertProblem(r, "video-name", "random 32-hex");
+  });
+  withProject((p) => {
+    const r = mutate(p, (i) => {
+      const imgs = i.checks[0].review.images.map((x) => x.split("/").pop()).join(", ");
+      const rep = p.put(
+        "reviews/pii.md",
+        `Check: ${i.checks[0].check}\nVerdict: matches\nSeen: ${imgs}\nDiffers: nothing\nAlso: real email visible in header\n`,
+      );
+      i.checks[0].review.reply = rep;
+    });
+    assertProblem(r, "review-reply", "personal data or secrets");
+  });
+});
+
 // ---------- commit ----------
 
 test("commit: missing, malformed or unknown", () => {

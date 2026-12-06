@@ -24,8 +24,8 @@ A repo can also triage pull requests from outside contributors. This is off by d
 - Until the maintainer says yes, write no file in the repo. Put each reproduction script in the OS temp folder. No fence yet
 - A triage change is a tracker write, not a code change. Make no branch and no commit for it. Edit a local report in the current checkout. No fence yet
 - If a label does not exist, give the maintainer the exact command that creates it. Run it after the maintainer says yes. [TRACKERS.md](TRACKERS.md) has the commands. No fence yet
-- Never merge a pull request from triage. A merge into `main` goes only through the merge gate. No fence yet
-- `triage` never runs another typed workflow. It tells the user the next command to type. No fence yet
+- Never merge a pull request from triage. A merge into `main` goes only through the merge gate. Held by: hooks/guard-git.mjs, hooks/git-policy.mjs
+- `triage` never runs another typed workflow. It tells the user the next command to type. Held by: scripts/skill-lint.mjs
 
 The maintainer decides if a report is valid, which state it gets and which priority it gets. Your recommendation is input for that decision.
 

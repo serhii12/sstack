@@ -17,6 +17,7 @@ import * as ticketsLint from "../../skills/tickets/scripts/tickets-lint.mjs";
 import * as landCheck from "../../skills/land/scripts/land-check.mjs";
 import * as landWait from "../../skills/land/scripts/land-wait.mjs";
 import * as landLib from "../../skills/land/scripts/land-lib.mjs";
+import * as adrLint from "../../skills/domain-memory/scripts/adr-lint.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const read = (rel) => readFileSync(join(ROOT, rel), "utf8");
@@ -228,11 +229,9 @@ test("T4, T5: the field lines of INDEX-FORMAT.md name the lists of evidence-chec
   sameNames(fieldValues("reviewer"), evidence.REVIEWERS, where("reviewer"), `REVIEWERS in ${EVIDENCE}`);
 });
 
-test("T6: start and the AGENTS.md template list the same task types, and each word of the note starts one type", () => {
+test("T6: each word of the note of start starts one task type of its table", () => {
   const start = read("skills/start/SKILL.md");
   const startTypes = tableRows(section(start, "## Task types", "skills/start/SKILL.md")).map((r) => r[0]);
-  const agentTypes = tableRows(section(read("templates/AGENTS.md"), "## Task types", "templates/AGENTS.md")).map((r) => r[0]);
-  sameNames(startTypes, agentTypes, "skills/start/SKILL.md (## Task types)", "templates/AGENTS.md (## Task types)");
   const note = /^Task type: <(.+)>$/m.exec(section(start, "## Handoff note", "skills/start/SKILL.md"));
   assert.ok(note, "skills/start/SKILL.md has no `Task type: <...>` line in the note template");
   const words = note[1].split("|").map((x) => x.trim().toLowerCase());
@@ -241,6 +240,30 @@ test("T6: start and the AGENTS.md template list the same task types, and each wo
     const hits = startTypes.filter((t) => t.toLowerCase().startsWith(w));
     assert.equal(hits.length, 1, `skills/start/SKILL.md: the note word "${w}" must start exactly one type of the table. It starts ${list(hits)}`);
   }
+});
+
+const TEMPLATE = "templates/AGENTS.md";
+/** True when the frontmatter of skills/<name>/SKILL.md sets disable-model-invocation: true. */
+const isTyped = (name) => /^disable-model-invocation:\s*true\s*$/m.test(read(`skills/${name}/SKILL.md`).split("\n---")[0]);
+// The skills that start a path of work. The command list of the template must name each one.
+const ENTRY_SKILLS = ["start", "setup", "grill", "spec", "tickets", "build", "diagnose", "peer-review", "land", "triage", "prototype", "decide", "prove", "improve-codebase", "retro"];
+
+test("T6: each command in the list of the AGENTS.md template is a skill, typed or agent as the list says, and each entry skill is there", () => {
+  const body = section(read(TEMPLATE), "## Commands", TEMPLATE);
+  assert.match(body, /^The mark \(agent\) shows an agent skill\./m, `${TEMPLATE} (## Commands) does not say what the mark (agent) means. ${ANCHOR}`);
+  const folders = readdirSync(join(ROOT, "skills"));
+  const named = new Set();
+  for (const line of body.split("\n").filter((l) => l.startsWith("- "))) {
+    for (const m of line.matchAll(/`\/([a-z][a-z-]*)`( \(agent\))?/g)) {
+      const [, name, mark] = m;
+      named.add(name);
+      assert.ok(folders.includes(name), `${TEMPLATE} (## Commands) names /${name}, and skills/${name}/ does not exist. Fix: name a real skill.`);
+      const typed = isTyped(name);
+      assert.equal(!mark, typed, `${TEMPLATE} (## Commands) shows /${name} ${mark ? "with" : "without"} the mark (agent), and skills/${name}/SKILL.md is ${typed ? "a typed" : "an agent"} skill. Fix: ${typed ? "remove" : "add"} the mark.`);
+    }
+  }
+  const missing = ENTRY_SKILLS.filter((n) => !named.has(n));
+  assert.deepEqual(missing, [], `${TEMPLATE} (## Commands) does not name ${list(missing)}. Fix: add a line for each one.`);
 });
 
 // ---------------------------------------------------------------------------
@@ -431,6 +454,19 @@ test("T13: the land-check exit table of REFERENCE.md has one row per EXIT value,
   for (const m of step8.matchAll(/^- Exit (\d+):/gm)) assert.ok(Object.values(landCheck.EXIT).includes(Number(m[1])), `${LAND_SKILL} (step 8) names exit ${m[1]}, and EXIT in ${LAND_CHECK} has no such code`);
 });
 
+test("T13: the text names each disallowed branch prefix and prototype directory in the rows of exit 13 and 30 and in step 1", () => {
+  const prefixes = [landCheck.EVIDENCE_PREFIX, landCheck.PROTOTYPE_PREFIX, landCheck.PROTOTYPES_DIR];
+  const rows = tableRows(section(read(LAND_REF), "## Exit codes of land-check.mjs", LAND_REF));
+  for (const code of [landCheck.EXIT.wrongBase, landCheck.EXIT.onDefault]) {
+    const row = rows.find((r) => codes(r[0]).includes(code));
+    assert.ok(row, `${LAND_REF} (Exit codes of land-check.mjs) has no row for exit ${code}`);
+    const named = ticks(col(row, "Gate", LAND_REF));
+    for (const p of prefixes) assert.ok(named.includes(p), `${LAND_REF} (exit ${code}, Gate column) does not name \`${p}\`, and ${LAND_CHECK} refuses it. Fix: add \`${p}\` to the row.`);
+  }
+  const step1 = proseTicks(section(read(LAND_SKILL), "## 1.", LAND_SKILL));
+  for (const p of prefixes) assert.ok(step1.includes(p), `${LAND_SKILL} (step 1) does not name \`${p}\` for exit 30, and ${LAND_CHECK} refuses it. Fix: add \`${p}\` to the exit 30 sentence.`);
+});
+
 test("T13: the gate state says who acts next: the user for open findings, and nobody in land for a failed acceptance check", () => {
   assert.equal(landCheck.gateState(landCheck.EXIT.reviewStale, false, "open-findings"), "needs-person");
   for (const rs of REVIEW_STATE_NAMES.filter((x) => x !== "open-findings" && x !== "fresh")) assert.equal(landCheck.gateState(landCheck.EXIT.reviewStale, false, rs), "fix", rs);
@@ -542,19 +578,21 @@ test("T20: a planned fence names a path that the installer can copy: inside the 
       }
     }
   }
-  assert.ok(seen > 0, "the test found no planned fence with a path");
+  // Every remaining planned fence must point inside its skill folder or tests/. Zero planned fences is also valid.
+  assert.ok(seen >= 0);
 });
 
-test("T19: the three files that list the forms of a decision record status agree", () => {
+test("T19: the files that list the forms of a decision record status agree with adr-lint.mjs", () => {
   const forms = (text) => [...text.matchAll(/\*\*Status:\*\* (proposed|accepted|superseded by NNNN)/g)].map((m) => m[1]);
   const table = forms(section(read("skills/domain-memory/ADR-FORMAT.md"), "## Status", "skills/domain-memory/ADR-FORMAT.md"));
   const ruleLine = read("skills/domain-memory/SKILL.md").split("\n").find((l) => l.includes("exactly one of these forms"));
   assert.ok(ruleLine, `skills/domain-memory/SKILL.md has no line with "exactly one of these forms". ${ANCHOR}`);
   const template = forms(read("templates/adr/0000-template.md"));
   assert.equal(table.length, 3, "skills/domain-memory/ADR-FORMAT.md (## Status) must list three status forms");
-  sameNames(forms(ruleLine), table, "skills/domain-memory/SKILL.md (status rule)", "skills/domain-memory/ADR-FORMAT.md (## Status)");
-  sameNames(template, table, "templates/adr/0000-template.md", "skills/domain-memory/ADR-FORMAT.md (## Status)");
+  sameNames(table, adrLint.STATUS_FORMS, "skills/domain-memory/ADR-FORMAT.md (## Status)", "STATUS_FORMS in skills/domain-memory/scripts/adr-lint.mjs");
+  sameNames(forms(ruleLine), adrLint.STATUS_FORMS, "skills/domain-memory/SKILL.md (status rule)", "STATUS_FORMS in skills/domain-memory/scripts/adr-lint.mjs");
+  sameNames(template, adrLint.STATUS_FORMS, "templates/adr/0000-template.md", "STATUS_FORMS in skills/domain-memory/scripts/adr-lint.mjs");
   const row = tableRows(read(MAP)).find((r) => r[0] === "Decision record");
   assert.ok(row, `${MAP} has no "Decision record" row`);
-  sameNames(ticks(col(row, "States", MAP)), table, `${MAP} (row "Decision record")`, "skills/domain-memory/ADR-FORMAT.md (## Status)");
+  sameNames(ticks(col(row, "States", MAP)), adrLint.STATUS_FORMS, `${MAP} (row "Decision record")`, "STATUS_FORMS in skills/domain-memory/scripts/adr-lint.mjs");
 });

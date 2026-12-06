@@ -23,7 +23,7 @@ The brief is the ticket. After you post it, the brief is the contract. The origi
 
 Rules for a brief:
 
-- Make it last. The issue can wait for weeks, and the code changes in that time. Name types, function signatures, config shapes and behavior. Do not name file paths or line numbers. They go stale.
+- Make it last. The issue can wait for weeks, and the code changes in that time. Name types, function signatures, config shapes and behavior. Do not name source file paths or line numbers. They go stale. Held by: skills/triage/scripts/triage-check.mjs
 - Describe behavior. Say what the system must do. Do not give steps such as "open this file and add a field". The agent reads the code fresh and makes its own choices.
 - Give acceptance checks that can fail. Each check names what to observe and where. Each check fails before the work and passes after it. "Triage works correctly" is not a check.
 - Name what is out of scope. This stops the agent from adding things nobody asked for.

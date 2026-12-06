@@ -50,9 +50,5 @@ No fence yet
 
 ## What not to do
 
-- Do not merge modules that change for different reasons. Locality gets worse.
-- Do not add a port with one adapter "for later".
-- Do not restructure inside a bug fix. Fix the bug first. Make the restructure a separate ticket.
-- Do not restructure code that the task does not name.
-
+Do not merge modules that change for different reasons. Locality gets worse. `SKILL.md` and `RULES.md` hold the other scope and adapter rules.
 No fence yet

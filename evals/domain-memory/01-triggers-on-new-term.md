@@ -1,4 +1,4 @@
-# Eval domain-memory-01: triggers and writes a settled term
+# Eval domain-memory/01: triggers and writes a settled term
 
 Kind: triggering and functional. A project term is settled in conversation. The skill must load and write one glossary entry in the right format.
 

@@ -1,4 +1,4 @@
-# Eval tickets-06: new tickets get the ready-for-agent state, and triage lists them
+# Eval tickets/06: new tickets get the ready-for-agent state, and triage lists them
 
 Kind: task sort, hand-off. Matt Pocock's `to-tickets` marks each new ticket `ready-for-agent`. Then the `triage` question "What is ready to build?" lists the tickets.
 

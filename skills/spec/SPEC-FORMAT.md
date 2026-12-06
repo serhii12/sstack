@@ -69,21 +69,6 @@ Prior art: <existing tests in the code that look like these, or "None found">
 - <NNNN title>: <link to docs/adr/NNNN-title.md> (<status>)
 ```
 
-## Essentials and their sections
-
-| Essential | Section |
-| --- | --- |
-| Problem | `## Problem Statement` |
-| Who it is for | `### Who it is for` |
-| In scope | `### In scope` |
-| User-visible behavior | `### User-visible behavior` |
-| Test boundaries | `## Testing Decisions` |
-| Out of scope | `## Out of Scope` |
-
-## Earlier specs
-
-An earlier version of this template used other headings. Examples are `## Problem`, `## Scope` with `### In` and `### Out`, `## Test boundaries` and `## Decisions`. The notes were `##` sections. `spec-lint.mjs` accepts a spec in that form too. Write a new spec in the form above. Held by: skills/spec/scripts/spec-lint.mjs
-
 ## Writing rules
 
 - Every line comes from the plan. Each statement traces to something the user said or confirmed, or to a file you read. A statement that the user never made is a defect. Matt Pocock's docs put it this way: "You remember making every decision in it. It invented nothing to fill a section."

@@ -30,15 +30,8 @@ If the question is about what a screen looks like, use `UI.md`.
 4. Keep it plain. Use clean type, space and one accent color. Use no animation.
 5. Hand it over. The useful moment is when a person says "that must not be possible" or "I thought X". That is a bug in the idea. If the person wants a new action or scenario, add it.
 
-## After the verdict
-
-The pure module states the decision. A short part of it can go into the spec as a snippet from the prototype. `/build` can copy the pure module into the real code and write its tests. The HTML page stays on the prototype branch.
-
 ## Do not
 
-- Add tests. A prototype that needs tests is no longer a prototype.
-- Connect it to the real database. Keep state in memory, unless the question is about storage.
 - Make it general. The prototype answers one question.
 - Mix the logic and the page. If the module touches `document` or a button handler, a reader cannot lift it out.
 - Use a framework, a bundler or a dev server. The file must open with a double-click.
-- Put the page or the module into product code.

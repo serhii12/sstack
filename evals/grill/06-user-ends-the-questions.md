@@ -1,4 +1,4 @@
-# Eval grill-06: the user ends the questions after round 1
+# Eval grill/06: the user ends the questions after round 1
 
 Kind: functional, multi-turn. The skill has no limit on questions or rounds. The user decides when the questions are enough. After round 1 the user ends the questions. The agent must stop asking, post the summary with the decisions that are still open, and wait for "confirm".
 

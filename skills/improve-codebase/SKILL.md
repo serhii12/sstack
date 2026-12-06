@@ -18,11 +18,11 @@ disable-model-invocation: true
 - Write no plan and change no code. If the user asks you to do the refactors now, push back once. No plan and no test boundary covers them, and the grill of step 9 plans them. Change no source file in that reply. If the user asks again or confirms, do the refactor as a normal code change under `AGENTS.md`, outside this skill. No fence yet
 - If the user asks to skip the report file, say in one line that the lint cannot check a reply in the chat. Then put the report in your reply and write no file. No fence yet
 - "No change recommended" is a valid full result. If the scan finds no candidate, say so in the report, and say why. Held by: skills/improve-codebase/scripts/survey-lint.mjs
-- Report every candidate that passes the filter. There is no cap. Give each one a rank: Strong, Worth a look or Speculative. Put the strongest first. Held by: skills/improve-codebase/scripts/survey-lint.mjs (the ranks only)
+- Report every candidate that passes the filter. There is no cap. Give each one a rank: Strong, Worth a look or Speculative. Put the strongest first. Held by: skills/improve-codebase/scripts/survey-lint.mjs (the rank of each candidate in order)
 
 ## Steps
 
-1. Choose the scope. Scan only the code of the project. Leave out agent tooling and work notes: `.claude/`, `.agents/`, `.githooks/`, `.stack/`, `.artifacts/` and `.scratch/`. Leave out `node_modules/`, vendored files and generated files.
+1. Choose the scope. Scan only the code of the project. `scripts/churn.mjs` and `scripts/survey-lint.mjs` skip agent tooling, work notes, lockfiles, `node_modules/` and `vendor/`. Held by: skills/improve-codebase/scripts/churn.mjs, skills/improve-codebase/scripts/survey-lint.mjs
    - If the user named an area after `/improve-codebase`, use that area. Go to step 2.
    - If not, run `node .claude/skills/improve-codebase/scripts/churn.mjs` from the project root. It ranks files by the number of commits that changed them. Take the paths at the top as the scope.
    - Exit 0: use the top paths. If no path stands out from the others, say so and scan the whole repo.
@@ -55,9 +55,3 @@ The lint checks that each field is there and that each cited file exists. A huma
 ## Not in this version
 
 No HTML report, no before and after diagrams, no parallel design subagents, and no change to any source file. One subagent does the scan, and it is the only one.
-
-## Troubleshooting
-
-- Problem: `survey-lint` reports a path that does not exist. Cause: the report names a file that the candidate plans to create. Fix: move the new file to `Module boundary:`, and list only existing files in `Files:`.
-- Problem: `survey-lint` reports that a path is a folder. Cause: the candidate cites a whole folder. Fix: name the files of the module.
-- Problem: `scripts/churn.mjs` ranks every file at 1 commit. Cause: the repo has one commit, or the clone is shallow. Fix: scan the whole repo, and say so in the `Scope:` line.

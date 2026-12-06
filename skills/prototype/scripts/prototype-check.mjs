@@ -152,7 +152,13 @@ export function check(name, { cwd = process.cwd(), base: baseArg } = {}) {
     }
     const host = new Set(rec.host);
     for (const f of [...changed].sort()) {
-      if (f.startsWith(dir) || host.has(f)) continue;
+      if (f.startsWith(dir)) {
+        if (/(?:^|\/)__tests__\/|\.(?:test|spec)\.[^./]+$/i.test(f.slice(dir.length))) {
+          add("no-tests", `\`${f}\` is a test file inside the throwaway prototype folder \`${dir}\``, "delete tests from the prototype branch. Add real tests when moving tested logic via `/build`.");
+        }
+        continue;
+      }
+      if (host.has(f)) continue;
       add("scope", `\`${f}\` changed outside \`${dir}\` and is not on the \`Host files:\` line`, `move it into \`${dir}\`, undo the change, or add it to \`Host files:\` if the prototype must edit that page.`);
     }
 

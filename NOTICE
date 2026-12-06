@@ -309,8 +309,6 @@ mattpocock/sandcastle docs, https://github.com/mattpocock/sandcastle, commit 1b3
 Claude Code docs (code.claude.com/docs/en/worktrees) and Codex docs
 (developers.openai.com/codex)
     -> docs/parallel-work.md. The worktree flags and folders.
-GitHub REST API docs, the endpoint "Update branch protection"
-    -> skills/setup/EXTRAS.md. The fields of the branch protection body.
 The public docs of TypeScript, ESLint, typescript-eslint, dependency-cruiser and
 @eslint-community/eslint-plugin-eslint-comments
     -> skills/code-craft/TYPESCRIPT.md. The names of the compiler options and lint rules.

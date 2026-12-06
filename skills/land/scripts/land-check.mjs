@@ -11,8 +11,8 @@
 //
 // The gate exits 0 only when ALL of these hold (exit code of each failure in brackets):
 //   [10] the pull request is open           [11] it is not a draft
-//   [13] its base is the default branch, and its head is a branch of this repo (not a fork, and not
-//        an `evidence/` branch)
+//   [13] its base is the default branch, and its head is a branch of this repo (not a fork, not an
+//        `evidence/` branch, not a `prototype/` branch, and carries no files under `prototypes/`)
 //   [22] auto-merge is off (the agent never lets GitHub merge on its own). It comes before 12, because
 //        the fix of 12 is a push, and GitHub can merge on its own after that push
 //   [12] GitHub says it is mergeable (not conflicting, not behind, not unknown)
@@ -48,7 +48,8 @@
 // exit code is the first one in the order above.
 //
 // Pre-push check of the local branch (`preflight`):
-//   [30] HEAD is on main, master, the default branch or an `evidence/` branch   [31] HEAD is detached
+//   [30] HEAD is on main, master, the default branch, an `evidence/` branch or a `prototype/` branch,
+//        or adds files under `prototypes/`   [31] HEAD is detached
 //   [32] the branch has no commit that the base lacks     [33] the work tree has changes
 //   [34] no base ref found
 //
@@ -95,6 +96,9 @@ const FULL_SHA = /^[0-9a-f]{40}$/;
 // change after the reviewed commit. A script cannot.
 const ARTIFACT_TEXT = /^\.artifacts\/.+\.(md|json|txt)$/;
 export const EVIDENCE_PREFIX = "evidence/";
+// The branch and directory of the prototype skill. Prototype code is throwaway and has no tests, so it never merges.
+export const PROTOTYPE_PREFIX = "prototype/";
+export const PROTOTYPES_DIR = "prototypes/";
 export const REVIEW_MAX_BYTES = 1024 * 1024;
 export const OWNER_NOTE = (risk) => `Merged on the word of the repo owner in the session. Risk: ${risk.level}, rule ${risk.rule}.`;
 
@@ -470,12 +474,17 @@ export function decide(state, { review = { state: "missing" }, branch = null, ow
   if (pr.merged) fail(EXIT.notOpen, `pull request #${n} is already merged`, "do not merge again. Report the merge commit that GitHub shows");
   else if (pr.state !== "open") fail(EXIT.notOpen, `pull request #${n} is ${quoteName(pr.state ?? "unknown")}`, "stop. Ask a person if it must open again");
   if (pr.draft) fail(EXIT.draft, `pull request #${n} is a draft`, `run gh pr ready ${n} only if the ticket is done, then run this check again`);
-  // 13: base is the default branch, head is in this repo, on the expected branch, and no evidence branch.
+  // 13: base is the default branch, head is in this repo, on the expected branch, no evidence/prototype branch, and no prototype files.
   if (typeof repo.default_branch !== "string" || pr.base?.ref !== repo.default_branch) fail(EXIT.wrongBase, `the base is ${quoteName(pr.base?.ref ?? "")}, not the default branch ${def}`, `change the base to the default branch, or ask a person`);
   if (!pr.head?.repo?.full_name || !repo.full_name) fail(EXIT.wrongBase, `GitHub does not name the repo of the head branch of #${n} (a deleted fork gives this)`, "land only a branch of this repo. Ask a person");
   else if (pr.head.repo.full_name !== repo.full_name) fail(EXIT.wrongBase, `the head branch is in the fork ${quoteName(pr.head.repo.full_name)}`, "land only a branch of this repo. Ask a person to handle a fork");
   if (branch && pr.head?.ref !== branch) fail(EXIT.wrongBase, `pull request #${n} is for branch ${quoteName(pr.head?.ref ?? "")}, not ${quoteName(branch)}`, "pass the number of the pull request for this branch");
   if (String(pr.head?.ref ?? "").startsWith(EVIDENCE_PREFIX)) fail(EXIT.wrongBase, `the head ${quoteName(pr.head.ref)} is an evidence branch`, "never merge an evidence branch. Close this pull request and land the task branch");
+  if (String(pr.head?.ref ?? "").startsWith(PROTOTYPE_PREFIX)) fail(EXIT.wrongBase, `the head ${quoteName(pr.head.ref)} is a prototype branch`, "never merge a prototype branch. Its code has no tests. Close this pull request. To keep its logic, the user types `/build` with a ticket that names the branch");
+  const protoFiles = prPaths(state.files).filter((p) => p.startsWith(PROTOTYPES_DIR));
+  if (protoFiles.length && !String(pr.head?.ref ?? "").startsWith(PROTOTYPE_PREFIX)) {
+    fail(EXIT.wrongBase, `the pull request touches prototype files (${protoFiles.slice(0, 3).map((p) => quoteName(p)).join(", ")}${protoFiles.length > 3 ? ", more" : ""})`, "never merge prototype files into the default branch. Remove `prototypes/` from this branch. To keep tested logic, copy only the pure module into product code with tests");
+  }
   // 12: mergeable. GitHub gives no answer for a pull request that is not open, so the check runs only for an open one.
   if (pr.merged || pr.state !== "open") {
     // Exit 10 covers it.
@@ -587,7 +596,7 @@ export function mergeNow(fetcher, state, verdict) {
   // Delete the head branch. Never the default branch, and never an evidence branch.
   const ref = String(pr.head.ref ?? "");
   let deleted = false;
-  if (ref !== "" && ref !== repo.default_branch && !ref.startsWith(EVIDENCE_PREFIX)) {
+  if (ref !== "" && ref !== repo.default_branch && !ref.startsWith(EVIDENCE_PREFIX) && !ref.startsWith(PROTOTYPE_PREFIX)) {
     try {
       fetcher({ api: `repos/${repo.full_name}/git/refs/heads/${encodeRef(ref)}`, method: "DELETE" });
       deleted = true;
@@ -625,8 +634,12 @@ export function preflight(dir = ".", baseArg) {
   }
   if (!base || !git(root, ["rev-parse", "--verify", "--quiet", `${base}^{commit}`]).ok) return { code: EXIT.noBase, message: msg("no base ref found (tried the target of origin/HEAD, origin/main and origin/master)", "run git fetch origin, or pass --base <default branch ref>"), branch };
   const defaultName = base.replace(/^origin\//, "");
-  if (["main", "master", defaultName].includes(branch)) return { code: EXIT.onDefault, message: msg(`the current branch is ${branch}`, "land only a task branch. Type /build to make one"), branch, base };
+  if (["main", "master", defaultName].includes(branch)) return { code: EXIT.onDefault, message: msg(`the current branch is ${branch}`, "land only a task branch. Type `/build` to make one"), branch, base };
   if (branch.startsWith(EVIDENCE_PREFIX)) return { code: EXIT.onDefault, message: msg(`the current branch ${quoteName(branch)} is an evidence branch`, "land only a task branch. An evidence branch never merges"), branch, base };
+  if (branch.startsWith(PROTOTYPE_PREFIX)) return { code: EXIT.onDefault, message: msg(`the current branch ${quoteName(branch)} is a prototype branch`, "land only a task branch. A prototype branch never merges. To keep its logic, type `/build` with a ticket that names the branch"), branch, base };
+  const protoDiff = git(root, ["diff", "--name-only", `${base}..HEAD`, "--", PROTOTYPES_DIR]);
+  const localProto = protoDiff.ok ? protoDiff.out.split(/\r?\n/).filter(Boolean) : [];
+  if (localProto.length > 0) return { code: EXIT.onDefault, message: msg(`branch ${branch} touches prototype files (${localProto.slice(0, 3).map((p) => quoteName(p)).join(", ")}${localProto.length > 3 ? ", more" : ""})`, "remove `prototypes/` from this task branch before pushing. Prototype files never merge"), branch, base };
   const ahead = git(root, ["rev-list", "--count", `${base}..HEAD`]);
   const count = ahead.ok ? Number(ahead.out.trim()) : 0;
   if (count === 0) return { code: EXIT.noCommits, message: msg(`branch ${branch} has no commit that ${base} lacks`, "commit the work of the ticket first. Type /build to do it"), branch, base };

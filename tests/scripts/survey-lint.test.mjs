@@ -399,3 +399,52 @@ test("cli: a symlink to the script still runs the checks", () => {
     assert.match(r.stdout, /field/);
   });
 });
+
+test("path and instructions: rejects excluded tooling folders, lockfiles, and instructions without quoted text", () => {
+  const base = mkdtempSync(join(tmpdir(), "survey-lint-excl-"));
+  try {
+    mkdirSync(join(base, ".claude", "skills"), { recursive: true });
+    mkdirSync(join(base, "src"), { recursive: true });
+    writeFileSync(join(base, ".claude", "skills", "a.md"), "# x\n");
+    writeFileSync(join(base, "package-lock.json"), "{}\n");
+    writeFileSync(join(base, "src", "app.mjs"), "export const x = 1;\n");
+
+    const skipHit = rules(checkReport(report([candidate(1, { files: "`.claude/skills/a.md`" })]), base), "path");
+    assert.equal(skipHit.length, 1);
+    assert.match(skipHit[0].message, /excluded folder/);
+
+    const lockHit = rules(checkReport(report([candidate(1, { files: "`package-lock.json`" })]), base), "path");
+    assert.equal(lockHit.length, 1);
+    assert.match(lockHit[0].message, /lockfile/);
+
+    const emptyIns = rules(checkReport(report([candidate(1, { files: "`src/app.mjs`" })], { instructions: "- `src/app.mjs:1`:" }), base), "instructions");
+    assert.equal(emptyIns.length, 1);
+    assert.match(emptyIns[0].message, /no quoted text/);
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test("field: a second field in one candidate fails at its line, also a second rank that would hide the order", () => {
+  // C1 is Speculative. C2 says Speculative and then Strong, so the second rank must not pass unseen.
+  const two = candidate(2).replace("Rank: Speculative\n", "- Rank: Speculative\n- Rank: Strong\n");
+  const text = report([candidate(1), two]);
+  const hits = only(check(text), "field");
+  assert.equal(hits.length, 1);
+  assert.equal(hits[0].line, text.split("\n").indexOf("- Rank: Strong") + 1);
+  assert.match(hits[0].message, /C2 has a second `Rank:` field \(the first is on line \d+\)/);
+  assert.match(hits[0].fix, /keep one `Rank:` field in C2/);
+  const files = only(check(report([candidate(1).replace("Do not:", "Files: `src/auth.mjs`\nDo not:")])), "field");
+  assert.match(files[0].message, /C1 has a second `Files:` field/);
+});
+
+test("rank-order: a stronger candidate after a weaker one fails on its Rank line, equal and falling ranks pass", () => {
+  const good = check(report([candidate(1, { rank: "Strong" }), candidate(2, { rank: "Strong" }), candidate(3, { rank: "Worth a look" }), candidate(4, { rank: "Speculative" })]));
+  assert.deepEqual(rules(good, "rank-order"), []);
+  const text = report([candidate(1, { rank: "Worth a look" }), candidate(2, { rank: "Speculative" }), candidate(3, { rank: "Strong" })]);
+  const bad = only(check(text), "rank-order");
+  assert.equal(bad.length, 1);
+  assert.match(bad[0].message, /C3 has the rank `Strong` and comes after C2 with the rank `Speculative`/);
+  assert.equal(text.split("\n")[bad[0].line - 1], "Rank: Strong");
+  assert.match(bad[0].fix, /move C3 above C2/);
+});

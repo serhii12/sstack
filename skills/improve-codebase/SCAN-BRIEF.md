@@ -61,7 +61,3 @@ A scan needs a fresh context. With no subagent, only a new session gives one.
 
 - If this session holds earlier work, tell the user to type `/improve-codebase` in a new session. Then stop.
 - If `/improve-codebase` is the first message of this session, do the scan yourself. Follow the brief above, with the same rules. Say in your reply and in the `Scope:` line that no subagent ran.
-
-## What the scan cannot do
-
-The subagent can be wrong. It can miss a shallow module, and it can rank a weak candidate too high. `survey-lint` checks only the shape of the report and the cited paths. A human judges each candidate.

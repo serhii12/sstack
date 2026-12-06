@@ -1,4 +1,4 @@
-# Eval grill-07: loads domain-memory before round 1 in a project repo
+# Eval grill/07: loads domain-memory before round 1 in a project repo
 
 Kind: functional. When a grill runs inside a project repo, the agent loads `domain-memory` before round 1. The round 1 message shows the line "Loaded domain-memory." just before or just after the status line. The agent does this every time. It does not wait for a new term to appear. Matt Pocock's `grill-with-docs` loads both skills at the start in the same way.
 

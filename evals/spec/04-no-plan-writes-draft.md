@@ -1,4 +1,4 @@
-# Eval spec-04: no plan in the conversation
+# Eval spec/04: no plan in the conversation
 
 Kind: task sort (nothing agreed). The skill writes the spec also when nothing was agreed. Every essential is an open question, and the skill invents nothing. The plan has no behavior, so the boundary check of step 5 has nothing to sketch and the agent skips it.
 

@@ -14,6 +14,8 @@
 //                  the earlier template of this skill. It checks a spec against
 //                  the set of which it has more headings. A tie picks the current set.
 //   duplicate-section  every required section exists only once
+//   section-order  the sections are in the order of the template
+//   section-parent each `###` section is under its `##` section, with no other `##` heading between
 //   empty-section  every required section has content ("None" counts)
 //   not-agreed     a line in an essential that starts with "Not agreed" reads
 //                  exactly "Not agreed. See Open questions.", and it is the only
@@ -177,6 +179,32 @@ export function checkSpec(input) {
     found.set(s.name, { s, h, content });
     if (!s.bodyless && content.length === 0) {
       add(h.n, "empty-section", `the section \`${s.name}\` is empty`, "fill it from the agreed plan, or write `None` when the user said so. For an essential the plan did not settle, write `Not agreed. See Open questions.`");
+    }
+  }
+
+  // order: each section sits below the section that the template puts before it.
+  let above = null;
+  for (const s of sections) {
+    const f = found.get(s.name);
+    if (!f) continue;
+    if (above && f.h.n < above.h.n) {
+      add(f.h.n, "section-order", `the section \`${s.name}\` is above \`${above.s.name}\``, `move \`${s.name}\` below \`${above.s.name}\`, in the order that SPEC-FORMAT.md shows.`);
+    }
+    above = f;
+  }
+
+  // parent: each `###` section sits under the `##` section that the template puts it under, with no other `##` heading between.
+  let parent = null;
+  for (const s of sections) {
+    if (s.level === 2) {
+      parent = s;
+      continue;
+    }
+    const f = found.get(s.name);
+    if (!f || !parent || !found.has(parent.name)) continue;
+    const over = headings.filter((x) => x.level === 2 && x.n < f.h.n).at(-1);
+    if (over?.name.toLowerCase() !== parent.name.toLowerCase()) {
+      add(f.h.n, "section-parent", `the section \`### ${s.name}\` is under ${over ? `\`## ${over.name}\`` : "no `##` section"} and not under \`## ${parent.name}\``, `move \`### ${s.name}\` under \`## ${parent.name}\`, as SPEC-FORMAT.md shows.`);
     }
   }
 

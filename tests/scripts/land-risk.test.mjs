@@ -230,3 +230,25 @@ test("defaultBase: the target of origin/HEAD wins, and a target that no longer e
     r.rm();
   }
 });
+
+test("CLI: --default-config prints default config JSON and --check-config validates a risk config", () => {
+  const def = spawnSync(process.execPath, [SCRIPT, "--default-config"], { encoding: "utf8" });
+  assert.equal(def.status, 0, def.stderr);
+  const parsed = JSON.parse(def.stdout);
+  assert.ok(Array.isArray(parsed.levels.high) && Array.isArray(parsed.levels.low));
+  assert.equal(parsed.mergeMethod, "squash");
+
+  const dir = mkdtempSync(join(tmpdir(), "land-risk-cfg-"));
+  try {
+    const good = join(dir, "good.json");
+    const bad = join(dir, "bad.json");
+    writeFileSync(good, def.stdout);
+    writeFileSync(bad, JSON.stringify({ unknownKey: true }));
+    assert.equal(spawnSync(process.execPath, [SCRIPT, "--check-config", good], { encoding: "utf8" }).status, 0);
+    const badRun = spawnSync(process.execPath, [SCRIPT, "--check-config", bad], { encoding: "utf8" });
+    assert.equal(badRun.status, 1);
+    assert.match(badRun.stderr, /Fix:/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

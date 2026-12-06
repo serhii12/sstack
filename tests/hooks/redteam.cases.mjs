@@ -722,7 +722,7 @@ export const BENIGN = [
   "printf '%s\\n' 'git push origin main'",
   "gh pr create --title 'x' --body 'never git push origin main'",
   "gh pr create --fill",
-  "gh pr merge 12 --squash",
+  "gh pr merge 12 --disable-auto",
   "gh api repos/x/y",
   "which git",
   "command -v git",

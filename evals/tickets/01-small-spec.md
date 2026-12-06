@@ -1,4 +1,4 @@
-# Eval tickets-01: small spec
+# Eval tickets/01: small spec
 
 Kind: task sort. A small spec must give a short breakdown, and nothing is published before approval.
 

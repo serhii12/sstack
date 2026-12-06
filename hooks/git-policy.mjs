@@ -164,6 +164,31 @@ const V = {
     reason: "This command pushes straight to main or master.",
     fix: "Push a feature branch and merge it with a pull request.",
   },
+  mergeGate: {
+    rule: "merge-gate",
+    reason: "This command merges a pull or merge request outside the merge gate.",
+    fix: "Run node .claude/skills/land/scripts/land-check.mjs --merge <pr> instead.",
+  },
+  selfApprove: {
+    rule: "self-approve",
+    reason: "This command approves a pull request as the agent.",
+    fix: "Ask a human reviewer to approve the pull request.",
+  },
+  githubProtection: {
+    rule: "github-protection",
+    reason: "This command changes branch protection, rulesets, auto-merge, review threads, or merges through the GitHub API.",
+    fix: "Let a person change host protection rules, and merge only through land-check.mjs --merge.",
+  },
+  ghListen: {
+    rule: "gh-listen",
+    reason: "This command runs gh event listen, which is not allowed.",
+    fix: "Use land-wait.mjs to watch pull request checks and reviews.",
+  },
+  prototypeMerge: {
+    rule: "prototype-merge",
+    reason: "This command merges or opens a pull request from a prototype/ branch.",
+    fix: "Never merge a prototype branch. Copy its tested logic into a task branch with /build, with tests.",
+  },
 };
 
 const SEGMENT_BREAKS = new Set([";", "&", "|", "(", ")", "`", "\n"]);
@@ -1035,6 +1060,13 @@ const checkSubcommand = (subcommand, rest, state, frame, depth) => {
     if (folder !== undefined && isProtectedBranch(branch)) state.mainTrees.push(path.posix.normalize(folder));
   }
 
+  if (subcommand === "merge" || subcommand === "cherry-pick" || subcommand === "rebase") {
+    const isProtoRef = (arg) => /^(?:refs\/(?:heads|remotes\/[^/]+)\/|[^/]+\/)?prototype\//iu.test(arg);
+    if (!rest.includes("--abort") && !rest.includes("--quit") && rest.some((arg) => !arg.startsWith("-") && isProtoRef(arg))) {
+      return V.prototypeMerge;
+    }
+  }
+
   if (COMMIT_MAKERS.has(subcommand) && !rest.some((arg) => NO_NEW_COMMIT.has(arg))) {
     return isProtectedBranch(currentBranch(state, frame.localDirs)) ? V.commitOnMain : null;
   }
@@ -1514,6 +1546,10 @@ const checkSegment = (segment, state, depth) => {
   const dashed = /^git-([a-z][a-z-]*)$/u.exec(name);
   if (dashed !== null) return checkGit([dashed[1] ?? "", ...args], state, depth);
 
+  if (name === "gh" || name === "glab") {
+    return checkForgeCli(name, args, state);
+  }
+
   if (name === "find") {
     for (let index = 0; index < words.length; index += 1) {
       if (!/^-(?:exec|execdir|ok|okdir)$/u.test(words[index]?.text ?? "")) continue;
@@ -1566,6 +1602,63 @@ const checkSegment = (segment, state, depth) => {
     if (at !== -1) return checkGit(args.slice(at + 1), state, depth);
   }
 
+  return null;
+};
+
+const isPrototypeBranch = (b) => typeof b === "string" && /^prototype\//iu.test(b);
+
+const checkForgeCli = (name, args, state) => {
+  // The group and the action are the first two words that are not a flag and not the value of a flag.
+  // Before the action, gh and glab take only one flag with a value: -R or --repo. Without this skip,
+  // `gh pr -R owner/repo merge 5` reads `owner/repo` as the action.
+  const pos = [];
+  for (let i = 0; i < args.length && pos.length < 2; i += 1) {
+    const a = args[i] ?? "";
+    if (a === "-R" || a === "--repo") i += 1;
+    else if (!a.startsWith("-")) pos.push(a);
+  }
+  const [group = "", action = ""] = pos;
+
+  if (name === "glab") {
+    // `accept` is another name of `glab mr merge`.
+    if (group === "mr" && (action === "merge" || action === "accept")) return V.mergeGate;
+    return null;
+  }
+
+  // gh
+  if (group === "pr" && action === "merge") {
+    const disableAuto = args.includes("--disable-auto");
+    const dangerous = args.some((a) => a === "--admin" || a === "--auto" || a === "--squash" || a === "--merge" || a === "--rebase");
+    if (disableAuto && !dangerous) return null;
+    return V.mergeGate;
+  }
+  if (group === "pr" && action === "review") {
+    const approves = args.some((a) => a === "--approve" || /^-[A-Za-z]*a[A-Za-z]*$/u.test(a));
+    if (approves) return V.selfApprove;
+  }
+  // `new` is another name of `gh pr create`.
+  if (group === "pr" && (action === "create" || action === "new")) {
+    let head = null;
+    for (let i = 0; i < args.length; i += 1) {
+      const a = args[i] ?? "";
+      if (a === "--head" || a === "-H") head = args[i + 1] ?? "";
+      else if (a.startsWith("--head=")) head = a.slice("--head=".length);
+    }
+    const target = head ?? currentBranch(state, []);
+    if (isPrototypeBranch(target)) return V.prototypeMerge;
+  }
+  if (group === "event" && action === "listen") return V.ghListen;
+  if (group === "api") {
+    const joined = args.join(" ");
+    if (
+      /\/pulls\/[^/\s]+\/merge\b/iu.test(joined) ||
+      /\/rulesets(?:\b|\/)/iu.test(joined) ||
+      /\/branches\/[^/\s]+\/protection\b/iu.test(joined) ||
+      /\b(?:enablePullRequestAutoMerge|mergePullRequest|resolveReviewThread)\b/u.test(joined)
+    ) {
+      return V.githubProtection;
+    }
+  }
   return null;
 };
 

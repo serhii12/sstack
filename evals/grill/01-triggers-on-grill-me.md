@@ -1,4 +1,4 @@
-# Eval grill-01: triggers on "grill me"
+# Eval grill/01: triggers on "grill me"
 
 Kind: triggering. The skill must load and run its round format.
 

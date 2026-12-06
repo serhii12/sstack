@@ -1,4 +1,4 @@
-# Eval smoke/02: multi-turn run keeps the session
+# Eval _smoke/02: multi-turn run keeps the session
 
 This eval checks the `turns` field of the runner. Turn 2 must resume the session of turn 1 in the same temp repo. It is cheap.
 

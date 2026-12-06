@@ -182,6 +182,21 @@ expectExit("risk: a file entry with no name", { files: [{ status: "modified" }, 
 expectExit("risk: a base that is not the default branch", { pr: { base: { ref: "release" } } }, 13);
 expectExit("risk: the head repo is gone (a deleted fork)", { pr: { head: { repo: null } } }, 13);
 expectExit("risk: the head is an evidence branch", { pr: { head: { ref: "evidence/total-fix-1a2" } } }, 13);
+test("risk: the head is a prototype branch. Checks, review and risk pass, and the gate still refuses it", () => {
+  const patch = { pr: { head: { ref: "prototype/logic" }, changed_files: 1 }, files: [{ filename: "src/logic.mjs", status: "added" }] };
+  const v = gate(patch);
+  assert.equal(v.exitCode, 13, `WRONG VERDICT: a prototype branch must never merge. Failures: ${JSON.stringify(v.failures)}`);
+  assert.deepEqual(v.failures.map((f) => f.code), [13], "the prototype head is the only failure");
+  assert.match(v.failures[0].message, /^the head "prototype\/logic" is a prototype branch\. Fix: /);
+  assert.equal(gate({ ...patch, pr: { ...patch.pr, head: { ref: "agent/logic" } } }).exitCode, 0, "control: the same pull request from a task branch passes");
+});
+test("risk: a task branch adding files under prototypes/ is also refused with exit 13", () => {
+  const patch = { pr: { head: { ref: "agent/logic" }, changed_files: 1 }, files: [{ filename: "prototypes/logic/PROTOTYPE.md", status: "added" }] };
+  const v = gate(patch);
+  assert.equal(v.exitCode, 13, `WRONG VERDICT: prototype files must never merge on a task branch. Failures: ${JSON.stringify(v.failures)}`);
+  assert.deepEqual(v.failures.map((f) => f.code), [13]);
+  assert.match(v.failures[0].message, /touches prototype files.*prototypes\/logic\/PROTOTYPE\.md/);
+});
 // The default config (no .stack/risk.json on the default branch). A project can change these levels.
 const dflt = (filename, extra = {}) => one(filename, extra, null);
 expectExit("default config: a new .stack/risk.json where the default branch has none", dflt(".stack/risk.json", { status: "added" }), 21);
@@ -1094,6 +1109,42 @@ test("preflight: an evidence branch is refused, and evidence files that git does
     mkdirSync(join(dir, "src/.artifacts/t/evidence"), { recursive: true });
     writeFileSync(join(dir, "src/.artifacts/t/evidence/x.mjs"), "x");
     assert.equal(preflight(dir).code, 33, "only the folder at the root counts");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("preflight: a prototype branch or a task branch touching prototypes/ is refused with exit 30", { timeout: 90000 }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "land-attack-proto-"));
+  try {
+    const g = (...a) => {
+      const r = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", ...a], { cwd: dir, encoding: "utf8" });
+      assert.equal(r.status, 0, `git ${a.join(" ")}: ${r.stderr}`);
+    };
+    g("init", "-q", "-b", "main");
+    writeFileSync(join(dir, "a.txt"), "a\n");
+    g("add", "-A");
+    g("commit", "-q", "-m", "base");
+    g("update-ref", "refs/remotes/origin/main", "HEAD");
+    g("switch", "-q", "-c", "prototype/logic");
+    mkdirSync(join(dir, "prototypes/logic"), { recursive: true });
+    writeFileSync(join(dir, "prototypes/logic/PROTOTYPE.md"), "# Prototype: logic\n");
+    g("add", "-A");
+    g("commit", "-q", "-m", "prototype");
+    const p = preflight(dir);
+    assert.equal(p.code, 30, `WRONG VERDICT: a prototype branch must never land. ${p.message}`);
+    assert.match(p.message, /^the current branch "prototype\/logic" is a prototype branch\. Fix: /);
+    // Switching to a task branch that still carries prototypes/ is also refused.
+    g("switch", "-q", "-c", "agent/logic-dirty");
+    const dirty = preflight(dir);
+    assert.equal(dirty.code, 30, `WRONG VERDICT: a task branch carrying prototypes/ must fail preflight. ${dirty.message}`);
+    assert.match(dirty.message, /touches prototype files/);
+    // A clean task branch with only product files passes preflight.
+    g("switch", "-q", "-c", "agent/logic", "main");
+    writeFileSync(join(dir, "b.txt"), "b\n");
+    g("add", "-A");
+    g("commit", "-q", "-m", "product");
+    assert.equal(preflight(dir).code, 0, "control: a clean task branch passes preflight");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

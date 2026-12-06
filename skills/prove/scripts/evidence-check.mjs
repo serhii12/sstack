@@ -71,6 +71,7 @@ export const VERDICTS = ["matches", "does-not-match", "cannot-tell"];
 export const REVIEWERS = ["fresh-subagent", "same-context"];
 const PHASES = ["before", "after", "single"];
 const SCHEMES = ["light", "dark"];
+const ZERO_EXIT_LINE = /^\s*(?:exit(?:[\s_-]+code)?\s*[:=]\s*0|exited\s+with\s+code\s+0)\s*$/im;
 const PHONE_MAX_WIDTH = 480;
 const DESKTOP_MIN_WIDTH = 1024;
 
@@ -471,7 +472,10 @@ export function check({ repo, task, ticket, strictHead = false, requireFresh = f
         }
       }
     }
-    return { rel: r.rel, ext, ok, width, f, full: rel, buf };
+    if (ext === ".webm" && /^[0-9a-f]{32}\.webm$/i.test(posix.basename(r.rel))) {
+      add(rel, "video-name", `video \`${posix.basename(r.rel)}\` still has Playwright's random 32-hex name`, "rename the video to a descriptive name, such as `video/checkout-flow.webm`.");
+    }
+    return { rel: r.rel, ext, ok, width, f, full: rel, buf, digest };
   }
 
   function checkEntry(e, ep, key) {
@@ -485,6 +489,9 @@ export function check({ repo, task, ticket, strictHead = false, requireFresh = f
     }
     if (e.status === "fail" && !isText(e.reason)) {
       add(ep, "reason", "status fail but there is no `reason`", "say in one line what you saw that does not meet the check.");
+    }
+    if (typeof e.reason === "string" && /[\r\n]/.test(e.reason)) {
+      add(ep, "reason", "`reason` spans multiple lines", "keep `reason` to one line.");
     }
     const files = [];
     const seen = new Set();
@@ -502,6 +509,16 @@ export function check({ repo, task, ticket, strictHead = false, requireFresh = f
       const phases = new Set(files.map((x) => x.f.phase ?? "single"));
       for (const need of ["before", "after"]) {
         if (!phases.has(need)) add(ep, "phase", `level is red-then-green but no \`${need}\` file is named`, `add a file with \`"phase": "${need}"\`. A bug fix needs the failure before the fix and the pass after it.`);
+      }
+      const beforeDigests = new Set(files.filter((x) => x.f.phase === "before" && x.ok).map((x) => x.digest));
+      const afterFiles = files.filter((x) => x.f.phase === "after" && x.ok);
+      if (beforeDigests.size > 0 && afterFiles.length > 0 && afterFiles.every((x) => beforeDigests.has(x.digest))) {
+        add(ep, "phase", "the `before` and `after` evidence files are byte-identical", "capture real failing evidence before the fix and passing evidence after the fix.");
+      }
+      for (const bf of files.filter((x) => x.f.phase === "before" && x.ok && !MEDIA[x.ext])) {
+        if (ZERO_EXIT_LINE.test(bf.buf.toString("utf8"))) {
+          add(bf.full, "phase", "the `before` evidence file reports exit code 0, so it does not prove failure before the fix", "run a failing check or assertion before the fix so the `before` capture exits non-zero.");
+        }
       }
     }
 
@@ -539,6 +556,10 @@ export function check({ repo, task, ticket, strictHead = false, requireFresh = f
           for (const p of reviewed) {
             const base = posix.basename(posix.normalize(p));
             if (!verdict.block.includes(base)) add(reply.full, "review-reply", `the reply block does not mention reviewed image \`${base}\``, "the reviewer must name each image that it opened.");
+          }
+          const alsoMatch = /^Also:[ \t]*(.+)$/im.exec(verdict.block);
+          if (alsoMatch && !/^none\.?$|^nothing\.?$/i.test(alsoMatch[1].trim()) && /\b(?:personal data|pii|real email|customer email|api key|secret|token|password)\b/i.test(alsoMatch[1])) {
+            add(reply.full, "review-reply", "the reviewer `Also:` line flags personal data or secrets, so the check cannot be `pass`", "delete the capture, recapture with fake test data, or mark the check `untested`.");
           }
         }
       }

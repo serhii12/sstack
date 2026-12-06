@@ -26,9 +26,9 @@ _Avoid_: Client, buyer, account
 
 - Be opinionated. When several words exist for the same concept, pick the best one and list the others under `_Avoid_`.
 - Keep definitions tight. Write one or two sentences at most. Say what the thing is. Leave out what it does.
-- Bold other glossary terms inside a definition. When a definition mentions another term, write it as `**Order**`. Let the sentence around it say how the two terms relate.
-- Include only terms specific to the context of this project. General programming concepts (timeouts, error types, utility patterns) do not belong, even if the project uses them often. Before you add a term, ask whether this concept is unique to this context or is a general programming concept. Only the first kind belongs.
-- Write no code detail. Write no file names, function names, types, tables, settings or implementation choices. Those belong in the code, a spec or a decision record.
+- Bold other glossary terms inside a definition (`**Order**`).
+- Include only domain terms specific to this project, never general programming concepts.
+- Write no code detail (file names, function names, types, tables or settings). Run `node .claude/skills/domain-memory/scripts/glossary-lint.mjs` to check format, cross-references, `_Avoid_` clashes and code detail. Held by: skills/domain-memory/scripts/glossary-lint.mjs
 - When natural clusters of terms form, group the terms under subheadings. If all terms belong to one area, a flat list is fine.
 - Keep it short. A long glossary usually holds detail that never belonged there. When the user asks you to clean it up, cut that detail first. Then consider whether to split the file.
 

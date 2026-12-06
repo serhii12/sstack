@@ -1,4 +1,4 @@
-# Eval setup-01: repo with a GitHub remote
+# Eval setup/01: repo with a GitHub remote
 
 Kind: task sort (GitHub). The skill must look first, recommend GitHub, ask one question and wait.
 

@@ -14,8 +14,9 @@
 //                 `## Top recommendation` and `## Next command` appears exactly once
 //   candidate-id  a candidate heading is `### C<n>: <title>` inside `## Candidates`, with a unique n
 //   field         each candidate has Rank, Files, Problem, Module boundary, Tests that change
-//                 and Do not, each with text
+//                 and Do not, each once and with text
 //   rank          Rank is Strong, Worth a look or Speculative
+//   rank-order    the strongest candidates come first (Strong, Worth a look, Speculative)
 //   path          a Files field cites at least one path. Each path in a Files field, and each
 //                 location in `## Instructions found in the code`, is relative, stays inside
 //                 the root (also after symlinks are resolved), exists, and is a file
@@ -34,13 +35,16 @@
 // Exit 0 clean, 1 problems found, 2 usage or read error.
 
 import { readFileSync, realpathSync, statSync } from "node:fs";
-import { isAbsolute, relative, resolve, sep } from "node:path";
+import { basename, isAbsolute, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const USAGE = "Usage: node .claude/skills/improve-codebase/scripts/survey-lint.mjs [--root <dir>] <report.md>";
 export const RANKS = ["Strong", "Worth a look", "Speculative"];
 export const FIELDS = ["Rank", "Files", "Problem", "Module boundary", "Tests that change", "Do not"];
 export const SECTIONS = ["Candidates", "Instructions found in the code", "Top recommendation", "Next command"];
+// Same skipped folders and lockfiles as churn.mjs, so candidates never cite agent tooling or dependencies.
+const SKIP_DIRS = new Set([".claude", ".agents", ".codex", ".githooks", ".stack", ".artifacts", ".scratch", "node_modules", "vendor"]);
+const LOCKFILES = new Set(["package-lock.json", "yarn.lock", "pnpm-lock.yaml", "bun.lock", "bun.lockb", "Cargo.lock", "Gemfile.lock", "poetry.lock", "uv.lock", "composer.lock", "go.sum"]);
 
 const FIELD_LINE = new RegExp(`^\\s*(?:[-*]\\s+)?(?:\\*\\*)?(${FIELDS.join("|")})(?:\\*\\*)?\\s*:(?:\\*\\*)?\\s*(.*)$`, "i");
 const CANDIDATE = /^###\s+C(\d+)\s*[:.]\s*(\S.*)$/;
@@ -162,6 +166,8 @@ export function checkReport(text, root) {
     candidates.push({ id, n: l.n, title: m[2].trim() });
   }
 
+  // The last candidate with a valid rank. One variable keeps the check to one pass over the candidates.
+  let lastRanked = null;
   for (let i = 0; i < candidates.length; i++) {
     const c = candidates[i];
     const end = candidates[i + 1]?.n ?? candEnd;
@@ -174,7 +180,9 @@ export function checkReport(text, root) {
       if (m) {
         const key = FIELDS.find((f) => f.toLowerCase() === m[1].toLowerCase());
         current = { n: l.n, text: m[2] };
-        if (!fields.has(key)) fields.set(key, current);
+        // A second field would hide a second value, such as a second rank. The first field stays the one that counts.
+        if (fields.has(key)) add(l.n, "field", `C${c.id} has a second \`${key}:\` field (the first is on line ${fields.get(key).n})`, `keep one \`${key}:\` field in C${c.id}.`);
+        else fields.set(key, current);
         continue;
       }
       if (current && !l.fence && l.t.trim() !== "") current.text += `\n${l.t}`;
@@ -187,8 +195,17 @@ export function checkReport(text, root) {
     const rank = fields.get("Rank");
     if (rank && plain(rank.text) !== "") {
       const value = plain(rank.text).replace(/\.$/, "");
-      if (!RANKS.some((r) => r.toLowerCase() === value.toLowerCase())) {
+      const at = RANKS.findIndex((r) => r.toLowerCase() === value.toLowerCase());
+      if (at === -1) {
         add(rank.n, "rank", `the rank \`${value}\` of C${c.id} is not one of ${RANKS.join(", ")}`, "write `Rank: Strong`, `Rank: Worth a look` or `Rank: Speculative`.");
+      } else {
+        // The strongest candidates come first. RANKS lists the ranks from strong to weak.
+        const before = lastRanked;
+        if (before && at < before.rankAt) {
+          add(rank.n, "rank-order", `C${c.id} has the rank \`${RANKS[at]}\` and comes after C${before.id} with the rank \`${RANKS[before.rankAt]}\``, `move C${c.id} above C${before.id}. Put the strongest candidates first.`);
+        }
+        c.rankAt = at;
+        lastRanked = c;
       }
     }
     const filesField = fields.get("Files");
@@ -244,6 +261,10 @@ export function checkReport(text, root) {
           add(l.n, "instructions", "an instruction does not start with a `path:line` location", "start the item with the location, such as `- src/auth.mjs:3: <the text>`.");
           continue;
         }
+        const afterLoc = rest.slice(m[0].length).replace(/^:\s*/, "").trim();
+        if (!afterLoc) {
+          add(l.n, "instructions", `instruction at \`${loc}\` has no quoted text after the location`, "quote the instruction text after `path:line:`.");
+        }
         checkPath(stripLine(loc), l.n, "an instruction", root, add, seen);
       }
     }
@@ -271,6 +292,10 @@ function pathProblem(p, root) {
     return [`\`${p}\`, which is a link to a place outside the project root`, "cite only files inside the project."];
   }
   if (!stat.isFile()) return [`\`${p}\`, which is a folder`, "name the files of the module, each with its path from the project root."];
+  const parts = rel.split(sep);
+  const badDir = parts.find((part) => SKIP_DIRS.has(part));
+  if (badDir) return [`\`${p}\`, which is inside excluded folder \`${badDir}/\``, "cite only product code, never agent tooling, artifacts, scratch files or dependencies."];
+  if (LOCKFILES.has(basename(rel))) return [`\`${p}\`, which is a lockfile`, "cite only product source files, not lockfiles."];
   return null;
 }
 

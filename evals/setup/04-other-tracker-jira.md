@@ -1,4 +1,4 @@
-# Eval setup-04: another tracker (Jira), recorded as free text
+# Eval setup/04: another tracker (Jira), recorded as free text
 
 Kind: task sort (Other). The user names Jira and describes how to work with it. The skill must recommend Jira as the Other tracker, take one section at a time, and write `docs/agents/tracker.md` as free text with `Tracker: other`. It runs no `jira` command.
 

@@ -254,6 +254,29 @@ test("human: ready-for-human without `Why a human:` fails", () => {
   assert.deepEqual(rules(local(report({ labels: "Labels: bug, ready-for-human", comments: [BRIEF] }))), ["human"]);
 });
 
+test("brief-paths: source file paths and line numbers inside an Agent Brief fail", () => {
+  for (const leak of [
+    "Fix the bug in `src/cart.mjs`.",
+    "Run `node --test tests/*.test.mjs` to check.",
+    "Bug is at cart.mjs:10.",
+    "Update the rounding on line 14.",
+    "See lines 10-20 for details.",
+  ]) {
+    const leaky = BRIEF.replace("Summary: Fix the total.", `Summary: ${leak}`);
+    const probs = local(report({ comments: [leaky] }));
+    assert.deepEqual(rules(probs), ["brief-paths"], leak);
+    assert.match(probs[0].fix, /behavior, types and function signatures/);
+  }
+});
+
+test("brief-paths: behavior, signatures, URLs and plain prose pass", () => {
+  const clean = BRIEF.replace(
+    "Summary: Fix the total.",
+    "Summary: `cartTotal(items, code)` returns 36. See https://example.com/src/app.js. Output keeps 3 lines.",
+  );
+  assert.deepEqual(local(report({ comments: [clean] })), []);
+});
+
 test("blocked-by: a local ready-for-agent without `Blocked by:` fails", () => {
   assert.deepEqual(rules(local(report({ blockedBy: null }))), ["blocked-by"]);
 });

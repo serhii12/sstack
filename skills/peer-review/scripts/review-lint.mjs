@@ -1,0 +1,325 @@
+#!/usr/bin/env node
+// review-lint: checks `.artifacts/<task>/review.md` against skills/peer-review/SKILL.md.
+//
+// Rules:
+//   title       first non-empty line is `# Review: <task>`
+//   range       initial and `## Follow-up` blocks each have `Range: <ref> (merge base <sha>) to <sha>`,
+//               and follow-up ranges chain contiguously (previous end sha == next merge base)
+//   mode        `Mode:` is `parallel subagents` or `same context (weaker)`
+//   spec        `Spec:` is `no spec available` or a relative path that exists under `--root`
+//   section     both `## Standards` and `## Spec` exist as separate sections
+//   finding-id  headings under Standards are `### S<n>: <title>`, under Spec are `### P<n>: <title>`,
+//               with unique IDs across the whole file
+//   field       each finding has Status (`open`, `fixed`, `won't fix: <reason>`), Severity (`high`,
+//               `medium`, `low`), Where (`<path>:<line>`), Finding, Cite, and Resolution when `fixed`
+//   where       the file in `Where:` is relative, stays inside `--root` and exists
+//   empty       a section with zero findings writes `No findings.`
+//
+// Usage (from project root):
+//   node .claude/skills/peer-review/scripts/review-lint.mjs [--root <dir>] <review.md>
+// Exit 0 clean, 1 problems found, 2 usage or read error.
+
+import { readFileSync, realpathSync, statSync } from "node:fs";
+import { isAbsolute, relative, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const USAGE = "Usage: node .claude/skills/peer-review/scripts/review-lint.mjs [--root <dir>] <review.md>";
+export const MODES = ["parallel subagents", "same context (weaker)"];
+export const SEVERITIES = ["high", "medium", "low"];
+export const STATUSES = ["open", "fixed", "won't fix: <reason>"];
+
+const RANGE_RE = /^Range:\s+\S.*?\(merge base ([0-9a-f]{7,40})\)\s+to\s+([0-9a-f]{7,40})\s*$/i;
+const FINDING_HEAD = /^###\s+([SP])(\d+):\s*(\S.*)$/;
+const FIELD_RE = /^(Status|Severity|Where|Finding|Cite|Resolution):\s*(.*)$/;
+const WHERE_RE = /^`?([^`:\s]+)(?::(\d+(?:-\d+)?))?`?/;
+
+export class ReviewLintError extends Error {}
+
+function scan(text) {
+  const raw = String(text).replace(/^\uFEFF/, "").split(/\r?\n/);
+  if (raw.length && raw[raw.length - 1] === "") raw.pop();
+  let open = null;
+  return raw.map((t, i) => {
+    const m = t.match(/^\s*(`{3,}|~{3,})(.*)$/);
+    if (open === null) {
+      if (m && !(m[1][0] === "`" && m[2].includes("`"))) {
+        open = { ch: m[1][0], len: m[1].length };
+        return { n: i + 1, t, fence: true };
+      }
+      return { n: i + 1, t, fence: false };
+    }
+    if (m && m[1][0] === open.ch && m[1].length >= open.len && m[2].trim() === "") open = null;
+    return { n: i + 1, t, fence: true };
+  });
+}
+
+function checkExistingRelPath(rawPath, rootDir) {
+  const p = rawPath.trim().replace(/^`+|`+$/g, "");
+  if (!p) return "path is empty";
+  if (isAbsolute(p) || /^[A-Za-z]:[\\/]/.test(p)) return `absolute path \`${p}\` is not allowed`;
+  const full = resolve(rootDir, p);
+  const rel = relative(rootDir, full);
+  if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return `path \`${p}\` leaves the project root`;
+  try {
+    const st = statSync(full);
+    if (!st.isFile()) return `path \`${p}\` is not a file`;
+    const realRel = relative(realpathSync(rootDir), realpathSync(full));
+    if (realRel === ".." || realRel.startsWith(`..${sep}`) || isAbsolute(realRel)) return `path \`${p}\` links outside the project root`;
+  } catch {
+    return `path \`${p}\` does not exist`;
+  }
+  return null;
+}
+
+function validStatus(val) {
+  const v = val.trim();
+  if (v === "open" || v === "fixed") return true;
+  const m = /^won't fix:\s*(\S.*)$/i.exec(v);
+  return Boolean(m);
+}
+
+/** Check one review.md text. Returns { findings, ranges, problems }. */
+export function checkReview(text, rootDir = ".") {
+  const root = resolve(rootDir);
+  const problems = [];
+  const add = (line, rule, message, fix) => problems.push({ line, rule, message, fix });
+  const lines = scan(text);
+  const prose = lines.filter((l) => !l.fence);
+
+  const first = prose.find((l) => l.t.trim() !== "");
+  if (!first || !/^#\s+Review:\s*\S/.test(first.t.trim())) {
+    add(first ? first.n : 1, "title", "first line is not `# Review: <task>`", "start the file with `# Review: <task>`.");
+  }
+
+  const h2s = prose.filter((l) => /^##\s+\S/.test(l.t.trim())).map((l) => ({ n: l.n, name: l.t.trim().slice(3).trim() }));
+  const firstH2 = h2s.length ? h2s[0].n : Infinity;
+  const header = prose.filter((l) => l.n < firstH2);
+
+  // Header metadata: Range, Mode, Spec
+  const ranges = [];
+  const headerRange = header.find((l) => /^Range:/i.test(l.t.trim()));
+  if (!headerRange) {
+    add(1, "range", "no `Range:` line in the review header", "add `Range: <ref> (merge base <sha>) to <head sha>`.");
+  } else {
+    const rm = RANGE_RE.exec(headerRange.t.trim());
+    if (!rm) add(headerRange.n, "range", `malformed \`Range:\` line \`${headerRange.t.trim()}\``, "write `Range: <ref> (merge base <sha>) to <head sha>`.");
+    else ranges.push({ n: headerRange.n, start: rm[1].toLowerCase(), end: rm[2].toLowerCase() });
+  }
+
+  const modeLine = header.find((l) => /^Mode:/i.test(l.t.trim()));
+  if (!modeLine) {
+    add(1, "mode", "no `Mode:` line in the review header", `add \`Mode: ${MODES[0]}\` or \`Mode: ${MODES[1]}\`.`);
+  } else {
+    const val = modeLine.t.trim().replace(/^Mode:\s*/i, "").trim();
+    if (!MODES.includes(val)) {
+      add(modeLine.n, "mode", `\`Mode: ${val}\` is not one of ${MODES.join(", ")}`, `write \`Mode: ${MODES[0]}\` or \`Mode: ${MODES[1]}\`.`);
+    }
+  }
+
+  const specLine = header.find((l) => /^Spec:/i.test(l.t.trim()));
+  if (!specLine) {
+    add(1, "spec", "no `Spec:` line in the review header", "add `Spec: <path>` or `Spec: no spec available`.");
+  } else {
+    const val = specLine.t.trim().replace(/^Spec:\s*/i, "").trim();
+    if (!val) {
+      add(specLine.n, "spec", "`Spec:` line is empty", "write the spec path or `no spec available`.");
+    } else if (val.toLowerCase() !== "no spec available" && !/^https?:\/\//i.test(val) && !/^#\d+$/.test(val)) {
+      const err = checkExistingRelPath(val, root);
+      if (err) add(specLine.n, "spec", `\`Spec:\` ${err}`, "write an existing relative spec path or `no spec available`.");
+    }
+  }
+
+  // Required Standards and Spec sections (before any Follow-up).
+  const followUpIdx = h2s.findIndex((h) => /^Follow-up\b/i.test(h.name));
+  const initialH2s = followUpIdx === -1 ? h2s : h2s.slice(0, followUpIdx);
+  for (const req of ["Standards", "Spec"]) {
+    const hits = initialH2s.filter((h) => h.name.toLowerCase() === req.toLowerCase());
+    if (hits.length === 0) add(1, "section", `missing \`## ${req}\` section`, `keep Standards and Spec separate with a \`## ${req}\` heading.`);
+    for (const extra of hits.slice(1)) add(extra.n, "section", `duplicate \`## ${req}\` section`, "merge duplicate sections into one.");
+  }
+
+  // Follow-up range chaining.
+  for (const h of h2s.filter((x) => /^Follow-up\b/i.test(x.name))) {
+    const nextH2 = h2s.find((x) => x.n > h.n)?.n ?? Infinity;
+    const block = prose.filter((l) => l.n > h.n && l.n < nextH2);
+    const rLine = block.find((l) => /^Range:/i.test(l.t.trim()));
+    if (!rLine) {
+      add(h.n, "range", "`## Follow-up` has no `Range:` line", "add `Range: <prev sha> (merge base <prev sha>) to <head sha>`.");
+      continue;
+    }
+    const rm = RANGE_RE.exec(rLine.t.trim());
+    if (!rm) {
+      add(rLine.n, "range", `malformed follow-up \`Range:\` line \`${rLine.t.trim()}\``, "write `Range: <ref> (merge base <sha>) to <head sha>`.");
+      continue;
+    }
+    const prev = ranges[ranges.length - 1];
+    const start = rm[1].toLowerCase();
+    const end = rm[2].toLowerCase();
+    if (prev && !(prev.end.startsWith(start) || start.startsWith(prev.end))) {
+      add(rLine.n, "range", `follow-up merge base \`${start}\` does not match previous end sha \`${prev.end}\``, `start the follow-up range from \`${prev.end}\`.`);
+    }
+    ranges.push({ n: rLine.n, start, end });
+  }
+
+  // Validate findings inside each Standards, Spec, and Follow-up section.
+  const seenIds = new Map();
+  let totalFindings = 0;
+  for (let i = 0; i < h2s.length; i++) {
+    const h = h2s[i];
+    const end = h2s[i + 1]?.n ?? Infinity;
+    const sectionLines = prose.filter((l) => l.n > h.n && l.n < end);
+    const axis = h.name.toLowerCase() === "standards" ? "S" : h.name.toLowerCase() === "spec" ? "P" : null;
+    const isFollowUp = /^Follow-up\b/i.test(h.name);
+    if (!axis && !isFollowUp) continue;
+
+    const h3s = sectionLines.filter((l) => /^###\s/.test(l.t.trim()));
+    if (h3s.length === 0) {
+      const hasNoFindings = sectionLines.some((l) => /^No findings\.?$/i.test(l.t.trim()));
+      if (!hasNoFindings) {
+        add(h.n, "empty", `\`## ${h.name}\` has no findings and does not say \`No findings.\``, "write `No findings.` when a reviewer reports nothing.");
+      }
+      continue;
+    }
+
+    for (let j = 0; j < h3s.length; j++) {
+      const fHead = h3s[j];
+      const fEnd = h3s[j + 1]?.n ?? end;
+      const hm = FINDING_HEAD.exec(fHead.t.trim());
+      if (!hm) {
+        add(fHead.n, "finding-id", `finding heading \`${fHead.t.trim()}\` is not \`### S<n>: <title>\` or \`### P<n>: <title>\``, "number Standards findings `S1`, `S2` and Spec findings `P1`, `P2`.");
+        continue;
+      }
+      const prefix = hm[1];
+      const id = `${prefix}${hm[2]}`;
+      if (axis && prefix !== axis) {
+        add(fHead.n, "finding-id", `finding \`${id}\` is under \`## ${h.name}\` (expected \`${axis}<n>\`)`, `use \`${axis}<n>\` under \`## ${h.name}\`.`);
+      }
+      if (seenIds.has(id)) {
+        add(fHead.n, "finding-id", `duplicate finding id \`${id}\` (first on line ${seenIds.get(id)})`, "give every finding a unique number.");
+      } else {
+        seenIds.set(id, fHead.n);
+      }
+      totalFindings++;
+
+      const fields = new Map();
+      for (const l of sectionLines.filter((x) => x.n > fHead.n && x.n < fEnd)) {
+        const fm = FIELD_RE.exec(l.t.trim());
+        if (fm && !fields.has(fm[1])) fields.set(fm[1], { n: l.n, value: fm[2].trim() });
+      }
+      for (const reqField of ["Status", "Severity", "Where", "Finding", "Cite"]) {
+        const f = fields.get(reqField);
+        if (!f || !f.value) {
+          add(f ? f.n : fHead.n, "field", `finding \`${id}\` is missing \`${reqField}:\``, `add \`${reqField}: <value>\` to \`${id}\`.`);
+        }
+      }
+      const st = fields.get("Status");
+      if (st?.value) {
+        if (!validStatus(st.value)) {
+          add(st.n, "field", `finding \`${id}\` has invalid status \`${st.value}\``, "use `open`, `fixed` or `won't fix: <reason>`.");
+        } else if (st.value === "fixed") {
+          const res = fields.get("Resolution");
+          if (!res || !res.value) {
+            add(st.n, "field", `fixed finding \`${id}\` has no \`Resolution:\` line`, "add `Resolution: <commit sha or short note>` when marking a finding `fixed`.");
+          }
+        }
+      }
+      const sev = fields.get("Severity");
+      if (sev?.value && !SEVERITIES.includes(sev.value.toLowerCase())) {
+        add(sev.n, "field", `finding \`${id}\` has invalid severity \`${sev.value}\``, `use one of ${SEVERITIES.join(", ")}.`);
+      }
+      const wh = fields.get("Where");
+      if (wh?.value) {
+        const wm = WHERE_RE.exec(wh.value);
+        if (!wm) {
+          add(wh.n, "where", `finding \`${id}\` has invalid \`Where:\` value`, "write `<relative path>:<line>`.");
+        } else {
+          const err = checkExistingRelPath(wm[1], root);
+          if (err) add(wh.n, "where", `finding \`${id}\` \`Where:\` ${err}`, "cite an existing relative file path from the project root.");
+        }
+      }
+    }
+  }
+
+  problems.sort((a, b) => a.line - b.line || a.rule.localeCompare(b.rule));
+  return { findings: totalFindings, ranges: ranges.length, problems };
+}
+
+export function lint(file, { root = "." } = {}) {
+  const rootDir = resolve(root);
+  let isDir = false;
+  try {
+    isDir = statSync(rootDir).isDirectory();
+  } catch {
+    isDir = false;
+  }
+  if (!isDir) throw new ReviewLintError(`the root ${rootDir} is not a folder`);
+  let text;
+  try {
+    if (!statSync(file).isFile()) throw new Error("not a file");
+    text = readFileSync(file, "utf8");
+  } catch (e) {
+    throw new ReviewLintError(`cannot read ${file}: ${e.message}`);
+  }
+  return checkReview(text, rootDir);
+}
+
+export function formatProblem(file, p) {
+  return `${file}:${p.line}  ${p.rule}  ${p.message}. Fix: ${p.fix}`;
+}
+
+export function main(argv, out = console.log, err = console.error) {
+  let file;
+  let root = ".";
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === "-h" || a === "--help") {
+      out(USAGE);
+      return 0;
+    }
+    if (a === "--root") {
+      const v = argv[++i];
+      if (!v) {
+        err(`review-lint: --root needs a folder. Fix: pass --root <dir>.\n${USAGE}`);
+        return 2;
+      }
+      root = v;
+      continue;
+    }
+    if (a.startsWith("-")) {
+      err(`review-lint: unknown option ${a}. Fix: use only --root <dir>.\n${USAGE}`);
+      return 2;
+    }
+    if (file !== undefined) {
+      err(`review-lint: too many arguments. Fix: pass one review file.\n${USAGE}`);
+      return 2;
+    }
+    file = a;
+  }
+  if (!file) {
+    err(`review-lint: no review file. Fix: pass .artifacts/<task>/review.md.\n${USAGE}`);
+    return 2;
+  }
+  let r;
+  try {
+    r = lint(file, { root });
+  } catch (e) {
+    err(`review-lint: ${e.message}. Fix: check the path and run again.\n${USAGE}`);
+    return 2;
+  }
+  for (const p of r.problems) out(formatProblem(file, p));
+  out(`${file}: ${r.findings} finding(s), ${r.problems.length} problem(s).`);
+  return r.problems.length === 0 ? 0 : 1;
+}
+
+function isMain() {
+  if (!process.argv[1]) return false;
+  try {
+    return realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+
+if (isMain()) {
+  process.exitCode = main(process.argv.slice(2));
+}

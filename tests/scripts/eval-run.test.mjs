@@ -610,6 +610,7 @@ test("main: all runs pass, exit 0, results file written", async () => {
   assert.ok(seen.every((s) => !existsSync(s.cwd)), "temp folders are deleted");
   const res = JSON.parse(readFileSync(join(outDir, "results.json"), "utf8"));
   assert.equal(res.runs.length, 4);
+  assert.deepEqual(res.runs.map((x) => x.model), ["m1", "m1", "m2", "m2"], "each result records its model");
   assert.equal(res.summary[0].passRate, 1);
   assert.deepEqual(res.manualOnly, ["s/02-manual.md"]);
   assert.equal(readdirSync(join(outDir, "transcripts")).length, 4);
