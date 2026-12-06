@@ -1,6 +1,6 @@
 # Triage comments
 
-The three comments that [SKILL.md](SKILL.md) posts: the Agent Brief, the Triage Notes and the Triage Decision. Read this file before step 4 of the skill.
+The three comments that [SKILL.md](../SKILL.md) posts: the Agent Brief, the Triage Notes and the Triage Decision. Read this file before step 4 of the skill.
 
 Contents:
 

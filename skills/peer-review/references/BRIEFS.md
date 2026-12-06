@@ -24,14 +24,14 @@ Add these after the block:
 ```
 Question: does this change follow this repo's standards?
 Standards files to read: <list of files found, or "none documented">
-Smell baseline: <paste the full text of SMELLS.md here, because you cannot read it>
-Code rules: <paste the full text of code-craft/RULES.md here. For a TypeScript diff, also paste TYPESCRIPT.md.>
+Smell baseline: <paste the full text of references/SMELLS.md here, because you cannot read it>
+Code rules: <paste the full text of code-craft/references/RULES.md here. For a TypeScript diff, also paste code-craft/references/TYPESCRIPT.md.>
 Report, per file or hunk:
 (a) every place the diff breaks a documented standard. Cite the file and the rule.
 (b) every baseline smell you see. Name it and quote the hunk.
 (c) every break of a code rule on a line that the diff adds or changes. Name the rule and quote the line. Report no code rule finding on a line that the diff does not touch.
 A break of an integrity or correctness rule in RULES.md or TYPESCRIPT.md is a violation, usually `high` or `medium`. Examples are swallowed errors, unchecked external input, `any` or unsafe casts, unhandled promises, missing timeouts, and deleted, skipped or weakened tests. Design, naming, clarity and abstraction rules remain judgment calls.
-A documented breach can be a hard violation. A baseline smell is always a judgment call. A documented repo standard overrides both SMELLS.md and code-craft rules. Report a breach that tooling enforces too, and mark it `tooling-enforced`.
+A documented breach can be a hard violation. A baseline smell is always a judgment call. A documented repo standard overrides both references/SMELLS.md and code-craft rules. Report a breach that tooling enforces too, and mark it `tooling-enforced`.
 ```
 
 ## Spec brief

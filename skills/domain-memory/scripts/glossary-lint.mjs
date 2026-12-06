@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// glossary-lint: checks GLOSSARY.md and GLOSSARY-MAP.md against skills/domain-memory/GLOSSARY-FORMAT.md.
+// glossary-lint: checks GLOSSARY.md and GLOSSARY-MAP.md against skills/domain-memory/references/GLOSSARY-FORMAT.md.
 //
 // Rules:
 //   heading      file has `# <Context>` and `## Language`

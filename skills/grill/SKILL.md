@@ -19,8 +19,6 @@ While the frontier holds decisions, do not end the questions yourself.
 During a grill, write no code and edit no files. Only domain-memory can change the glossary and decision records.
 No fence yet
 
-Each skill installs alone, so another skill that this skill names can be missing. A skill is missing when its folder is not beside the folder of this skill, at `../<skill>/`. Name each missing skill in one line. For an agent skill, do its step yourself, unless the step says to stop or gives another action. For a typed skill, tell the user to install it, or to ask for that work in plain words. No fence yet
-
 The subject can be a feature, a design, a business call or a piece of writing. It does not need a repo.
 
 ## Before round 1
@@ -86,7 +84,7 @@ No fence yet
 After each round, find the frontier again. Answers settle decisions. Then the questions that follow from those decisions join the frontier. If an answer changes a decision from an earlier round, reopen that branch in the next round.
 No fence yet
 
-The user can answer by number, or ask for one question at a time. To see why there is no limit, or if a grill goes wrong, read [REFERENCE.md](REFERENCE.md).
+The user can answer by number, or ask for one question at a time. To see why there is no limit, or if a grill goes wrong, read [REFERENCE.md](references/REFERENCE.md).
 
 ## Facts are yours, decisions are the user's
 

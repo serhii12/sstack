@@ -124,7 +124,7 @@ export function runCapture({ script, args = [], cwd = process.cwd(), npm = "npm"
     const playwrightCmd = os === "win32" ? "node_modules\\.bin\\playwright.cmd" : bin;
     r = step(playwrightCmd, ["install", "chromium"], { cwd: tmp }, { os, spawn });
     if (!r.ok) {
-      log(`run-playwright: playwright install chromium failed (${r.why}). Fix: on Linux the browser can need system libraries. Read CAPTURE.md section 7.`);
+      log(`run-playwright: playwright install chromium failed (${r.why}). Fix: on Linux the browser can need system libraries. Read references/CAPTURE.md section 7.`);
       return EXIT.INSTALL;
     }
     const record = join(tmp, "record.mjs");

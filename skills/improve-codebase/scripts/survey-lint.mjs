@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // survey-lint: checks the report that the improve-codebase skill writes.
 //
-// The report shape is in skills/improve-codebase/OUTPUT-FORMAT.md. The candidate fields and the
+// The report shape is in skills/improve-codebase/references/OUTPUT-FORMAT.md. The candidate fields and the
 // three ranks follow the candidate cards of mattpocock/skills
 // skills/engineering/improve-codebase-architecture/SKILL.md (MIT, Copyright (c) 2026 Matt Pocock,
 // see NOTICE in the sstack repo). The checks are new code. The fence scan and the main check copy the style of
@@ -131,7 +131,7 @@ export function checkReport(text, root) {
   const sectionAt = new Map();
   for (const name of SECTIONS) {
     const hits = h2.filter((h) => h.name.toLowerCase() === name.toLowerCase());
-    if (hits.length === 0) add(1, "section", `no \`## ${name}\` section`, `add a \`## ${name}\` section. OUTPUT-FORMAT.md shows what goes in it.`);
+    if (hits.length === 0) add(1, "section", `no \`## ${name}\` section`, `add a \`## ${name}\` section. references/OUTPUT-FORMAT.md shows what goes in it.`);
     for (const extra of hits.slice(1)) add(extra.n, "section", `a second \`## ${name}\` section (the first is on line ${hits[0].n})`, "merge the two sections into one.");
     if (hits.length) sectionAt.set(name, hits[0].n);
   }

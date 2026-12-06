@@ -127,10 +127,10 @@ function codes(cell) {
 const stateWords = (cell) => cell.replace(/\([^)]*\)/g, "").split(",").map((x) => x.trim()).filter(Boolean);
 
 // ---------------------------------------------------------------------------
-// The map: skills/start/STATES.md
+// The map: skills/start/references/STATES.md
 // ---------------------------------------------------------------------------
 
-const MAP = "skills/start/STATES.md";
+const MAP = "skills/start/references/STATES.md";
 /** A path in the map starts in the skills folder, except a path that starts with `scripts/`. */
 const mapPath = (p) => join(ROOT, p.startsWith("scripts/") ? p : join("skills", p));
 
@@ -192,7 +192,7 @@ test("T2: each command that the map names is a skill folder, and each script tha
 });
 
 test("T3: start links to the map", () => {
-  assert.match(read("skills/start/SKILL.md"), /\]\(STATES\.md\)/, "skills/start/SKILL.md has no link to STATES.md");
+  assert.match(read("skills/start/SKILL.md"), /\]\(references\/STATES\.md\)/, "skills/start/SKILL.md has no link to references/STATES.md");
 });
 
 // ---------------------------------------------------------------------------
@@ -216,13 +216,13 @@ test("T4: every text that lists the evidence levels names the LEVELS of evidence
 
 /** The backticked values of one field bullet of INDEX-FORMAT.md, such as "- `status`: `pass`, `fail` or `untested`." */
 function fieldValues(field) {
-  const line = read("skills/prove/INDEX-FORMAT.md").split("\n").find((l) => l.startsWith(`- \`${field}\`:`));
-  assert.ok(line, `skills/prove/INDEX-FORMAT.md has no "- \`${field}\`:" line`);
+  const line = read("skills/prove/references/INDEX-FORMAT.md").split("\n").find((l) => l.startsWith(`- \`${field}\`:`));
+  assert.ok(line, `skills/prove/references/INDEX-FORMAT.md has no "- \`${field}\`:" line`);
   return ticks(line.slice(line.indexOf(":") + 1).split(/\.\s/)[0]);
 }
 
 test("T4, T5: the field lines of INDEX-FORMAT.md name the lists of evidence-check.mjs", () => {
-  const where = (f) => `skills/prove/INDEX-FORMAT.md (\`${f}\`)`;
+  const where = (f) => `skills/prove/references/INDEX-FORMAT.md (\`${f}\`)`;
   sameNames(fieldValues("level"), evidence.LEVELS, where("level"), `LEVELS in ${EVIDENCE}`);
   sameNames(fieldValues("status"), evidence.STATUSES, where("status"), `STATUSES in ${EVIDENCE}`);
   sameNames(fieldValues("verdict"), evidence.VERDICTS, where("verdict"), `VERDICTS in ${EVIDENCE}`);
@@ -291,20 +291,20 @@ test("T7: the label tables of triage and friction name the CATEGORIES, STATES an
   sameNames(category[1].split("|").map((x) => x.trim()), triage.CATEGORIES, "skills/triage/SKILL.md (Category line)", `CATEGORIES in ${TRIAGE}`);
 
   // The sentence that lists the roles: the first one that names a triage state.
-  const sentences = section(read("skills/triage/TRACKERS.md"), "## Labels on every tracker", "skills/triage/TRACKERS.md").split(/\.\s/);
+  const sentences = section(read("skills/triage/references/TRACKERS.md"), "## Labels on every tracker", "skills/triage/references/TRACKERS.md").split(/\.\s/);
   const roles = sentences.find((s) => ticks(s).some((t) => triage.STATES.includes(t)));
-  assert.ok(roles, `skills/triage/TRACKERS.md (Labels on every tracker) has no sentence that lists the roles. ${ANCHOR}`);
-  sameNames(ticks(roles).filter((x) => !/^P\d$/.test(x)), [...triage.CATEGORIES, ...triage.STATES], "skills/triage/TRACKERS.md (Labels on every tracker)", `CATEGORIES and STATES in ${TRIAGE}`);
-  sameNames(priorityRange(roles), triage.PRIORITIES, "skills/triage/TRACKERS.md (Labels on every tracker)", `PRIORITIES in ${TRIAGE}`);
+  assert.ok(roles, `skills/triage/references/TRACKERS.md (Labels on every tracker) has no sentence that lists the roles. ${ANCHOR}`);
+  sameNames(ticks(roles).filter((x) => !/^P\d$/.test(x)), [...triage.CATEGORIES, ...triage.STATES], "skills/triage/references/TRACKERS.md (Labels on every tracker)", `CATEGORIES and STATES in ${TRIAGE}`);
+  sameNames(priorityRange(roles), triage.PRIORITIES, "skills/triage/references/TRACKERS.md (Labels on every tracker)", `PRIORITIES in ${TRIAGE}`);
 
   const friction = tableRows(read("skills/friction/SKILL.md")).map((r) => ticks(r[0])[0]).filter((x) => /^P\d$/.test(x ?? ""));
   sameNames(friction, triage.PRIORITIES, "skills/friction/SKILL.md (priority table)", `PRIORITIES in ${TRIAGE}`);
 });
 
 test("T8: the exit codes in TRACKERS.md are the EXIT values of triage-check.mjs", () => {
-  const text = section(read("skills/triage/TRACKERS.md"), "## Exit codes of the check", "skills/triage/TRACKERS.md");
+  const text = section(read("skills/triage/references/TRACKERS.md"), "## Exit codes of the check", "skills/triage/references/TRACKERS.md");
   const named = [...text.matchAll(/^- (\d+):/gm)].map((m) => Number(m[1]));
-  sameNames(named, Object.values(triage.EXIT), "skills/triage/TRACKERS.md (Exit codes of the check)", `EXIT in ${TRIAGE}`);
+  sameNames(named, Object.values(triage.EXIT), "skills/triage/references/TRACKERS.md (Exit codes of the check)", `EXIT in ${TRIAGE}`);
 });
 
 // ---------------------------------------------------------------------------
@@ -313,41 +313,41 @@ test("T8: the exit codes in TRACKERS.md are the EXIT values of triage-check.mjs"
 
 /** The local ticket template of TICKET-FORMAT.md, with its placeholders filled in. */
 function ticketTemplate() {
-  const text = firstFence(section(read("skills/tickets/TICKET-FORMAT.md"), "## Local file", "skills/tickets/TICKET-FORMAT.md"), "skills/tickets/TICKET-FORMAT.md");
+  const text = firstFence(section(read("skills/tickets/references/TICKET-FORMAT.md"), "## Local file", "skills/tickets/references/TICKET-FORMAT.md"), "skills/tickets/references/TICKET-FORMAT.md");
   return text.replace("<Ticket title>", "Export the orders").replace(/<[^>]+>/g, "behavior");
 }
 
 test("T10: the blocker line of the ticket template reads as no blocker in every script that reads it", () => {
   const ticket = ticketTemplate();
   const line = ticket.split("\n").find((l) => l.startsWith("Blocked by:"));
-  assert.ok(line, "skills/tickets/TICKET-FORMAT.md: the local template has no `Blocked by:` line");
-  assert.equal(ticketReady.parseBlockedBy(ticket).kind, "none", `skills/build/scripts/ticket-ready.mjs does not read "${line}" of skills/tickets/TICKET-FORMAT.md as no blocker`);
+  assert.ok(line, "skills/tickets/references/TICKET-FORMAT.md: the local template has no `Blocked by:` line");
+  assert.equal(ticketReady.parseBlockedBy(ticket).kind, "none", `skills/build/scripts/ticket-ready.mjs does not read "${line}" of skills/tickets/references/TICKET-FORMAT.md as no blocker`);
   const lint = ticketsLint.checkTicket("01-export-the-orders.md", ticket).problems.filter((p) => p.rule === "blocked-by");
-  assert.deepEqual(lint, [], `skills/tickets/scripts/tickets-lint.mjs refuses "${line}" of skills/tickets/TICKET-FORMAT.md`);
+  assert.deepEqual(lint, [], `skills/tickets/scripts/tickets-lint.mjs refuses "${line}" of skills/tickets/references/TICKET-FORMAT.md`);
   const report = ["# Cart total is wrong", "", "Status: open", "Labels: bug, ready-for-agent", line, "", "The total is wrong.", "", "## Comments", "", triage.AI_LINE, "", "## Agent Brief", "", "Category: bug", "", "### Acceptance checks", "", "- [ ] The total is 36.", ""].join("\n");
   const problems = triage.checkIssue(triage.localIssue("r.md", report, ROOT)).filter((p) => p.rule === "blocked-by");
-  assert.deepEqual(problems, [], `${TRIAGE} refuses "${line}" of skills/tickets/TICKET-FORMAT.md in a local report`);
+  assert.deepEqual(problems, [], `${TRIAGE} refuses "${line}" of skills/tickets/references/TICKET-FORMAT.md in a local report`);
 });
 
 test("T10: every text that tells the agent how to write no blocker in triage gives the form that tickets use", () => {
   const form = "None (can start immediately)";
   const bare = /\b(?:says|with|add|write)\s+`(?:Blocked by: )?none`/i;
-  for (const file of ["skills/triage/TRACKERS.md", TRIAGE]) {
+  for (const file of ["skills/triage/references/TRACKERS.md", TRIAGE]) {
     const hit = read(file).split("\n").find((l) => bare.test(l));
-    assert.equal(hit, undefined, `${file} tells the agent to write a bare \`none\`. Write \`${form}\`, the form of skills/tickets/TICKET-FORMAT.md: ${hit}`);
+    assert.equal(hit, undefined, `${file} tells the agent to write a bare \`none\`. Write \`${form}\`, the form of skills/tickets/references/TICKET-FORMAT.md: ${hit}`);
   }
-  const line = read("skills/triage/TRACKERS.md").split("\n").find((l) => l.startsWith("- `ready-for-agent`:"));
-  assert.ok(line?.includes(`\`${form}\``), `skills/triage/TRACKERS.md: the ready-for-agent line must name \`${form}\``);
+  const line = read("skills/triage/references/TRACKERS.md").split("\n").find((l) => l.startsWith("- `ready-for-agent`:"));
+  assert.ok(line?.includes(`\`${form}\``), `skills/triage/references/TRACKERS.md: the ready-for-agent line must name \`${form}\``);
 });
 
 test("T9: the Status words of local reports, tickets and the local tracker are the REPORT_STATUSES of triage-check.mjs", () => {
-  const trackers = read("skills/triage/TRACKERS.md");
+  const trackers = read("skills/triage/references/TRACKERS.md");
   const rule = trackers.split("\n").find((l) => l.startsWith("The `Status:` line says only"));
-  assert.ok(rule, `skills/triage/TRACKERS.md has no line "The \`Status:\` line says only ...". ${ANCHOR}`);
-  sameNames(ticks(rule.split(/\.\s/)[0]).filter((t) => t !== "Status:"), triage.REPORT_STATUSES, "skills/triage/TRACKERS.md (Status rule)", `REPORT_STATUSES in ${TRIAGE}`);
+  assert.ok(rule, `skills/triage/references/TRACKERS.md has no line "The \`Status:\` line says only ...". ${ANCHOR}`);
+  sameNames(ticks(rule.split(/\.\s/)[0]).filter((t) => t !== "Status:"), triage.REPORT_STATUSES, "skills/triage/references/TRACKERS.md (Status rule)", `REPORT_STATUSES in ${TRIAGE}`);
   const values = [
-    ["skills/triage/TRACKERS.md (report template)", firstFence(section(trackers, "## Local files", "skills/triage/TRACKERS.md"), "skills/triage/TRACKERS.md")],
-    ["skills/tickets/TICKET-FORMAT.md (local template)", ticketTemplate()],
+    ["skills/triage/references/TRACKERS.md (report template)", firstFence(section(trackers, "## Local files", "skills/triage/references/TRACKERS.md"), "skills/triage/references/TRACKERS.md")],
+    ["skills/tickets/references/TICKET-FORMAT.md (local template)", ticketTemplate()],
   ].flatMap(([where, text]) => [...text.matchAll(/^Status: (\S+)$/gm)].map((m) => [where, m[1]]));
   for (const t of proseTicks(read("skills/setup/tracker/local.md")).filter((x) => /^Status: \S+$/.test(x))) values.push(["skills/setup/tracker/local.md", t.slice("Status: ".length)]);
   assert.ok(values.length >= 3, "the test found fewer than three Status lines to check");
@@ -363,10 +363,10 @@ test("T11: the close line of build and the text of close-ticket read back as bui
   const merged = landCheck.closeTicketText(ticketTemplate(), { pr: 7, sha: "f".repeat(40) });
   assert.equal(ticketReady.parseStatus(merged), "closed", "the text of land-check.mjs close-ticket does not read as closed in ticket-ready.mjs");
   assert.equal(ticketReady.saysMerged(merged), true, "the text of land-check.mjs close-ticket has no `Merged` line that ticket-ready.mjs reads");
-  const byHand = section(read("skills/land/REFERENCE.md"), "## Without gh", "skills/land/REFERENCE.md");
+  const byHand = section(read("skills/land/references/REFERENCE.md"), "## Without gh", "skills/land/references/REFERENCE.md");
   const line = proseTicks(byHand).find((t) => /^Merged\b/.test(t));
-  assert.ok(line, "skills/land/REFERENCE.md (Without gh) gives no `Merged ...` line for a local ticket");
-  assert.equal(ticketReady.saysMerged(`## Comments\n${line}\n`), true, `skills/build/scripts/ticket-ready.mjs does not read "${line}" of skills/land/REFERENCE.md as merged`);
+  assert.ok(line, "skills/land/references/REFERENCE.md (Without gh) gives no `Merged ...` line for a local ticket");
+  assert.equal(ticketReady.saysMerged(`## Comments\n${line}\n`), true, `skills/build/scripts/ticket-ready.mjs does not read "${line}" of skills/land/references/REFERENCE.md as merged`);
 });
 
 // ---------------------------------------------------------------------------
@@ -425,7 +425,7 @@ test("T17: the land report uses the words of the scripts for checks, acceptance 
 // The land gate, the watcher and the run
 // ---------------------------------------------------------------------------
 
-const LAND_REF = "skills/land/REFERENCE.md";
+const LAND_REF = "skills/land/references/REFERENCE.md";
 const LAND_SKILL = "skills/land/SKILL.md";
 const LAND_WAIT = "skills/land/scripts/land-wait.mjs";
 const REVIEW_STATE_NAMES = Object.keys(landCheck.REVIEW_STATES);
@@ -584,12 +584,12 @@ test("T20: a planned fence names a path that the installer can copy: inside the 
 
 test("T19: the files that list the forms of a decision record status agree with adr-lint.mjs", () => {
   const forms = (text) => [...text.matchAll(/\*\*Status:\*\* (proposed|accepted|superseded by NNNN)/g)].map((m) => m[1]);
-  const table = forms(section(read("skills/domain-memory/ADR-FORMAT.md"), "## Status", "skills/domain-memory/ADR-FORMAT.md"));
+  const table = forms(section(read("skills/domain-memory/references/ADR-FORMAT.md"), "## Status", "skills/domain-memory/references/ADR-FORMAT.md"));
   const ruleLine = read("skills/domain-memory/SKILL.md").split("\n").find((l) => l.includes("exactly one of these forms"));
   assert.ok(ruleLine, `skills/domain-memory/SKILL.md has no line with "exactly one of these forms". ${ANCHOR}`);
   const template = forms(read("templates/adr/0000-template.md"));
-  assert.equal(table.length, 3, "skills/domain-memory/ADR-FORMAT.md (## Status) must list three status forms");
-  sameNames(table, adrLint.STATUS_FORMS, "skills/domain-memory/ADR-FORMAT.md (## Status)", "STATUS_FORMS in skills/domain-memory/scripts/adr-lint.mjs");
+  assert.equal(table.length, 3, "skills/domain-memory/references/ADR-FORMAT.md (## Status) must list three status forms");
+  sameNames(table, adrLint.STATUS_FORMS, "skills/domain-memory/references/ADR-FORMAT.md (## Status)", "STATUS_FORMS in skills/domain-memory/scripts/adr-lint.mjs");
   sameNames(forms(ruleLine), adrLint.STATUS_FORMS, "skills/domain-memory/SKILL.md (status rule)", "STATUS_FORMS in skills/domain-memory/scripts/adr-lint.mjs");
   sameNames(template, adrLint.STATUS_FORMS, "templates/adr/0000-template.md", "STATUS_FORMS in skills/domain-memory/scripts/adr-lint.mjs");
   const row = tableRows(read(MAP)).find((r) => r[0] === "Decision record");

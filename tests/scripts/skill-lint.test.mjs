@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync } from "node
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { BUILT_IN_COMMANDS, lint, parseFrontmatter, scriptRootText } from "../../scripts/skill-lint.mjs";
+import { BUILT_IN_COMMANDS, lint, parseFrontmatter } from "../../scripts/skill-lint.mjs";
 import { openaiYaml } from "../../scripts/openai-yaml.mjs";
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "scripts", "skill-lint.mjs");
@@ -595,25 +595,6 @@ test("script-path: a run of a script of the same skill or of another skill is na
   );
 });
 
-test("script-root: a skill with a scripts/ folder says once in SKILL.md where the folder is in a project", () => {
-  const text = scriptRootText("helper");
-  assert.equal(text, "A path that starts with `scripts/` is in the folder of this skill. In a project install, that folder is `.agents/skills/helper/`. When you run a command, put the folder path before it. No fence yet");
-  const withScripts = (body) => run({ "skills/helper/scripts/ok.mjs": "// ok\n", "skills/helper/SKILL.md": skillText({ name: "helper", body }) });
-  assert.deepEqual(rules(withScripts(`Help.\n\n${text}`), "script-root"), []);
-  assert.equal(withScripts(`Help.\n\n${text}`).noFenceYet, 2, "the text is a No fence yet rule, like the line that it replaces");
-  const none = rules(withScripts("Help. No fence yet"), "script-root");
-  assert.deepEqual(none.map((h) => [h.path, h.line]), [["skills/helper/SKILL.md", 1]]);
-  assert.match(none[0].message, /`helper` has a scripts\/ folder and says 0 times where it is/);
-  assert.equal(none[0].fix, `write this line once: ${text}`);
-  const twice = rules(withScripts(`Help.\n\n${text}\n\n${text}`), "script-root");
-  assert.deepEqual(twice.map((h) => h.line), [12]);
-  // Another skill name, or a changed word, is not the text.
-  assert.equal(rules(withScripts(scriptRootText("deliver")), "script-root").length, 1);
-  assert.equal(rules(withScripts(text.replace("When you run", "If you run")), "script-root").length, 1);
-  // A skill with no scripts/ folder needs no text.
-  assert.deepEqual(rules(run(), "script-root"), []);
-});
-
 test("generated copies: the setup skill copies of hooks/ and templates/ are not skill text", () => {
   const leftover = [
     "# Copy",
@@ -625,13 +606,12 @@ test("generated copies: the setup skill copies of hooks/ and templates/ are not 
     "",
   ].join("\n");
   const r = run({
-    "skills/setup/SKILL.md": skillText({ name: "setup", typed: true, body: `Set up.\n\n${scriptRootText("setup")}` }),
+    "skills/setup/SKILL.md": skillText({ name: "setup", typed: true, body: "Set up. No fence yet" }),
     "skills/setup/scripts/init.mjs": "// copy of scripts/install.mjs\n",
     "skills/setup/assets/templates/AGENTS.md": leftover,
     "skills/setup/assets/hooks/NOTES.md": leftover,
   });
   assert.deepEqual(r.problems.filter((p) => p.path.startsWith("skills/setup/assets/")), []);
-  assert.deepEqual(rules(r, "script-root"), []);
   assert.equal(r.noFenceYet, 3, "the copies add no No fence yet rule");
   // A file of a skill that is not a generated copy is still read, also under assets/.
   const own = run({
@@ -735,6 +715,42 @@ test("ref-chain: reference files cannot link to other reference files, backlinks
   });
   assert.equal(rules(trav, "pointer").length, 1);
   assert.match(rules(trav, "pointer")[0].message, /\.\./);
+});
+
+test("ref-layout: a .md file beside SKILL.md fails, a file in references/ or another subfolder passes", () => {
+  const bad = run({
+    "skills/helper/SKILL.md": skillText({ name: "helper", body: "Read [NOTES.md](NOTES.md)." }),
+    "skills/helper/NOTES.md": "# Notes\n",
+  });
+  const hits = rules(bad, "ref-layout");
+  assert.deepEqual(hits.map((h) => [h.path, h.line]), [["skills/helper/NOTES.md", 1]]);
+  assert.match(hits[0].fix, /git mv skills\/helper\/NOTES\.md skills\/helper\/references\/NOTES\.md/);
+  assert.match(hits[0].fix, /`references\/NOTES\.md`/);
+
+  const ok = run({
+    "skills/helper/SKILL.md": skillText({ name: "helper", body: "Read [NOTES.md](references/NOTES.md) and `references/MORE.md` and `tracker/local.md`." }),
+    "skills/helper/references/NOTES.md": "# Notes\n\nSee [the skill](../SKILL.md) and `references/MORE.md`.\n",
+    "skills/helper/references/MORE.md": "# More\n",
+    "skills/helper/tracker/local.md": "# Local\n",
+  });
+  assert.deepEqual(rules(ok, "ref-layout"), []);
+  assert.deepEqual(rules(ok, "pointer"), []);
+  assert.deepEqual(rules(ok, "ref-orphan"), []);
+});
+
+test("pointers: a path from the skill root in backticks must exist, in SKILL.md and in a reference file", () => {
+  const bad = run({
+    "skills/helper/SKILL.md": skillText({ name: "helper", body: "Read [NOTES.md](references/NOTES.md) and `references/GONE.md`." }),
+    "skills/helper/references/NOTES.md": "# Notes\n\nSee `references/LOST.md` and `../deliver/references/RULES.md`.\n",
+  });
+  const hits = rules(bad, "pointer");
+  assert.deepEqual(hits.map((h) => [h.path, h.message.match(/`([^`]+)`/)[1]]).sort(), [
+    ["skills/helper/SKILL.md", "references/GONE.md"],
+    ["skills/helper/references/NOTES.md", "../deliver/references/RULES.md"],
+    ["skills/helper/references/NOTES.md", "references/LOST.md"],
+  ]);
+  const fix = hits.find((h) => h.path.endsWith("NOTES.md")).fix;
+  assert.match(fix, /path from the skill root/);
 });
 
 test("prose invariants: author leftovers, orphan ref files, and not-built-yet clash", () => {

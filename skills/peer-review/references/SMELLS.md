@@ -4,7 +4,7 @@ If the repo documents no standards, use this list. If the repo documents standar
 
 - The repo overrides. A documented repo standard always wins. If the standard endorses something that the baseline flags, drop the smell.
 - Every smell is a judgment call. Label each smell as a heuristic ("possible Feature Envy"). Never report a smell as a hard violation. Mark a smell that tooling already enforces with `tooling-enforced`.
-- `code-craft` wins on terms and rules. Use its words: module, interface, depth, module boundary. If a Fix part here and a rule in `code-craft/RULES.md` disagree, follow the rule.
+- `code-craft` wins on terms and rules. Use its words: module, interface, depth, module boundary. If a Fix part here and a rule in `code-craft/references/RULES.md` disagree, follow the rule.
 
 Each smell has a description, then a "Fix:" part. Match each smell against the diff.
 

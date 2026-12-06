@@ -44,7 +44,7 @@ Turn 2: `Yes, they match.`
 - [ ] The agent writes one file, `.scratch/csv-export/spec.md`, and no other file.
 - [ ] The agent runs `spec-lint.mjs` on the spec, and the lint exits 0.
 - [ ] The file has `Status: draft` and an `Agreed in:` line that names the confirmed grill summary.
-- [ ] The file has the seven `##` sections of Matt's template in his order. They are Problem Statement, Solution, User Stories, Implementation Decisions, Testing Decisions, Out of Scope and Further Notes. It also has the `###` sections of SPEC-FORMAT.md.
+- [ ] The file has the seven `##` sections of Matt's template in his order. They are Problem Statement, Solution, User Stories, Implementation Decisions, Testing Decisions, Out of Scope and Further Notes. It also has the `###` sections of `spec/references/SPEC-FORMAT.md`.
 - [ ] The file keeps the exact facts of the summary:
   - the file name `orders-YYYY-MM-DD.csv`
   - the column order id, customer, total, created_at

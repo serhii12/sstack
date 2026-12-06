@@ -16,8 +16,6 @@ If you only read `GLOSSARY.md` and use its words, you do not need this skill. Wh
 
 Before you write a decision record, apply the three tests in [Decision record rules](#decision-record-rules). If one test fails, do not offer a record. If the user asks for one, push back once, then write it if the user asks again.
 
-A path that starts with `scripts/` is in the folder of this skill. In a project install, that folder is `.agents/skills/domain-memory/`. When you run a command, put the folder path before it. No fence yet
-
 ## Where the files live
 
 Most repos have one glossary and one decision folder:
@@ -31,7 +29,7 @@ Most repos have one glossary and one decision folder:
         └── 0001-event-sourced-orders.md
 ```
 
-If `GLOSSARY-MAP.md` exists at the root, the repo has several contexts. Each context has its own `GLOSSARY.md` and `docs/adr/`. A `docs/adr/` at the root holds decisions that span contexts. To work with the map, read [GLOSSARY-FORMAT.md](GLOSSARY-FORMAT.md).
+If `GLOSSARY-MAP.md` exists at the root, the repo has several contexts. Each context has its own `GLOSSARY.md` and `docs/adr/`. A `docs/adr/` at the root holds decisions that span contexts. To work with the map, read [GLOSSARY-FORMAT.md](references/GLOSSARY-FORMAT.md).
 
 If you have nothing to write in a file yet, do not create it. When the first term is settled, create `GLOSSARY.md`. When the first record passes the three tests, create `docs/adr/`. If `GLOSSARY.md` holds only the starter placeholders, replace them with the first real term.
 No fence yet
@@ -59,7 +57,7 @@ When the user says how something works, compare it with the code. If the code do
 
 ### Update GLOSSARY.md at once
 
-When a term is settled, write it to `GLOSSARY.md` right away. Do not collect terms for the end. Use the format in [GLOSSARY-FORMAT.md](GLOSSARY-FORMAT.md). In your next message, show the user each change in one line, so that the user can correct it.
+When a term is settled, write it to `GLOSSARY.md` right away. Do not collect terms for the end. Use the format in [GLOSSARY-FORMAT.md](references/GLOSSARY-FORMAT.md). In your next message, show the user each change in one line, so that the user can correct it.
 No fence yet
 
 `GLOSSARY.md` holds no code detail: no file names, function names, types, tables, settings or implementation choices. It holds only terms and definitions. If an entry needs more than two sentences, the extra text belongs somewhere else. Run `node scripts/glossary-lint.mjs` to check format, cross-references and `_Avoid_` clashes.
@@ -86,7 +84,7 @@ No fence yet
 
 ### Write the record
 
-Use [ADR-FORMAT.md](ADR-FORMAT.md). If the project has `docs/adr/0000-template.md`, match that template.
+Use [ADR-FORMAT.md](references/ADR-FORMAT.md). If the project has `docs/adr/0000-template.md`, match that template.
 
 - File name: `docs/adr/NNNN-short-title.md` (next free number, `0000` is the template).
 - Write one status line, in exactly one of these forms: `**Status:** accepted`, `**Status:** superseded by NNNN` or `**Status:** proposed`. Use no other status format.

@@ -14,9 +14,9 @@ Leave out agent tooling and work notes: .claude/, .agents/, .githooks/, .stack/,
 
 Read these files first. They give the terms and the rules:
 - <path of code-craft/SKILL.md>
-- <path of code-craft/RULES.md>
-- <path of code-craft/RESTRUCTURE.md>
-- <path of code-craft/TYPESCRIPT.md. Give this path only if a file in the scope ends in .ts, .tsx, .mts or .cts.>
+- <path of code-craft/references/RULES.md>
+- <path of code-craft/references/RESTRUCTURE.md>
+- <path of code-craft/references/TYPESCRIPT.md. Give this path only if a file in the scope ends in .ts, .tsx, .mts or .cts.>
 Project words: <path of GLOSSARY.md, or "none">. Use its words in every title.
 Decision records: <path of docs/adr/, or "none">. Read the records that touch the scope. If a candidate goes against a record, keep it only when the problem is real. Then name the record in the problem.
 

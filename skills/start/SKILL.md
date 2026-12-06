@@ -14,7 +14,6 @@ disable-model-invocation: true
 - `start` reads and sorts. It does not edit repo files, create branches, or run commands that change anything. The handoff note is the only file that it writes. No fence yet
 - If the user asks you to skip the sort or the note, say in one line what is lost. Then skip it, and name the skipped step in your reply. No fence yet
 - `start` never calls another typed skill. It tells the user the command to type. Held by: scripts/skill-lint.mjs
-- Each skill installs alone, so another skill that this skill names can be missing. A skill is missing when its folder is not beside the folder of this skill, at `../<skill>/`. Name each missing skill in one line. For an agent skill, do its step yourself, unless the step says to stop or gives another action. For a typed skill, tell the user to install it, or to ask for that work in plain words. No fence yet
 
 ## Commands that exist today
 
@@ -56,7 +55,7 @@ land | typed | Push a finished ticket branch, open its pull request, wait for ch
 4. Take the evidence level from the same row.
 5. Write the handoff note (format below). Fill every field. Write `none` in a field that has no value.
 6. Reply to the user with five items. These are the type, the evidence level, one line on why, the note path, and the next command. Write the command in a code span. Then list the steps that follow as "not built yet" where they are not built.
-7. Name the between-phases option that fits now. Going from `start` to the next command is usually Continue. If the option is not clear, use the tree in [PHASE-BOUNDARIES.md](PHASE-BOUNDARIES.md).
+7. Name the between-phases option that fits now. Going from `start` to the next command is usually Continue. If the option is not clear, use the tree in [PHASE-BOUNDARIES.md](references/PHASE-BOUNDARIES.md).
 
 ## Task types
 
@@ -134,4 +133,4 @@ Open questions: How many retries?
 
 ## Notes
 
-To find where a task stands, where its state is stored and who moves it, read [STATES.md](STATES.md).
+To find where a task stands, where its state is stored and who moves it, read [STATES.md](references/STATES.md).

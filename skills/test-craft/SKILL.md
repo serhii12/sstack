@@ -14,7 +14,6 @@ A test proves one behavior. Name that behavior before you write the test. Then p
 - Prove every new check with a planted bug.
 - If a test breaks when you rearrange the code and the behavior stays the same, reject the test.
 No fence yet
-- Each skill installs alone, so another skill that this skill names can be missing. A skill is missing when its folder is not beside the folder of this skill, at `../<skill>/`. Name each missing skill in one line. For an agent skill, do its step yourself, unless the step says to stop or gives another action. For a typed skill, tell the user to install it, or to ask for that work in plain words. No fence yet
 
 If `GLOSSARY.md` exists, read it. Then the test names use the words of the project. If `docs/adr/` exists, read the decision records for the area that you touch, and follow them.
 No fence yet
@@ -56,7 +55,7 @@ These rules apply to every kind of test:
 - Mock only at system boundaries. These are external APIs, time, randomness, and sometimes the database or filesystem. Do not mock your own modules.
 - Do not write a browser test first for a feature that does not exist yet. Browser tests are slow, so the red-green loop loses its value. Add browser tests after the behavior works.
 
-To see good and bad test examples, and how to design for mocks, read [REFERENCE.md](REFERENCE.md).
+To see good and bad test examples, and how to design for mocks, read [REFERENCE.md](references/REFERENCE.md).
 No fence yet
 
 ## 3. Red first, one slice at a time
@@ -71,7 +70,7 @@ Work in vertical slices. A slice is one test, then its code, then the next test.
 
 Never delete or weaken a test to make the suite pass. If a test fails, fix the code. If you think that the test is wrong, report it.
 
-If a ticket merges modules, replace the old tests. Do not layer new tests on top of them. Write tests at the new interface first. If the ticket says so, delete the old tests of the merged modules in their own commit, after the new tests pass. `../code-craft/RESTRUCTURE.md` has the steps.
+If a ticket merges modules, replace the old tests. Do not layer new tests on top of them. Write tests at the new interface first. If the ticket says so, delete the old tests of the merged modules in their own commit, after the new tests pass. `../code-craft/references/RESTRUCTURE.md` has the steps.
 No fence yet
 
 ## 4. Plant a bug in every new check

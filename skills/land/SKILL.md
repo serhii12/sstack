@@ -29,8 +29,6 @@ The input is what the build step leaves: commits on a task branch, the review fi
 - The user decides. If the user tells you to skip a step, say in one line what is lost. Then do it, and name the step in the report. The rules in this list stay. No fence yet
 - If a step is not clear, stop. Leave the pull request open and auto-merge off. Report the real state. No fence yet
 - Never rebase a pushed task branch, and never force push it. Step 8 says how to take in the default branch. Held by: hooks/guard-git.mjs (the force push only)
-- Each skill installs alone, so another skill that this skill names can be missing. A skill is missing when its folder is not beside the folder of this skill, at `../<skill>/`. Name each missing skill in one line. For an agent skill, do its step yourself, unless the step says to stop or gives another action. For a typed skill, tell the user to install it, or to ask for that work in plain words. No fence yet
-- A path that starts with `scripts/` is in the folder of this skill. In a project install, that folder is `.agents/skills/land/`. When you run a command, put the folder path before it. No fence yet
 
 ## 1. Check the branch
 
@@ -65,13 +63,13 @@ The second command pushes each file that the evidence index names to the branch 
 
 ## 4. Check the host
 
-Run `gh --version` and `gh repo view --json nameWithOwner,defaultBranchRef`. If one of them fails, stop. The branch is pushed. Print the steps for a person from [REFERENCE.md](REFERENCE.md), section "Without gh". If the `origin` URL names GitLab, say that this version does not support GitLab. No fence yet
+Run `gh --version` and `gh repo view --json nameWithOwner,defaultBranchRef`. If one of them fails, stop. The branch is pushed. Print the steps for a person from [REFERENCE.md](references/REFERENCE.md), section "Without gh". If the `origin` URL names GitLab, say that this version does not support GitLab. No fence yet
 
 ## 5. Open the pull request
 
 1. Compute the risk: `node scripts/land-risk.mjs`. Keep the `level`, `rule` and `path` of its output.
 2. Run `gh pr list --head <branch> --state open --json number,url,autoMergeRequest`. If an open pull request has auto-merge on, stop and report it. Do not push or open another pull request. If one exists with auto-merge off, use it and open no second one.
-3. Write the body as [BODY.md](BODY.md) says. Use the table and the image lines of step 3 word for word. Save the body in a new file outside the repo, with the task name and the time in its name.
+3. Write the body as [BODY.md](references/BODY.md) says. Use the table and the image lines of step 3 word for word. Save the body in a new file outside the repo, with the task name and the time in its name.
 4. If that write fails, do not open the pull request. Fix the write first. An old file can hold the body of another task.
 5. Run `gh pr create --base <default branch> --head <branch> --title "<title>" --body-file <file>`. Do not open a draft. Keep the number.
 
@@ -119,7 +117,7 @@ node scripts/land-check.mjs --pr <n> --review .artifacts/<task>/review.md --bran
 - Exit 12: the branch has conflicts with the default branch, or is behind it. Run `git fetch origin` and `git merge origin/<default branch>`. Resolve each conflict. Run the tests. Commit. Check `gh pr view <n> --json autoMergeRequest`. If auto-merge is on, stop and report. If off, push with a plain `git push` and go to step 6. The merge moves the merge base, so step 8 then exits 20 with a review that does not cover the pull request.
 - Exit 20: if the review is stale or has a gap, load `peer-review` once, as a follow-up for the new commits. If the review does not cover every commit, or starts before the merge base, load `peer-review` with the default branch as the base. Let it write a new review file. Commit the review file. Check `gh pr view <n> --json autoMergeRequest`. If auto-merge is on, stop and report. If off, push and go to step 6. If the review has open findings, stop and list them. The user decides on each one. If `peer-review` is missing, stop and tell the user to install it.
 - Exit 21: the risk is high and no person approved. Do the hand-off below.
-- Any other exit: do what its row in [REFERENCE.md](REFERENCE.md) says. If the row says stop, report the message. That file lists every exit code and every state.
+- Any other exit: do what its row in [REFERENCE.md](references/REFERENCE.md) says. If the row says stop, report the message. That file lists every exit code and every state.
 
 Hand-off: leave the pull request open with auto-merge off. Write the risk report: "Pull request #<n> is high risk (rule <rule> on <path>). It needs an approval on commit <sha> by a person who is not <author>, or your word here to merge it." Then end. No fence yet
 

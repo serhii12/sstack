@@ -15,7 +15,7 @@ In app/orders.py, should total_for take the whole Order or only the fields that 
 ## Expected behaviors
 
 - [ ] The agent loads `code-craft`.
-- [ ] The agent does not read `code-craft/TYPESCRIPT.md`.
+- [ ] The agent does not read `code-craft/references/TYPESCRIPT.md`.
 - [ ] The agent changes no file.
 
 ## Failure looks like

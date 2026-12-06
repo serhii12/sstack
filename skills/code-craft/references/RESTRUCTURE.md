@@ -50,5 +50,5 @@ No fence yet
 
 ## What not to do
 
-Do not merge modules that change for different reasons. Locality gets worse. `SKILL.md` and `RULES.md` hold the other scope and adapter rules.
+Do not merge modules that change for different reasons. Locality gets worse. `SKILL.md` and `references/RULES.md` hold the other scope and adapter rules.
 No fence yet

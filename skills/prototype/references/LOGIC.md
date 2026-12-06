@@ -1,6 +1,6 @@
 # Logic prototype
 
-If the question is about business logic, state changes or the shape of data, read this file. [SKILL.md](SKILL.md) has the rules for the branch, the folder and the check.
+If the question is about business logic, state changes or the shape of data, read this file. [SKILL.md](../SKILL.md) has the rules for the branch, the folder and the check.
 
 The prototype is one HTML file, `prototypes/<name>/index.html`. Anyone can open it with a double-click and drive the state model with buttons. So you can give it to a designer, a product manager or a domain expert. Write it in their words, not in the words of the code.
 
@@ -11,7 +11,7 @@ The prototype is one HTML file, `prototypes/<name>/index.html`. Anyone can open 
 - "I want to try the API before I write it."
 - Any question where a person wants to press buttons and watch the state change.
 
-If the question is about what a screen looks like, use `UI.md`.
+If the question is about what a screen looks like, use `references/UI.md`.
 
 ## Steps
 

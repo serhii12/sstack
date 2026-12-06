@@ -21,8 +21,6 @@ description: Gathers proof that a change works and marks each acceptance check p
 - If the project has no browser test tool, `scripts/run-playwright.mjs` installs Playwright outside the project. Say in the report what it installed and where. Held by: skills/prove/scripts/run-playwright.mjs, tests/scripts/run-playwright.test.mjs
 - Do not invent runtime evidence for a docs-only change. No fence yet
 - The script cannot prove that an image shows what you say it shows. Only the fresh reviewer, and then a person, can check that. Say so in the report. No fence yet
-- Each skill installs alone, so another skill that this skill names can be missing. A skill is missing when its folder is not beside the folder of this skill, at `../<skill>/`. Name each missing skill in one line. For an agent skill, do its step yourself, unless the step says to stop or gives another action. For a typed skill, tell the user to install it, or to ask for that work in plain words. No fence yet
-- A path that starts with `scripts/` is in the folder of this skill. In a project install, that folder is `.agents/skills/prove/`. When you run a command, put the folder path before it. No fence yet
 
 ## 1. Read the task
 
@@ -63,7 +61,7 @@ No fence yet
 
 A web page, a screen, an image or a document is visible. Terminal output is visible too, but its text file is the proof. If color or layout is the point, take a screenshot.
 
-Read [CAPTURE.md](CAPTURE.md) for the commands. The rules are these:
+Read [CAPTURE.md](references/CAPTURE.md) for the commands. The rules are these:
 
 - Use the test tool that the project already has: Playwright, Cypress, Puppeteer or Storybook. Look in the dependency list and the config files of the project.
 - If the project has none, look for a browser that is already installed. It can take screenshots with its own flags. It cannot record video, click or switch to dark.
@@ -76,7 +74,7 @@ The script holds only the widths and the file types, not the choice of tool or t
 
 ## 5. Look at what you captured
 
-Do not judge your own screenshots. Start a fresh subagent for each batch of checks. Use the brief in [REVIEWER-BRIEF.md](REVIEWER-BRIEF.md). Give it only the text of each check and the image paths. Give it no diff and no reasoning.
+Do not judge your own screenshots. Start a fresh subagent for each batch of checks. Use the brief in [REVIEWER-BRIEF.md](references/REVIEWER-BRIEF.md). Give it only the text of each check and the image paths. Give it no diff and no reasoning.
 
 - The reviewer opens every image and answers for each check: `matches`, `does not match` or `cannot tell`.
 - Save its whole reply, word for word, to `reviews/<name>.md`. Do not edit it.
@@ -89,7 +87,7 @@ The script holds the rule that a visual `pass` needs a `matches` verdict and a s
 
 ## 6. Write the index and run the fence
 
-1. Write `.artifacts/<task>/evidence/index.json`. The format is in [INDEX-FORMAT.md](INDEX-FORMAT.md).
+1. Write `.artifacts/<task>/evidence/index.json`. The format is in [INDEX-FORMAT.md](references/INDEX-FORMAT.md).
 2. Fill the hashes: `node scripts/evidence-check.mjs fill-hashes <task> --repo <checkout> --write`
 3. Run `node scripts/evidence-check.mjs <task> --repo <checkout> --strict-head`
    Run both commands from the project root. `--repo` names the checkout that holds the change. Leave it out when that checkout is the project root.

@@ -1,6 +1,6 @@
 # Check the blockers of a ticket
 
-Read this file from step 1, item 5 of [SKILL.md](SKILL.md).
+Read this file from step 1, item 5 of [SKILL.md](../SKILL.md).
 
 - For a local ticket, run `git fetch origin` first. Then run `node scripts/ticket-ready.mjs <ticket path>` from the project root. Use the absolute path of the ticket. The script reads the `Status:` line of each blocker file. For a closed blocker with a `Built on branch` line, it also checks that the built commit is in the base ref. The base ref is the ref of the default branch on `origin`. The script finds it in the same order as step 2, item 1 of `SKILL.md`. A new task branch starts from the base ref, so the work of an unmerged blocker is not in it.
 - If the exit code is 0, every blocker is closed and its work is in the base ref. Go on.

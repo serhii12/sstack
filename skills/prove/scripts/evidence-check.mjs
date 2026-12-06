@@ -253,7 +253,7 @@ export function check({ repo, task, ticket, strictHead = false, requireFresh = f
   try {
     evReal = realpathSync(evDir);
   } catch {
-    throw new UsageError(`${indexRel} does not exist. Fix: gather the evidence first, then write the index. See INDEX-FORMAT.md.`);
+    throw new UsageError(`${indexRel} does not exist. Fix: gather the evidence first, then write the index. See references/INDEX-FORMAT.md.`);
   }
   // The evidence must stay in the project. A linked `.artifacts/<task>` or `evidence` folder
   // can put it on a shared or public disk, where nobody checks who reads it.
@@ -284,7 +284,7 @@ export function check({ repo, task, ticket, strictHead = false, requireFresh = f
 
   // --- schema of the top level ---
   if (!isObj(index)) {
-    add(indexRel, "schema", "the index is not a JSON object", "write an object with the fields in INDEX-FORMAT.md.");
+    add(indexRel, "schema", "the index is not a JSON object", "write an object with the fields in references/INDEX-FORMAT.md.");
     return finish();
   }
   if (index.schema !== 1) add(indexRel, "schema", `\`schema\` must be 1 (got ${JSON.stringify(index.schema)})`, "set `\"schema\": 1`.");
@@ -316,7 +316,7 @@ export function check({ repo, task, ticket, strictHead = false, requireFresh = f
       }
       if (text !== null) {
         expected = parseAcceptanceChecks(text);
-        if (expected === null) add(ticketRel, "ticket", "the file has no `## Acceptance checks` heading", "add the heading and a `- [ ]` list. See ../tickets/TICKET-FORMAT.md.");
+        if (expected === null) add(ticketRel, "ticket", "the file has no `## Acceptance checks` heading", "add the heading and a `- [ ]` list. See ../tickets/references/TICKET-FORMAT.md.");
         else if (expected.length === 0) add(ticketRel, "ticket", "the `## Acceptance checks` list has no `- [ ]` items", "add at least one check.");
         else {
           const dup = expected.filter((c, i) => expected.indexOf(c) !== i);
@@ -528,7 +528,7 @@ export function check({ repo, task, ticket, strictHead = false, requireFresh = f
     const imgs = files.filter((x) => isImage(x.rel));
     if (imgs.length === 0) add(ep, "review-images", "a visual check needs at least one image file that a reviewer can open", "for a video, save key frames as .png files and name them too.");
     const rv = e.review;
-    if (!isObj(rv)) return add(ep, "review", "a visual check marked pass has no `review`", "have a fresh reviewer look at the images, then record its verdict. See REVIEWER-BRIEF.md.");
+    if (!isObj(rv)) return add(ep, "review", "a visual check marked pass has no `review`", "have a fresh reviewer look at the images, then record its verdict. See references/REVIEWER-BRIEF.md.");
     if (!VERDICTS.includes(rv.verdict)) return add(ep, "review", `\`review.verdict\` must be one of ${VERDICTS.join(", ")} (got ${JSON.stringify(rv.verdict)})`, "record the verdict of the reviewer.");
     if (rv.verdict !== "matches") add(ep, "review", `the reviewer verdict is \`${rv.verdict}\`, so the check cannot be \`pass\``, "mark the check `fail`, or fix the change and capture again.");
     if (!REVIEWERS.includes(rv.reviewer)) add(ep, "review", `\`review.reviewer\` must be one of ${REVIEWERS.join(", ")}`, "say whether a fresh subagent or the same context did the review.");
@@ -550,7 +550,7 @@ export function check({ repo, task, ticket, strictHead = false, requireFresh = f
       if (reply.ext !== ".md" && reply.ext !== ".txt") add(reply.full, "review-reply", "the reviewer reply must be a .md or .txt file", "save the reply of the reviewer as text.");
       else {
         const verdict = replyVerdict(reply.buf.toString("utf8"), key);
-        if (verdict === null) add(reply.full, "review-reply", `the reply has no block \`Check: ${key.slice(0, 40)}...\` with a \`Verdict:\` line`, "save the whole reply of the reviewer, word for word. See REVIEWER-BRIEF.md for the format.");
+        if (verdict === null) add(reply.full, "review-reply", `the reply has no block \`Check: ${key.slice(0, 40)}...\` with a \`Verdict:\` line`, "save the whole reply of the reviewer, word for word. See references/REVIEWER-BRIEF.md for the format.");
         else {
           if (verdict.verdict !== rv.verdict) add(reply.full, "review-reply", `the reply says \`${verdict.verdict}\` but the index says \`${rv.verdict}\``, "record the verdict that the reviewer gave.");
           for (const p of reviewed) {

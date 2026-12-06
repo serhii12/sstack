@@ -1,6 +1,6 @@
 # Items beyond the tracker
 
-Read this file from the section "More than the tracker" of [SKILL.md](SKILL.md). Do these items after the tracker and the labels. The user decides each one. Show what will change, then wait for a yes.
+Read this file from the section "More than the tracker" of [SKILL.md](../SKILL.md). Do these items after the tracker and the labels. The user decides each one. Show what will change, then wait for a yes.
 
 ## The git hooks
 

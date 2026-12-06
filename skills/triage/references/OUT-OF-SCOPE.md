@@ -1,6 +1,6 @@
 # The out-of-scope records
 
-The folder `.out-of-scope/` in a project keeps a record of each rejected enhancement. Read this file in step 1 of [SKILL.md](SKILL.md), and again before you close a rejected enhancement.
+The folder `.out-of-scope/` in a project keeps a record of each rejected enhancement. Read this file in step 1 of [SKILL.md](../SKILL.md), and again before you close a rejected enhancement.
 
 The records do two jobs:
 

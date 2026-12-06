@@ -1,6 +1,6 @@
 # Test craft reference
 
-Examples for [SKILL.md](SKILL.md). The examples are TypeScript with a Jest-style API. The ideas hold in any language.
+Examples for [SKILL.md](../SKILL.md). The examples are TypeScript with a Jest-style API. The ideas hold in any language.
 
 ## Contents
 
