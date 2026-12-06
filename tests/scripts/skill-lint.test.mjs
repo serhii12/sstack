@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync } from "node
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { BUILT_IN_COMMANDS, lint, parseFrontmatter } from "../../scripts/skill-lint.mjs";
+import { BUILT_IN_COMMANDS, lint, parseFrontmatter, scriptRootText } from "../../scripts/skill-lint.mjs";
 import { openaiYaml } from "../../scripts/openai-yaml.mjs";
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "scripts", "skill-lint.mjs");
@@ -487,71 +487,162 @@ test("description: an angle bracket is an error", () => {
   assert.equal(rules(ok, "description-brackets").length, 0);
 });
 
-// ---- installed .claude/skills and .agents/skills pointers ----
+// ---- skill paths: from the skill root, never .claude/skills, and .agents/skills only for a folder check ----
 
-test("pointers: missing .claude/skills and .agents/skills paths fail in inline code, fenced bash and sibling ref files", () => {
-  const r = run({
-    "skills/helper/SKILL.md": skillText({
-      name: "helper",
-      body: [
-        "Run `node .claude/skills/land/scripts/missing.mjs` from root.",
-        "```bash",
-        "node .claude/skills/land/scripts/missing.mjs --flag",
-        "node .agents/skills/land/scripts/missing-agents.mjs",
-        "```",
-      ].join("\n"),
-    }),
-    "skills/helper/REFERENCE.md": [
-      "# Reference",
-      "",
-      "Inline: `node .claude/skills/land/scripts/missing.mjs`.",
-      "```bash",
-      "node .agents/skills/land/scripts/missing-ref.mjs",
-      "```",
-      "",
-    ].join("\n"),
-  });
-  const hits = rules(r, "pointer");
-  assert.equal(hits.length, 5);
-  assert.deepEqual(
-    hits.map((h) => [h.path, h.message.match(/`([^`]+)`/)[1]]),
-    [
-      ["skills/helper/REFERENCE.md", ".claude/skills/land/scripts/missing.mjs"],
-      ["skills/helper/REFERENCE.md", ".agents/skills/land/scripts/missing-ref.mjs"],
-      ["skills/helper/SKILL.md", ".claude/skills/land/scripts/missing.mjs"],
-      ["skills/helper/SKILL.md", ".claude/skills/land/scripts/missing.mjs"],
-      ["skills/helper/SKILL.md", ".agents/skills/land/scripts/missing-agents.mjs"],
-    ],
-  );
-  for (const h of hits) assert.match(h.fix, /skills\/land\/scripts\//);
-});
-
-test("pointers: existing .claude/skills and .agents/skills paths pass, and non-skills .claude paths are ignored", () => {
+test("script-path: a .claude/skills path anywhere in a skill fails, with the path from the skill root as the fix", () => {
   const r = run({
     "skills/helper/scripts/ok.mjs": "// ok\n",
     "skills/helper/SKILL.md": skillText({
       name: "helper",
       body: [
-        "Run `node .claude/skills/helper/scripts/ok.mjs` and `.agents/skills/helper/scripts/ok.mjs`.",
-        "Edit `.claude/settings.json` and `.claude/hooks/guard-git.mjs` and `.agents/config.json`.",
-        "Placeholder `.claude/skills/<name>/SKILL.md` is ignored.",
+        "Run `node .claude/skills/helper/scripts/ok.mjs` from root.",
+        "Claude Code reads .claude/skills/land/SKILL.md in prose too.",
         "```bash",
-        "node .claude/skills/helper/scripts/ok.mjs",
-        "cat .claude/settings.json",
+        "node .claude/skills/land/scripts/land-check.mjs --flag",
         "```",
+        "Placeholder `.claude/skills/<name>/SKILL.md` fails too. No fence yet",
       ].join("\n"),
     }),
-    "skills/helper/REFERENCE.md": [
-      "# Reference",
-      "",
-      "Run `node .claude/skills/helper/scripts/ok.mjs` and check `.claude/settings.json`.",
-      "```bash",
-      "node .agents/skills/helper/scripts/ok.mjs",
-      "```",
-      "",
-    ].join("\n"),
+    "skills/helper/REFERENCE.md": "# Reference\n\nThe links live in `.claude/skills/`.\n",
   });
-  assert.deepEqual(rules(r, "pointer"), []);
+  const hits = rules(r, "script-path");
+  assert.deepEqual(
+    hits.map((h) => [h.path, h.line, h.message.match(/`([^`]+)`/)[1], h.fix]),
+    [
+      ["skills/helper/REFERENCE.md", 3, ".claude/skills/", "write `.agents/skills/` for the folder of the installed skills."],
+      ["skills/helper/SKILL.md", 8, ".claude/skills/helper/scripts/ok.mjs", "write `scripts/ok.mjs` in place of `.claude/skills/helper/scripts/ok.mjs`."],
+      ["skills/helper/SKILL.md", 9, ".claude/skills/land/SKILL.md", "write `../land/SKILL.md` in place of `.claude/skills/land/SKILL.md`."],
+      ["skills/helper/SKILL.md", 11, ".claude/skills/land/scripts/land-check.mjs", "write `../land/scripts/land-check.mjs` in place of `.claude/skills/land/scripts/land-check.mjs`."],
+      ["skills/helper/SKILL.md", 13, ".claude/skills/<name>/SKILL.md", "write `../<name>/SKILL.md` in place of `.claude/skills/<name>/SKILL.md`."],
+    ],
+  );
+  for (const h of hits) assert.match(h.message, /a link that only Claude Code makes/);
+  // Other .claude paths are project files, not skill paths.
+  const ok = run({ "skills/helper/SKILL.md": skillText({ name: "helper", body: "Edit `.claude/settings.json` and `.claude/hooks/guard-git.mjs`. Read `.claude/skills-notes.md`. No fence yet" }) });
+  assert.deepEqual(rules(ok, "script-path"), []);
+});
+
+test("script-path: a .agents/skills path is allowed only for a folder check and for the install command", () => {
+  const ok = run({
+    "skills/setup/scripts/init.mjs": "// init\n",
+    "skills/helper/SKILL.md": skillText({
+      name: "helper",
+      body: [
+        "If `.agents/skills/deliver/` exists, go on. If `.agents/skills/start` exists, read it.",
+        "Install with `node .agents/skills/setup/scripts/init.mjs --update .`.",
+        "Each skill sits in `.agents/skills/<name>/`. No fence yet",
+      ].join("\n"),
+    }),
+  });
+  assert.deepEqual(rules(ok, "script-path"), []);
+  assert.deepEqual(rules(ok, "pointer"), []);
+
+  const bad = run({
+    "skills/helper/scripts/ok.mjs": "// ok\n",
+    "skills/deliver/scripts/ship.mjs": "// ship\n",
+    "skills/helper/SKILL.md": skillText({
+      name: "helper",
+      body: [
+        "Run `node .agents/skills/helper/scripts/ok.mjs --json`.",
+        "```bash",
+        "node .agents/skills/deliver/scripts/ship.mjs",
+        "```",
+        "Read `.agents/skills/deliver/RULES.md` and `.agents/skills/<name>/SKILL.md`. No fence yet",
+      ].join("\n"),
+    }),
+    "skills/helper/REFERENCE.md": "# Reference\n\nRun `node .agents/skills/helper/scripts/ok.mjs`.\n",
+  });
+  assert.deepEqual(
+    rules(bad, "script-path").map((h) => [h.path, h.line, h.fix]),
+    [
+      ["skills/helper/REFERENCE.md", 3, "run it as `node scripts/ok.mjs`. Only the install command `node .agents/skills/setup/scripts/init.mjs` uses the project path."],
+      ["skills/helper/SKILL.md", 8, "run it as `node scripts/ok.mjs`. Only the install command `node .agents/skills/setup/scripts/init.mjs` uses the project path."],
+      ["skills/helper/SKILL.md", 10, "run it as `node ../deliver/scripts/ship.mjs`. Only the install command `node .agents/skills/setup/scripts/init.mjs` uses the project path."],
+      ["skills/helper/SKILL.md", 12, "write `../deliver/RULES.md` in place of `.agents/skills/deliver/RULES.md`."],
+      ["skills/helper/SKILL.md", 12, "write the path from the root of the skill: `scripts/<file>`, or `../<skill>/<file>` for a file of another skill."],
+    ],
+  );
+
+  const missing = run({ "skills/helper/SKILL.md": skillText({ name: "helper", body: "If `.agents/skills/nope/` exists, go on. Run `node .agents/skills/setup/scripts/init.mjs`. No fence yet" }) });
+  assert.deepEqual(rules(missing, "pointer").map((h) => h.message), [
+    "path `.agents/skills/nope/` points to a file that does not exist",
+    "path `.agents/skills/setup/scripts/init.mjs` points to a file that does not exist",
+  ]);
+});
+
+test("script-path: a run of a script of the same skill or of another skill is named from the skill root and must exist", () => {
+  const files = {
+    "skills/helper/scripts/ok.mjs": "// ok\n",
+    "skills/deliver/scripts/ship.mjs": "// ship\n",
+  };
+  const ok = run({
+    ...files,
+    "skills/helper/SKILL.md": skillText({ name: "helper", body: "Run `node scripts/ok.mjs --json` and `node ../deliver/scripts/ship.mjs`. No fence yet\n\n```sh\nnode ./scripts/ok.mjs\n```" }),
+    "skills/helper/sub/DEEP.md": "# Deep\n\nRun `node scripts/ok.mjs` from the skill root.\n",
+  });
+  assert.deepEqual(rules(ok, "script-path"), []);
+  const bad = run({
+    ...files,
+    "skills/helper/SKILL.md": skillText({ name: "helper", body: "Run `node scripts/missing.mjs` and `node ../deliver/scripts/gone.mjs` and `node ../nope/scripts/x.mjs`. No fence yet" }),
+  });
+  assert.deepEqual(
+    rules(bad, "script-path").map((h) => [h.message, h.fix]),
+    [
+      ["the skill runs `scripts/missing.mjs`, which is not in the folder of the skill `helper`", "create skills/helper/scripts/missing.mjs, or fix the path."],
+      ["the skill runs `../deliver/scripts/gone.mjs`, which is not in the folder of the skill `deliver`", "create skills/deliver/scripts/gone.mjs, or fix the path."],
+      ["the skill runs `../nope/scripts/x.mjs`, which is not in the folder of the skill `nope`", "create skills/nope/scripts/x.mjs, or fix the path."],
+    ],
+  );
+});
+
+test("script-root: a skill with a scripts/ folder says once in SKILL.md where the folder is in a project", () => {
+  const text = scriptRootText("helper");
+  assert.equal(text, "A path that starts with `scripts/` is in the folder of this skill. In a project install, that folder is `.agents/skills/helper/`. When you run a command, put the folder path before it. No fence yet");
+  const withScripts = (body) => run({ "skills/helper/scripts/ok.mjs": "// ok\n", "skills/helper/SKILL.md": skillText({ name: "helper", body }) });
+  assert.deepEqual(rules(withScripts(`Help.\n\n${text}`), "script-root"), []);
+  assert.equal(withScripts(`Help.\n\n${text}`).noFenceYet, 2, "the text is a No fence yet rule, like the line that it replaces");
+  const none = rules(withScripts("Help. No fence yet"), "script-root");
+  assert.deepEqual(none.map((h) => [h.path, h.line]), [["skills/helper/SKILL.md", 1]]);
+  assert.match(none[0].message, /`helper` has a scripts\/ folder and says 0 times where it is/);
+  assert.equal(none[0].fix, `write this line once: ${text}`);
+  const twice = rules(withScripts(`Help.\n\n${text}\n\n${text}`), "script-root");
+  assert.deepEqual(twice.map((h) => h.line), [12]);
+  // Another skill name, or a changed word, is not the text.
+  assert.equal(rules(withScripts(scriptRootText("deliver")), "script-root").length, 1);
+  assert.equal(rules(withScripts(text.replace("When you run", "If you run")), "script-root").length, 1);
+  // A skill with no scripts/ folder needs no text.
+  assert.deepEqual(rules(run(), "script-root"), []);
+});
+
+test("generated copies: the setup skill copies of hooks/ and templates/ are not skill text", () => {
+  const leftover = [
+    "# Copy",
+    "",
+    "A rule. Held by: .claude/hooks/none.mjs",
+    "A rule. No fence yet",
+    "Ask sonnet. Copied from rat-stack.",
+    "Run `node .claude/skills/land/scripts/land-check.mjs` and `node scripts/install.mjs`. See [x](missing.md).",
+    "",
+  ].join("\n");
+  const r = run({
+    "skills/setup/SKILL.md": skillText({ name: "setup", typed: true, body: `Set up.\n\n${scriptRootText("setup")}` }),
+    "skills/setup/scripts/init.mjs": "// copy of scripts/install.mjs\n",
+    "skills/setup/assets/templates/AGENTS.md": leftover,
+    "skills/setup/assets/hooks/NOTES.md": leftover,
+  });
+  assert.deepEqual(r.problems.filter((p) => p.path.startsWith("skills/setup/assets/")), []);
+  assert.deepEqual(rules(r, "script-root"), []);
+  assert.equal(r.noFenceYet, 3, "the copies add no No fence yet rule");
+  // A file of a skill that is not a generated copy is still read, also under assets/.
+  const own = run({
+    "skills/setup/SKILL.md": skillText({ name: "setup", typed: true, body: "Set up. No fence yet" }),
+    "skills/helper/assets/templates/AGENTS.md": leftover,
+    "skills/setup/assets/own.md": leftover,
+  });
+  for (const path of ["skills/helper/assets/templates/AGENTS.md", "skills/setup/assets/own.md"]) {
+    const found = new Set(own.problems.filter((p) => p.path === path).map((p) => p.rule));
+    for (const rule of ["ref-orphan", "held-by", "model-name", "author-artifact", "script-path", "pointer"]) assert.ok(found.has(rule), `${path}: ${rule}`);
+  }
 });
 
 // ---- frontmatter and reference file rules ----
@@ -638,9 +729,9 @@ test("ref-chain: reference files cannot link to other reference files, backlinks
   assert.deepEqual(rules(ok, "ref-chain"), []);
   assert.deepEqual(rules(ok, "pointer"), []);
 
-  // Traversal out of skills/ via .claude/skills/../ is refused.
+  // Traversal out of skills/ via .agents/skills/../ is refused.
   const trav = run({
-    "skills/helper/SKILL.md": skillText({ name: "helper", body: "Run `node .claude/skills/../scripts/skill-lint.mjs`.\n" }),
+    "skills/helper/SKILL.md": skillText({ name: "helper", body: "Run `node .agents/skills/../scripts/skill-lint.mjs`.\n" }),
   });
   assert.equal(rules(trav, "pointer").length, 1);
   assert.match(rules(trav, "pointer")[0].message, /\.\./);
@@ -732,21 +823,22 @@ test("model-name: a `model` key in the frontmatter fails at its line, whatever i
 
 // ---- script-path ----
 
-test("script-path: a skill that runs a repo-root script via node or bun fails, an installed skill script passes", () => {
+test("script-path: a skill that runs a repo script via node or bun fails, a script of a skill folder passes", () => {
   const withBody = (body, extra = {}) => rules(run({ "skills/helper/SKILL.md": skillText({ name: "helper", body }), ...extra }), "script-path");
   const inline = withBody("Run `node scripts/check.mjs` on the summary. No fence yet");
   assert.deepEqual(inline.map((p) => [p.path, p.line]), [["skills/helper/SKILL.md", 8]]);
-  assert.match(inline[0].message, /runs `scripts\/check\.mjs`, which is not in an installed skill folder/);
-  assert.match(inline[0].fix, /\.claude\/skills\/<skill>\/scripts\//);
+  assert.match(inline[0].message, /runs `scripts\/check\.mjs`, which is not in the folder of the skill `helper`/);
   const bunDirect = withBody("Run `bun scripts/check.mjs` and `bun run scripts/other.mjs`. No fence yet");
   assert.equal(bunDirect.length, 2);
   const fenced = withBody("Run this. No fence yet\n\n```sh\nnode --no-warnings skills/helper/scripts/x.mjs --json\n```");
   assert.deepEqual(fenced.map((p) => p.line), [11]);
+  assert.match(fenced[0].message, /runs `skills\/helper\/scripts\/x\.mjs`, which is not in a skill folder/);
+  assert.match(fenced[0].fix, /run it as `node scripts\/<file>`, or as `node \.\.\/<skill>\/scripts\/<file>` for a script of another skill/);
   const ref = rules(run({ "skills/helper/REF.md": "# Ref\n\nRun `node ./tools/x.mjs`.\n" }), "script-path");
   assert.deepEqual(ref.map((p) => [p.path, p.line]), [["skills/helper/REF.md", 3]]);
   const ok = { "skills/helper/scripts/x.mjs": "// x\n" };
-  assert.deepEqual(withBody("Run `node .claude/skills/helper/scripts/x.mjs --json`. No fence yet", ok), []);
-  assert.deepEqual(withBody("Run `node .agents/skills/helper/scripts/x.mjs`. No fence yet", ok), []);
+  assert.deepEqual(withBody("Run `node scripts/x.mjs --json`. No fence yet", ok), []);
+  assert.deepEqual(withBody("Run `bun ./scripts/x.mjs`. No fence yet", ok), []);
   assert.deepEqual(withBody("Run it with node scripts/check.mjs in prose. Run `node <capture.mjs>`. Run `node --test`. Run `bun run test`. No fence yet"), []);
   assert.deepEqual(withBody("Run it with `node`. If not, run it with `run-playwright.mjs`. No fence yet"), []);
 });

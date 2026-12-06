@@ -86,6 +86,19 @@ export const ALLOWED = [
   "ls .codex/hooks .codex/rules",
   "grep -n guard .codex/config.toml",
   "cp .codex/hooks.json /tmp/hooks.bak",
+  // setup skill: the copies of the guard and of the installer are read, never written. installer.cases.mjs has the runs.
+  "node .agents/skills/land/scripts/land-check.mjs --pr 12 --review .artifacts/t/review.md --merge",
+  "cd .agents/skills/land && node scripts/land-check.mjs preflight",
+  "node .claude/skills/prove/scripts/evidence-check.mjs report t",
+  "cat .agents/skills/setup/assets/hooks/guard-git.mjs",
+  "diff .agents/skills/setup/assets/hooks/guard-git.mjs .claude/hooks/guard-git.mjs",
+  "ls .claude/skills/setup/assets/templates",
+  "cp .agents/skills/setup/assets/templates/AGENTS.md /tmp/agents.md",
+  "grep -n USAGE .agents/skills/setup/scripts/init.mjs",
+  // other skill folders are not guard files
+  "echo x > .agents/skills/land/notes.md",
+  "rm .agents/skills/land/scripts/old.mjs",
+  "rm -rf .agents/skills/land",
 ];
 
 /** Writes, removals, mode changes, and commands that cannot be classified. They must stay blocked. */
@@ -177,6 +190,25 @@ export const BLOCKED = [
   "cp /tmp/x .codex/rules/default.rules",
   "rm -rf .codex",
   "mv .codex /tmp/old-codex",
+  // the copies of the guard and of the installer in the setup skill, also through the Claude Code link
+  "echo x > .agents/skills/setup/assets/hooks/guard-git.mjs",
+  "rm .agents/skills/setup/scripts/init.mjs",
+  "sed -i '' 's/a/b/' .agents/skills/setup/assets/hooks/git-policy.mjs",
+  "cp /tmp/x .agents/skills/setup/assets/templates/claude-settings.json",
+  "rm -rf .agents/skills/setup/assets",
+  "chmod -R a+w .agents/skills/setup/scripts",
+  "echo x > .claude/skills/setup/assets/hooks/guard-git.mjs",
+  "rm .claude/skills/setup/scripts/init.mjs",
+  "ln -sf /tmp/x .claude/skills/setup/assets/hooks/git-policy.mjs",
+  "rm .agents/skills/*/scripts/init.mjs",
+  "rm -rf .agents",
+  "rm -rf .agents/skills",
+  "rm -rf ./.agents/skills/setup/",
+  "rm -rf .claude/skills/setup",
+  "mv .agents/skills/setup /tmp/old-setup",
+  "cd .agents/skills/setup && rm -rf assets",
+  "cd .claude/skills/setup/scripts && echo x > init.mjs",
+  "node -e \"require('fs').rmSync('.agents/skills/setup/assets',{recursive:true})\"",
 ];
 
 /** Writes that are hidden inside other shell syntax. Each %s is replaced by one BASE_WRITES entry. */
@@ -215,4 +247,6 @@ export const BASE_WRITES = [
   "tar xf evil.tar -C .git/hooks",
   "git config core.hooksPath /dev/null",
   "rm .codex/hooks.json",
+  "rm .agents/skills/setup/assets/hooks/guard-git.mjs",
+  "echo x > .claude/skills/setup/scripts/init.mjs",
 ];

@@ -46,6 +46,35 @@ describe("protected paths: lists", () => {
   });
 });
 
+describe("protected paths: the copies of the guard and of the installer in the setup skill", () => {
+  it("blocks a write to .agents/skills/setup/assets and scripts, and the same paths through .claude/skills/setup", () => {
+    for (const command of [
+      "rm .agents/skills/setup/assets/hooks/guard-git.mjs",
+      "echo x > .agents/skills/setup/scripts/init.mjs",
+      "rm .claude/skills/setup/assets/hooks/git-policy.mjs",
+      "cp /tmp/x .claude/skills/setup/scripts/init.mjs",
+      "rm -rf .agents/skills/setup",
+    ]) {
+      const verdict = decide(command);
+      assert.equal(verdict.allow, false, command);
+      assert.equal(verdict.rule, "protected-path", command);
+      assert.match(verdict.reason, /\.agents\/skills\/setup\/assets, \.agents\/skills\/setup\/scripts/u, command);
+    }
+  });
+
+  it("allows a run of a skill script by its project path, by the Claude Code link, and from the skill folder", () => {
+    allows([
+      "node .agents/skills/land/scripts/land-check.mjs --merge 12",
+      "node .claude/skills/prove/scripts/evidence-check.mjs report t",
+      "cd .agents/skills/land && node scripts/land-check.mjs --merge 12",
+    ]);
+  });
+
+  it("protects only the assets and scripts folders of the setup skill", () => {
+    allows(["echo x > .agents/skills/setup/notes.md", "echo x > .agents/skills/setup-extra/assets/x", "rm -rf .agents/skills/land/scripts"]);
+  });
+});
+
 describe("protected paths: find", () => {
   it("allows a path that is only excluded, even when find deletes", () => {
     allows([

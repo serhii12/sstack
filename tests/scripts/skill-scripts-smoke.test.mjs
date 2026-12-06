@@ -5,11 +5,19 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { FILES as GENERATED_FILES, TREES as GENERATED_TREES } from "../../scripts/gen-assets.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const SELF_NAME = basename(fileURLToPath(import.meta.url));
 const PLACEHOLDER = /[<>*{}$[\]]/;
-const CITED_SCRIPT_RE = /\bnode\s+\.(?:claude|agents)\/(skills\/[^/\s"'`)|;&]+\/scripts\/[^\s"'`)|;&]+\.mjs)\b/g;
+// A skill runs its own script as `node scripts/<file>`, the script of another skill as `node ../<skill>/scripts/<file>`,
+// and the install command as `node .agents/skills/setup/scripts/init.mjs`. Group 1 is the folder part, group 2 the rest.
+const CITED_SCRIPT_RE = /(?:^|[\s"'`(;&|])node\s+(?:\.\/)?((?:\.\.\/[\w.-]+\/|\.(?:claude|agents)\/skills\/[\w.-]+\/)?)(scripts\/[^\s"'`)|;&]+\.mjs)(?![\w.-])/g;
+
+/** True for a copy that scripts/gen-assets.mjs makes. Its source is tested where it is. */
+function isGenerated(rel) {
+  return GENERATED_FILES.some((f) => f.to === rel) || GENERATED_TREES.some((t) => rel.startsWith(`${t.to}/`));
+}
 
 function toPosix(p) {
   return p.split(sep).join("/");
@@ -30,7 +38,7 @@ function walkFiles(dir, suffix, out = []) {
   return out;
 }
 
-/** Collect every `.mjs` under hooks/, scripts/, and skills/<name>/scripts/. */
+/** Collect every `.mjs` under hooks/, scripts/, and skills/<name>/scripts/. A generated copy is left out. */
 function collectAllScripts(root) {
   const out = [];
   walkFiles(join(root, "hooks"), ".mjs", out);
@@ -42,7 +50,7 @@ function collectAllScripts(root) {
       walkFiles(join(skillsDir, e.name, "scripts"), ".mjs", out);
     }
   }
-  return out.map((p) => toPosix(relative(root, p))).sort();
+  return out.map((p) => toPosix(relative(root, p))).filter((rel) => !isGenerated(rel)).sort();
 }
 
 /** Find scripts that have neither a matching `<basename>.test.mjs` nor a reference in another test file. */
@@ -69,19 +77,55 @@ function findUntestedScripts(root) {
   return { scripts, missing };
 }
 
-/** Scan skills/**\/*.md for `node .claude/skills/<name>/scripts/<script>.mjs` (and `.agents/skills/...`). */
+/**
+ * Scan skills/**\/*.md for the scripts that a skill runs, and give each as `skills/<name>/scripts/<script>.mjs`.
+ * `node scripts/x.mjs` is in the skill of the file, `node ../<name>/scripts/x.mjs` and `node .agents/skills/<name>/scripts/x.mjs`
+ * are in the skill <name>. A generated copy is left out.
+ */
 function collectCitedSkillScripts(root) {
   const cited = new Set();
   const mdFiles = walkFiles(join(root, "skills"), ".md");
   for (const file of mdFiles) {
+    const rel = toPosix(relative(root, file));
+    if (isGenerated(rel)) continue;
+    const own = rel.split("/")[1];
     const text = readFileSync(file, "utf8");
     for (const m of text.matchAll(CITED_SCRIPT_RE)) {
-      const rel = m[1];
-      if (!PLACEHOLDER.test(rel)) cited.add(rel);
+      if (PLACEHOLDER.test(m[0])) continue;
+      const skill = m[1] === "" ? own : m[1].split("/").filter((part) => part !== "" && part !== "..").pop();
+      cited.add(`skills/${skill}/${m[2]}`);
     }
   }
   return [...cited].sort();
 }
+
+test("cited scripts: the forms from the skill root, from another skill and from the project are read, generated copies are not", () => {
+  const dir = mkdtempSync(join(tmpdir(), "script-cited-"));
+  try {
+    const put = (rel, text) => {
+      mkdirSync(dirname(join(dir, rel)), { recursive: true });
+      writeFileSync(join(dir, rel), text);
+    };
+    put("skills/land/SKILL.md", "Run `node scripts/land-check.mjs --merge <pr>`.\n\n```sh\nnode ./scripts/land-wait.mjs --pr 1\n```\n");
+    put("skills/land/sub/REF.md", "Then `node ../prove/scripts/evidence-check.mjs report t` and `node scripts/<file>.mjs`.\n");
+    put("skills/setup/SKILL.md", "A person runs `node .agents/skills/setup/scripts/init.mjs --update .`. Run node scripts/x.mjs with care.\n");
+    put("skills/setup/assets/templates/AGENTS.md", "Run `node .claude/skills/land/scripts/old.mjs`.\n");
+    assert.deepEqual(collectCitedSkillScripts(dir), [
+      "skills/land/scripts/land-check.mjs",
+      "skills/land/scripts/land-wait.mjs",
+      "skills/prove/scripts/evidence-check.mjs",
+      "skills/setup/scripts/init.mjs",
+      "skills/setup/scripts/x.mjs",
+    ]);
+    // The generated copy of the installer needs no test of its own. Its source scripts/install.mjs has one.
+    put("skills/setup/scripts/init.mjs", "// copy\n");
+    put("scripts/install.mjs", "// source\n");
+    put("tests/scripts/install.test.mjs", "// test\n");
+    assert.deepEqual(findUntestedScripts(dir), { scripts: ["scripts/install.mjs"], missing: [] });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 test("parity: every script and hook has a matching test file or is tested by another test", () => {
   const { scripts, missing } = findUntestedScripts(ROOT);

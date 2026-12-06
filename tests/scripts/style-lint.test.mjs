@@ -427,9 +427,38 @@ test("CLI and lintStyle: zero matching files fails with exit 2 and a clear Fix m
     assert.equal(rUnmatched.status, 2, rUnmatched.stdout + rUnmatched.stderr);
     assert.match(rUnmatched.stderr, /no markdown files/i);
     assert.match(rUnmatched.stderr, /Fix:/);
+    // The message names only the places that the lint reads.
+    assert.match(rUnmatched.stderr, /\(checked skills\/ without skills\/\*\/assets\/, templates\/, evals\/, docs\/, README\.md, AGENTS\.md\)/);
+    assert.doesNotMatch(rUnmatched.stderr, /CONVENTIONS/);
   } finally {
     rmSync(empty, { recursive: true, force: true });
     rmSync(unmatched, { recursive: true, force: true });
+  }
+});
+
+test("skills/*/assets/ is not read, because its files are copies of templates/. Other skill files and templates/ are read", () => {
+  const bad = "You should do this; then that.\n";
+  const root = repo({
+    "skills/setup/SKILL.md": "Plain text.\n",
+    "skills/setup/assets/templates/AGENTS.md": bad,
+    "skills/setup/assets/NOTES.md": bad,
+    "skills/setup/tracker/assets.md": bad,
+    "skills/setup/docs/assets/x.md": bad,
+    "skills/assets/SKILL.md": bad,
+    "templates/AGENTS.md": bad,
+  });
+  try {
+    const result = lintStyle(root);
+    assert.equal(result.files, 5);
+    assert.deepEqual(Object.keys(result.perFile).sort(), ["skills/assets/SKILL.md", "skills/setup/docs/assets/x.md", "skills/setup/tracker/assets.md", "templates/AGENTS.md"]);
+    const only = repo({ "skills/setup/assets/templates/AGENTS.md": bad });
+    try {
+      assert.throws(() => lintStyle(only), StyleLintError, "a tree with only copies has no file to check");
+    } finally {
+      rmSync(only, { recursive: true, force: true });
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 });
 

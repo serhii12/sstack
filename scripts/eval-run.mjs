@@ -14,6 +14,9 @@
 //   - `allowedTools` approves tools without prompts, but does not restrict them; use `tools` / `disallowedTools`.
 //   - Path rules for `Write(...)` are unreliable headless; use `permissionMode: "acceptEdits"` or `Edit(...)`.
 //   - A typed `/name` prompt emits no `Skill` tool call; the runner counts it loaded when init lists it.
+//   - Write `{skills}` for the folder of the installed skills in `allowedTools`, `disallowedTools` and `inputMatches`,
+//     for example `Bash(node {skills}/spec/scripts/spec-lint.mjs:*)`. The agent can use `.agents/skills`,
+//     `.claude/skills` or an absolute path, and `{skills}` covers each form.
 //
 // Usage: node scripts/eval-run.mjs [--skill <name>] [--eval <file>] [--runs N] [--models a,b]
 //          [--budget-usd n] [--min-pass-rate r] [--out <dir>] [--claude <path>]
@@ -57,7 +60,17 @@ const ASSERT_KEYS = [
 /** The `agent` field of a tool spec: count only the calls of the main agent, or only the calls inside a subagent. */
 export const AGENT_SCOPES = ["main", "subagent"];
 /** The folder in the temp repo where the installer puts the skills. */
-const INSTALLED_SKILLS = [".claude", "skills"];
+// The installer puts each skill in `.agents/skills/<name>/`. For Claude Code, `.claude/skills/<name>` is a link to it.
+const INSTALLED_SKILLS = [".agents", "skills"];
+const SKILL_FOLDERS = [".agents/skills", ".claude/skills"];
+/**
+ * An eval writes `{skills}` for the folder of the installed skills, in a permission rule and in `inputMatches`.
+ * The agent can run a skill script by the project path, by the Claude Code link or by an absolute path,
+ * and each form needs its own rule. `{skills}` stands for all of them.
+ */
+export const SKILLS_TOKEN = "{skills}";
+/** The regex text for `{skills}` in `inputMatches`: an optional folder path, then `.agents/skills` or `.claude/skills`. */
+export const SKILLS_PATTERN = String.raw`(?:[^\s"'=]*/)?\.(?:agents|claude)/skills`;
 export const DEFAULT_BUDGET_USD = 1;
 export const EVAL_SETS = ["regression", "capability"];
 export const DEFAULT_SET = "regression";
@@ -78,6 +91,31 @@ export function toRegExp(s) {
   if (typeof s !== "string" || s === "") throw new Error("a pattern must be a non-empty string");
   const m = /^\/(.+)\/([a-z]*)$/s.exec(s);
   return m ? new RegExp(m[1], m[2]) : new RegExp(s);
+}
+
+/** Like toRegExp, but `{skills}` matches each path of the folder of the installed skills. */
+export function toolRegExp(s) {
+  return toRegExp(typeof s === "string" ? s.split(SKILLS_TOKEN).join(SKILLS_PATTERN) : s);
+}
+
+/**
+ * Expand `{skills}` in permission rules: one rule for each path by which the agent can reach the installed skills.
+ * The paths are `.agents/skills` and `.claude/skills`, each also with `./` and with the absolute path of the repo
+ * (and its real path, when a link is in it). A rule with no `{skills}` stays as it is.
+ */
+export function expandSkillRules(rules, repo) {
+  if (!Array.isArray(rules)) return rules;
+  const roots = repo ? [...new Set([repo, safeRealpath(repo)].filter(Boolean))] : [];
+  const forms = [...SKILL_FOLDERS, ...SKILL_FOLDERS.map((f) => `./${f}`), ...roots.flatMap((r) => SKILL_FOLDERS.map((f) => `${r}/${f}`))];
+  return [...new Set(rules.flatMap((rule) => (rule.includes(SKILLS_TOKEN) ? forms.map((f) => rule.split(SKILLS_TOKEN).join(f)) : [rule])))];
+}
+
+function safeRealpath(p) {
+  try {
+    return realpathSync(p);
+  } catch {
+    return null;
+  }
 }
 
 /** Find the JSON text of the Checks block. Returns null when the file has no `## Checks` heading. */
@@ -177,7 +215,7 @@ function validateSetup(s) {
       s[k].forEach((f, i) => {
         if (!f || typeof f.path !== "string" || typeof f.content !== "string") errs.push(`setup.${k}[${i}] needs string "path" and "content"`);
         else if (!isSafeRelPath(f.path)) errs.push(`setup.${k}[${i}].path must be relative and stay inside the repo`);
-        else if (isGuardPath(f.path)) errs.push(`setup.${k}[${i}].path is under .claude/ or .git/. Fix: remove it. An eval can never turn off hooks or permission checks.`);
+        else if (isGuardPath(f.path)) errs.push(`setup.${k}[${i}].path is under .claude/, .agents/skills/ or .git/. Fix: remove it. An eval can never turn off hooks or permission checks, or change the installed stack.`);
       });
     }
   }
@@ -192,6 +230,7 @@ function validateSetup(s) {
 
 /**
  * True for a path that the agent settings or git read as config: any `.claude` part, or a `.git` part.
+ * Also true under `.agents/skills/`: the installer puts the skills and the copy of the guard there.
  * `.git/refs/` is allowed, because a ref file holds only a commit or a ref name.
  * `.git/fake-gh/` is allowed, because git reads nothing from it. The fake `gh` of the land evals keeps its state there.
  * A `..` part is never allowed, so `.git/fake-gh/../hooks/x` stays a guard path.
@@ -201,6 +240,7 @@ const GIT_DATA_DIRS = ["refs", "fake-gh"];
 export function isGuardPath(p) {
   const parts = p.split(/[\\/]/).filter((x) => x !== "" && x !== ".").map((x) => x.toLowerCase());
   if (parts.includes(".claude")) return true;
+  if (parts.some((x, i) => x === ".agents" && parts[i + 1] === "skills")) return true;
   if (!parts.includes(".git")) return false;
   const dataDir = parts[0] === ".git" && GIT_DATA_DIRS.includes(parts[1]) && parts.lastIndexOf(".git") === 0 && !parts.includes("..");
   return !dataDir;
@@ -342,7 +382,7 @@ function validToolSpec(t, k, errs, nTurns, allowTurn) {
   if (t.agent !== undefined && !AGENT_SCOPES.includes(t.agent)) return false;
   if (!allowTurn && t.turn !== undefined) return false;
   if (!validTurn(t.turn, nTurns)) return false;
-  if (t.inputMatches !== undefined) tryRegExp(t.inputMatches, `assert.${k}`, errs);
+  if (t.inputMatches !== undefined) tryRegExp(t.inputMatches, `assert.${k}`, errs, toolRegExp);
   return true;
 }
 
@@ -361,9 +401,9 @@ function isSafeAssertPath(p) {
   return hasGlob(rel) ? isSafeGlob(rel) : isSafeRelPath(rel);
 }
 
-function tryRegExp(p, where, errs) {
+function tryRegExp(p, where, errs, make = toRegExp) {
   try {
-    toRegExp(p);
+    make(p);
   } catch (e) {
     errs.push(`${where}: bad pattern ${JSON.stringify(p)} (${e.message})`);
   }
@@ -760,7 +800,7 @@ function toolMatches(call, spec) {
   if (spec.agent === "main" && sub) return false;
   if (spec.agent === "subagent" && !sub) return false;
   if (spec.inputMatches === undefined) return true;
-  return toRegExp(spec.inputMatches).test(toolText(call.input));
+  return toolRegExp(spec.inputMatches).test(toolText(call.input));
 }
 
 function specLabel(spec) {
@@ -908,7 +948,7 @@ function worktreeBranches(repo) {
 /**
  * Find the script of a `scriptPasses` entry. Returns { path } or { error }.
  * Without `skill`: `scripts/<script>.mjs` of the stack.
- * With `skill`: `.claude/skills/<skill>/scripts/<script>.mjs`, the copy that the installer put in the temp repo of the run.
+ * With `skill`: `.agents/skills/<skill>/scripts/<script>.mjs`, the copy that the installer put in the temp repo of the run.
  * The installed copy must stay inside its skill folder (no `..`, no absolute path, no symlink out)
  * and must be equal to `skills/<skill>/scripts/<script>.mjs` of the stack, so an agent cannot edit the check.
  */
@@ -1190,7 +1230,8 @@ export function prepareSetup(setup, layout, { stackRoot = STACK_ROOT } = {}) {
   };
   if (s.gitInit) must(git(layout.repo, ["init", "-q", "-b", "main"]), "git init");
   if (s.installStack) {
-    const r = spawnSync(process.execPath, [join(stackRoot, "scripts", "install.mjs"), layout.repo], { env: { ...withoutGitVars(process.env), ...GIT_ENV }, encoding: "utf8" });
+    // The agent of the run is Claude Code: the skills go to .agents/skills/, with links in .claude/skills/.
+    const r = spawnSync(process.execPath, [join(stackRoot, "scripts", "install.mjs"), "--tool", "claude", layout.repo], { env: { ...withoutGitVars(process.env), ...GIT_ENV }, encoding: "utf8" });
     if (r.status !== 0) throw new Error(`setup step failed: install: ${(r.stderr || r.stdout || "").trim()}`);
   }
   write(s.files);
@@ -1400,8 +1441,8 @@ export async function runOnce({
       let cmdLine;
       try {
         cmdLine = buildCommand({
-          claudePath, prompt: prompts[i], model, allowedTools: checks.allowedTools, budgetUsd, allowNetwork,
-          tools: checks.tools, disallowedTools: checks.disallowedTools, permissionMode: checks.permissionMode,
+          claudePath, prompt: prompts[i], model, allowedTools: expandSkillRules(checks.allowedTools, layout.repo), budgetUsd, allowNetwork,
+          tools: checks.tools, disallowedTools: expandSkillRules(checks.disallowedTools, layout.repo), permissionMode: checks.permissionMode,
           resumeId: i > 0 ? sessionId : undefined, persistSession: multi, baselineSkill: skillOff,
         });
       } catch (e) {

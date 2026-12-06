@@ -176,7 +176,7 @@ test("exit 2: usage errors", () => {
 test("--help exits 0 and prints the usage", () => {
   const r = run(["--help"]);
   assert.equal(r.code, 0);
-  assert.match(r.out, /^Usage: node \.claude\/skills\/build\/scripts\/ticket-ready\.mjs <ticket file>/);
+  assert.match(r.out, /^Usage: node scripts\/ticket-ready\.mjs <ticket file>/);
 });
 
 test("a blocker in another folder: closed gives 0, open gives 1", () => {

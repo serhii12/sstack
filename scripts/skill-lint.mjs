@@ -20,6 +20,7 @@
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { FILES as GENERATED_FILES, TREES as GENERATED_TREES } from "./gen-assets.mjs";
 import { openaiYaml } from "./openai-yaml.mjs";
 
 const REPO_PREFIXES = ["skills", "hooks", "scripts", "templates", "tests"];
@@ -45,8 +46,13 @@ const EVAL_PARTS = [
   { re: /^##\s+Expected behaviors?\s*$/i, heading: "## Expected behaviors" },
   { re: /^##\s+(?:What a failure|Failure) looks like\s*$/i, heading: "## Failure looks like" },
 ];
-const INSTALLED_SKILL_RE = /(?:^|[\s"'=(])(\.(?:claude|agents)\/(skills\/[^\s"'`)|;&]+))/gm;
-const INSTALLED_PREFIX_RE = /^\.(?:claude|agents)\/skills\//;
+// A skill names its own files from the skill root (`scripts/x.mjs`) and the files of another skill as `../<skill>/...`.
+// The Agent Skills standard says so. A path in the project tree, `.agents/skills/<name>/`, is only for a folder check
+// and for the one command that a person runs to install the stack.
+const AGENTS_SKILL_RE = /(?:^|[\s"'=(])(\.agents\/skills\/([^\s"'`)|;&]+))/gm;
+// `.claude/skills/` is a link that only Claude Code makes. A skill never names it.
+const CLAUDE_SKILL_RE = /(?:^|[^\w.-])(\.claude\/skills(?:\/[^\s"'`)|;&]*|(?![\w.-])))/g;
+const INIT_COMMAND = "setup/scripts/init.mjs";
 // `node` or `bun [run]` executing a `.mjs` path on one line. Group 1 is the path. An option with a value must use `=`.
 // The code spans of a line are joined with a newline, so the command must not cross a newline.
 const NODE_SCRIPT_RE = /(?:^|[\s"'=(;&|])(?:node|bun(?:[ \t]+run)?)[ \t]+(?:-[\w-]+(?:=\S+)?[ \t]+)*([^\s"'`)|;&]+\.mjs)(?![\w.-])/gm;
@@ -55,6 +61,10 @@ const PROJECT_FILES = new Set(["AGENTS.md", "CLAUDE.md", "GLOSSARY.md", "GLOSSAR
 
 // Built-in commands of the agent tool. A skill with one of these names would clash with the command.
 // Source: Claude Code built-in commands, checked 25 Nov 2026.
+/** The text that each SKILL.md of a skill with a `scripts/` folder holds once. */
+export const scriptRootText = (name) =>
+  `A path that starts with \`scripts/\` is in the folder of this skill. In a project install, that folder is \`.agents/skills/${name}/\`. When you run a command, put the folder path before it. No fence yet`;
+
 export const BUILT_IN_COMMANDS = ["init", "debug", "review", "code-review", "security-review", "simplify", "verify", "run", "design", "loop", "ship", "doctor"];
 
 export class LintError extends Error {}
@@ -316,30 +326,72 @@ export function lint(rootArg) {
       if (m) add(file, l.n, "model-name", `skill text names the model \`${m[0]}\``, "remove the model name. A person picks the model.");
     }
   };
-  // The installer copies only skill folders. So a script that a skill runs must be in the installed form of a skill folder.
-  const checkInstalledSkillPointers = (file, lines, seen) => {
+  // The installer copies only skill folders. So a script that a skill runs must be in a skill folder,
+  // and the skill names it from its own root: `scripts/<file>`, or `../<skill>/scripts/<file>` for another skill.
+  const relativeForm = (folder, rest) => {
+    const [name, ...tail] = rest.split("/");
+    if (tail.length === 0) return `.agents/skills/${name}/`;
+    return name === folder ? tail.join("/") : `../${name}/${tail.join("/")}`;
+  };
+  const checkSkillPaths = (file, lines, seen, folder) => {
+    const skillDir = join(skillsDir, folder);
     for (const l of lines) {
       if (l.inFrontmatter) continue;
+      for (const m of l.t.matchAll(CLAUDE_SKILL_RE)) {
+        const raw = cleanPathToken(m[1]);
+        const key = `claude:${l.n}:${raw}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const rest = raw.replace(/^\.claude\/skills\/?/, "");
+        const fix = rest === "" ? "write `.agents/skills/` for the folder of the installed skills." : `write \`${relativeForm(folder, rest)}\` in place of \`${raw}\`.`;
+        add(file, l.n, "script-path", `the skill names \`${raw}\`, a link that only Claude Code makes`, fix);
+      }
       const scanText = l.fence ? l.t : inlineCodeSpans(l.t).join("\n");
       for (const m of scanText.matchAll(NODE_SCRIPT_RE)) {
         const script = m[1].replace(/^\.\//, "");
-        if (PLACEHOLDER.test(script) || INSTALLED_PREFIX_RE.test(script)) continue;
-        add(file, l.n, "script-path", `the skill runs \`${script}\`, which is not in an installed skill folder`, "put the script in the skill folder and run it as `node .claude/skills/<skill>/scripts/<name>.mjs`.");
-      }
-      for (const m of scanText.matchAll(INSTALLED_SKILL_RE)) {
-        if (PLACEHOLDER.test(m[1])) continue;
-        const raw = cleanPathToken(m[1]);
-        const target = cleanPathToken(m[2]);
-        if (!target || PLACEHOLDER.test(target)) continue;
-        const key = `${l.n}:${raw}`;
+        // A `.claude/skills/` path is found above. The install command and a `..` in a project path are found below.
+        if (PLACEHOLDER.test(script) || script.startsWith(".claude/") || script === `.agents/skills/${INIT_COMMAND}`) continue;
+        if (script.startsWith(".agents/") && script.split("/").includes("..")) continue;
+        // The key of a project path is the key of the loop below, so the path gets one finding.
+        const key = script.startsWith(".agents/") ? `agents:${l.n}:${script}` : `run:${l.n}:${script}`;
         if (seen.has(key)) continue;
         seen.add(key);
-        if (target.split("/").includes("..")) {
+        const own = script.match(/^scripts\/[^/]+$/);
+        const other = script.match(/^\.\.\/([\w.-]+)\/(scripts\/[^/]+)$/);
+        if (own) {
+          if (!pathExists(join(skillDir, script))) {
+            add(file, l.n, "script-path", `the skill runs \`${script}\`, which is not in the folder of the skill \`${folder}\``, `create skills/${folder}/${script}, or fix the path.`);
+          }
+        } else if (other && other[1] !== ".." && other[1] !== ".") {
+          if (!pathExists(join(skillsDir, other[1], other[2]))) {
+            add(file, l.n, "script-path", `the skill runs \`${script}\`, which is not in the folder of the skill \`${other[1]}\``, `create skills/${other[1]}/${other[2]}, or fix the path.`);
+          }
+        } else if (script.startsWith(".agents/skills/")) {
+          const rest = script.slice(".agents/skills/".length);
+          add(file, l.n, "script-path", `the skill runs \`${script}\` by its path in the project`, `run it as \`node ${relativeForm(folder, rest)}\`. Only the install command \`node .agents/skills/${INIT_COMMAND}\` uses the project path.`);
+        } else {
+          add(file, l.n, "script-path", `the skill runs \`${script}\`, which is not in a skill folder`, "put the script in the skill folder and run it as `node scripts/<file>`, or as `node ../<skill>/scripts/<file>` for a script of another skill.");
+        }
+      }
+      for (const m of scanText.matchAll(AGENTS_SKILL_RE)) {
+        const raw = cleanPathToken(m[1]);
+        const rest = cleanPathToken(m[2]).replace(/\/+$/, "");
+        const key = `agents:${l.n}:${raw}`;
+        if (!rest || seen.has(key)) continue;
+        seen.add(key);
+        if (rest.split("/").includes("..")) {
           add(file, l.n, "pointer", `path \`${raw}\` leaves skills/ through \`..\``, "write a path inside skills/ with no `..`.");
           continue;
         }
-        if (!pathExists(join(root, target))) {
-          add(file, l.n, "pointer", `path \`${raw}\` points to a file that does not exist`, `create ${target}, fix the path, or remove the pointer.`);
+        // A folder check and the install command are paths in the project. Each other file is named from a skill root.
+        if (rest.includes("/") && rest !== INIT_COMMAND) {
+          if (!PLACEHOLDER.test(rest)) add(file, l.n, "script-path", `the skill names \`${raw}\` by its path in the project`, `write \`${relativeForm(folder, rest)}\` in place of \`${raw}\`.`);
+          else add(file, l.n, "script-path", `the skill names \`${raw}\` by its path in the project`, "write the path from the root of the skill: `scripts/<file>`, or `../<skill>/<file>` for a file of another skill.");
+          continue;
+        }
+        if (PLACEHOLDER.test(rest)) continue;
+        if (!pathExists(join(skillsDir, rest))) {
+          add(file, l.n, "pointer", `path \`${raw}\` points to a file that does not exist`, `create skills/${rest}, fix the path, or remove the pointer.`);
         }
       }
     }
@@ -491,7 +543,15 @@ export function lint(rootArg) {
         if (target && !PLACEHOLDER.test(target)) checkPointer(l, target, "path");
       }
     }
-    checkInstalledSkillPointers(file, lines, seen);
+    checkSkillPaths(file, lines, seen, folder);
+    // Rule 2c: a skill with scripts says once where `scripts/` is in a project.
+    if (pathExists(join(skillDir, "scripts"))) {
+      const want = scriptRootText(folder);
+      const at = lines.filter((l) => l.t.includes(want)).map((l) => l.n);
+      if (at.length !== 1) {
+        add(file, at[1] ?? 1, "script-root", `SKILL.md of \`${folder}\` has a scripts/ folder and says ${at.length} times where it is`, `write this line once: ${want}`);
+      }
+    }
 
     // Rule 3: Held by, model names and author artifacts.
     checkHeldBy(file, lines);
@@ -521,12 +581,17 @@ export function lint(rootArg) {
   }
 
   // Rule 2b, rule 3 and reference rules for the other .md files of a skill, in subfolders too.
+  // A generated copy (scripts/gen-assets.mjs) is not skill text. Its source is checked where it is.
+  const generated = (file) => {
+    const rel = relative(root, file).split(sep).join("/");
+    return GENERATED_TREES.some((t) => rel === t.to || rel.startsWith(`${t.to}/`)) || GENERATED_FILES.some((f) => rel === f.to);
+  };
   for (const folder of folders) {
     const skillDir = join(skillsDir, folder);
     const skillEntry = skills.get(folder);
     for (const e of readdirSync(skillDir, { withFileTypes: true, recursive: true })) {
       const file = join(e.parentPath, e.name);
-      if (!e.isFile() || !e.name.endsWith(".md") || file === join(skillDir, "SKILL.md")) continue;
+      if (!e.isFile() || !e.name.endsWith(".md") || file === join(skillDir, "SKILL.md") || generated(file)) continue;
       const relInSkill = relative(skillDir, file).split(sep).join("/");
       if (skillEntry && !skillEntry.text.includes(relInSkill)) {
         add(file, 1, "ref-orphan", `reference file \`${relInSkill}\` is never linked from \`skills/${folder}/SKILL.md\``, `link to \`${relInSkill}\` from \`skills/${folder}/SKILL.md\` or delete the unused file.`);
@@ -548,7 +613,7 @@ export function lint(rootArg) {
       checkModelNames(file, lines);
       checkAuthorArtifacts(file, lines);
       const seen = new Set();
-      checkInstalledSkillPointers(file, lines, seen);
+      checkSkillPaths(file, lines, seen, folder);
       for (const l of lines) {
         if (l.fence) continue;
         for (const m of stripInlineCode(l.t).matchAll(/\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) {
