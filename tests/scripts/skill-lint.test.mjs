@@ -554,7 +554,7 @@ test("pointers: existing .claude/skills and .agents/skills paths pass, and non-s
   assert.deepEqual(rules(r, "pointer"), []);
 });
 
-// ---- CONVENTIONS.md frontmatter and reference file rules ----
+// ---- frontmatter and reference file rules ----
 
 test("name-format: 64 lowercase letters, numbers and hyphens pass, over 64 or invalid characters fail", () => {
   const ok64 = "a".repeat(64);

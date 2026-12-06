@@ -200,7 +200,7 @@ The guard runs in Claude Code, and in Codex after you trust its hook. No other a
 
 ## Rules for changing the stack
 
-Read `CONVENTIONS.md`. Every rule in a skill says what enforces it (`Held by:`) or admits that nothing does (`No fence yet`). `.stack/enforcement.md` maps each rule of the stack to the check that holds it, and `tests/scripts/enforcement-map.test.mjs` keeps that map true.
+Read `AGENTS.md`. Every rule in a skill says what enforces it (`Held by:`) or admits that nothing does (`No fence yet`). `.stack/enforcement.md` maps each rule of the stack to the check that holds it, and `tests/scripts/enforcement-map.test.mjs` keeps that map true.
 
 ## License
 

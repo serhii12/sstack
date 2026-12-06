@@ -8,7 +8,12 @@
 //   4. reads the stream-json output and checks every assert,
 //   5. deletes the temp folder.
 //
-// The format of an eval file is in evals/README.md.
+// Eval file structure is checked by scripts/skill-lint.mjs (`eval-title`, `eval-parts`, `eval-duplicate`).
+// Schema keys are listed in SETUP_KEYS, CHECK_KEYS, ASSERT_KEYS and PERMISSION_MODES below.
+// Gotchas:
+//   - `allowedTools` approves tools without prompts, but does not restrict them; use `tools` / `disallowedTools`.
+//   - Path rules for `Write(...)` are unreliable headless; use `permissionMode: "acceptEdits"` or `Edit(...)`.
+//   - A typed `/name` prompt emits no `Skill` tool call; the runner counts it loaded when init lists it.
 //
 // Usage: node scripts/eval-run.mjs [--skill <name>] [--eval <file>] [--runs N] [--models a,b]
 //          [--budget-usd n] [--min-pass-rate r] [--out <dir>] [--claude <path>]

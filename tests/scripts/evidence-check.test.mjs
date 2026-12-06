@@ -743,6 +743,33 @@ test("phase, reason, video-name, and PII: identical before/after, multiline reas
     });
     assertProblem(r, "phase", "byte-identical");
   });
+  for (const zeroText of ["output\nexit_code: 0\n", "output\nexit_code=0\n", "Exit code: 0\n", "exited with code 0\n"]) {
+    withProject((p) => {
+      const r = mutate(p, (i) => {
+        i.level = "red-then-green";
+        const b1 = p.put("output/before-zero.txt", zeroText);
+        const b2 = p.put("output/b2.txt", "exit_code: 1\n");
+        i.checks[0].evidence[0].phase = "before";
+        i.checks[0].evidence[1].phase = "after";
+        i.checks[1].evidence = [{ ...b1, phase: "before" }, { ...i.checks[1].evidence[0], phase: "after" }];
+        i.checks[2].evidence = [{ ...b2, phase: "before" }, { ...i.checks[2].evidence[0], phase: "after" }];
+      });
+      assertProblem(r, "phase", "exit code 0");
+    });
+  }
+  withProject((p) => {
+    const r = mutate(p, (i) => {
+      i.level = "red-then-green";
+      const b1 = p.put("output/b1.txt", "AssertionError\nexit_code: 1\n");
+      const a1 = p.put("output/a1.txt", "ok\nexit_code: 0\n");
+      const b2 = p.put("output/b2.txt", "FAIL\n");
+      i.checks[0].evidence[0].phase = "before";
+      i.checks[0].evidence[1].phase = "after";
+      i.checks[1].evidence = [{ ...b1, phase: "before" }, { ...a1, phase: "after" }];
+      i.checks[2].evidence = [{ ...b2, phase: "before" }, { ...i.checks[2].evidence[0], phase: "after" }];
+    });
+    assert.equal(r.code, 0, r.err);
+  });
   withProject((p) => {
     const r = mutate(p, (i) => {
       i.checks[2].status = "untested";

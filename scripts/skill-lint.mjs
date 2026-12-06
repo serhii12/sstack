@@ -520,7 +520,7 @@ export function lint(rootArg) {
     }
   }
 
-  // Rule 2b, rule 3 and CONVENTIONS.md reference rules for the other .md files of a skill, in subfolders too.
+  // Rule 2b, rule 3 and reference rules for the other .md files of a skill, in subfolders too.
   for (const folder of folders) {
     const skillDir = join(skillsDir, folder);
     const skillEntry = skills.get(folder);

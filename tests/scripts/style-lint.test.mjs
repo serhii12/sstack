@@ -315,16 +315,14 @@ function repo(files) {
 }
 const run = (args) => spawnSync(process.execPath, [SCRIPT, ...args], { encoding: "utf8" });
 
-test("lintStyle checks skills, templates, evals, docs, README, CONVENTIONS and AGENTS only", () => {
+test("lintStyle checks skills, templates, evals, docs, README and AGENTS only", () => {
   const root = repo({
     "skills/a/SKILL.md": "The agent should stop.\n",
     "skills/a/deep/ref.md": "The agent should stop.\n",
     "templates/t.md": "The agent should stop.\n",
     "README.md": "The agent should stop.\n",
-    "CONVENTIONS.md": "The agent should stop.\n",
     "AGENTS.md": "The agent should stop.\n",
     "evals/a/01.md": "The agent should stop.\n",
-    "evals/README.md": "The agent should stop.\n",
     "evals/.hidden/01.md": "The agent should stop.\n",
     "evals/a/notes.txt": "The agent should stop.\n",
     "docs/other.md": "The agent should stop.\n",
@@ -332,8 +330,8 @@ test("lintStyle checks skills, templates, evals, docs, README, CONVENTIONS and A
   });
   try {
     const r = lintStyle(root);
-    assert.equal(r.files, 9);
-    assert.deepEqual(Object.keys(r.perFile).sort(), ["AGENTS.md", "CONVENTIONS.md", "README.md", "docs/other.md", "evals/README.md", "evals/a/01.md", "skills/a/SKILL.md", "skills/a/deep/ref.md", "templates/t.md"]);
+    assert.equal(r.files, 7);
+    assert.deepEqual(Object.keys(r.perFile).sort(), ["AGENTS.md", "README.md", "docs/other.md", "evals/a/01.md", "skills/a/SKILL.md", "skills/a/deep/ref.md", "templates/t.md"]);
   } finally {
     rmSync(root, { recursive: true });
   }

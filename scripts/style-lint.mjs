@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // style-lint: checks the writing rules in skills/**/*.md, templates/**/*.md,
-// evals/**/*.md, docs/**/*.md, README.md, CONVENTIONS.md and AGENTS.md.
-// RULES and BASIS below list each rule that it checks. CONVENTIONS.md has the writing rules that it cannot check.
+// evals/**/*.md, docs/**/*.md, README.md and AGENTS.md.
+// RULES and BASIS below list each rule that it checks. AGENTS.md has the writing rules that it cannot check.
 //
 // Each rule has a basis, printed with every finding:
 //   - "STE <rule>": a rule from ASD-STE100 Issue 9, Part 1 (the writing rules).
@@ -619,7 +619,7 @@ export function listFiles(root) {
   walkMd(join(root, "templates"), files);
   walkMd(join(root, "evals"), files);
   walkMd(join(root, "docs"), files);
-  for (const f of ["README.md", "CONVENTIONS.md", "AGENTS.md"]) {
+  for (const f of ["README.md", "AGENTS.md"]) {
     const p = join(root, f);
     if (existsSync(p) && statSync(p).isFile()) files.push(p);
   }

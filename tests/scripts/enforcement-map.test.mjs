@@ -28,7 +28,7 @@ const LINTS = [
 ];
 // Places where a file can mention the map.
 const MENTION_DIRS = ["skills", "templates", "evals", "docs", "hooks", "scripts", "tests"];
-const MENTION_FILES = ["README.md", "AGENTS.md", "CONVENTIONS.md"];
+const MENTION_FILES = ["README.md", "AGENTS.md"];
 
 const toPosix = (p) => p.split(sep).join("/");
 

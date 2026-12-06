@@ -71,6 +71,7 @@ export const VERDICTS = ["matches", "does-not-match", "cannot-tell"];
 export const REVIEWERS = ["fresh-subagent", "same-context"];
 const PHASES = ["before", "after", "single"];
 const SCHEMES = ["light", "dark"];
+const ZERO_EXIT_LINE = /^\s*(?:exit(?:[\s_-]+code)?\s*[:=]\s*0|exited\s+with\s+code\s+0)\s*$/im;
 const PHONE_MAX_WIDTH = 480;
 const DESKTOP_MIN_WIDTH = 1024;
 
@@ -513,6 +514,11 @@ export function check({ repo, task, ticket, strictHead = false, requireFresh = f
       const afterFiles = files.filter((x) => x.f.phase === "after" && x.ok);
       if (beforeDigests.size > 0 && afterFiles.length > 0 && afterFiles.every((x) => beforeDigests.has(x.digest))) {
         add(ep, "phase", "the `before` and `after` evidence files are byte-identical", "capture real failing evidence before the fix and passing evidence after the fix.");
+      }
+      for (const bf of files.filter((x) => x.f.phase === "before" && x.ok && !MEDIA[x.ext])) {
+        if (ZERO_EXIT_LINE.test(bf.buf.toString("utf8"))) {
+          add(bf.full, "phase", "the `before` evidence file reports exit code 0, so it does not prove failure before the fix", "run a failing check or assertion before the fix so the `before` capture exits non-zero.");
+        }
       }
     }
 

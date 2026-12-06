@@ -34,6 +34,8 @@
 //                (Agent Brief, Triage Notes, Triage Decision)
 //   brief        ready-for-agent and ready-for-human need an Agent Brief with at least one
 //                `- [ ]` item under an `Acceptance checks` heading
+//   brief-paths  an Agent Brief names no source file paths (`src/foo.mjs`) or line numbers
+//                (`file.mjs:10`, `line 14`), because they go stale before `/build` runs
 //   human        ready-for-human needs a `Why a human:` line in the brief
 //   notes        needs-info needs Triage Notes with at least one item under "What we still need"
 //   decision     wontfix needs a Triage Decision with a `Decision:` line
@@ -85,6 +87,9 @@ const BLOCKED_BY = key("Blocked by");
 const WHY_HUMAN = key("Why a human");
 const DECISION = key("Decision");
 const NONE = /^none(?:\s*\([^)]*\))?\.?$/i;
+const SOURCE_EXT = "(?:mjs|cjs|js|jsx|ts|tsx|py|go|rs|rb|java|kt|swift|c|cc|cpp|h|hpp|cs|php|vue|svelte|sh)";
+const BRIEF_SOURCE_PATH = new RegExp(`(?:^|[\\s\`("'])((?:\\.?\\/)?(?:[A-Za-z0-9_.*-]+\\/)+[A-Za-z0-9_.*-]+\\.${SOURCE_EXT})(?=$|[\\s\`)"',.;:!?])`, "i");
+const BRIEF_LINE_REF = new RegExp(`(?:^|[\\s\`("'])([A-Za-z0-9_./-]+\\.(?:${SOURCE_EXT.slice(3, -1)}|md|json|ya?ml):\\d+(?:-\\d+)?)(?=$|[\\s\`)"',.;:!?])|\\b(lines?\\s+\\d+(?:\\s*[-\\u2013]\\s*\\d+)?)\\b`, "i");
 
 /** One entry of a `Blocked by:` list, reduced to a path. The same forms as skills/build/scripts/ticket-ready.mjs. */
 function blockerTarget(entry) {
@@ -148,6 +153,7 @@ export function findBlocks(text, lineOffset = 0) {
     blocks.push({
       kind: m[2].toLowerCase(),
       line: l.n + lineOffset,
+      lineOffset,
       level,
       body,
       hasAiLine: prev !== null && !prev.fence && AI_LINE_RE.test(prev.t),
@@ -230,6 +236,21 @@ export function checkIssue(issue) {
       }
       if (state === "ready-for-human" && !blockLine(brief, WHY_HUMAN)?.t.match(WHY_HUMAN)[1]) {
         add(brief.line, "human", "The issue is `ready-for-human` and its brief has no `Why a human:` line", "add `Why a human: <the judgment, access or manual test that an agent cannot do>`.");
+      }
+      for (const l of brief.body) {
+        if (l.fence) continue;
+        const clean = l.t.replace(/https?:\/\/\S+/gi, "");
+        const pm = BRIEF_SOURCE_PATH.exec(clean);
+        const lm = pm ? null : BRIEF_LINE_REF.exec(clean);
+        const hit = pm ? pm[1] : lm ? (lm[1] || lm[2]) : null;
+        if (hit) {
+          add(
+            l.n + (brief.lineOffset ?? 0),
+            "brief-paths",
+            `The Agent Brief names source file path or line reference \`${hit}\`, which goes stale`,
+            "describe behavior, types and function signatures instead of source file paths or line numbers.",
+          );
+        }
       }
     }
     if (state === "ready-for-agent" && issue.local) {
