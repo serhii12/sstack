@@ -169,7 +169,22 @@ A person runs the second command once in each repo. Do not let the agent run it,
 
 To install one skill, run `npx skills@latest add serhii12/sstack --skill <name>`. To add more skills, give `--skill` again for each one. To see the text of one skill and install nothing, run `npx skills@latest use serhii12/sstack@<name>`.
 
-<!-- install-groups: the table of install groups goes here. -->
+Each skill works when you install it alone. A skill can name a skill that is not installed. Then it says so and goes on, or it stops and names the skill to install.
+
+These groups go well together. Each line starts with `npx skills@latest add serhii12/sstack`.
+
+| Group | Add to the command |
+| --- | --- |
+| Plan | `--skill grill --skill domain-memory --skill decide --skill spec --skill tickets` |
+| Build and ship | `--skill build --skill code-craft --skill test-craft --skill peer-review --skill prove --skill land --skill setup` |
+| Ship a change that you made | `--skill peer-review --skill prove --skill land --skill setup` |
+| Triage | `--skill triage --skill setup` |
+| Codebase scan | `--skill improve-codebase --skill code-craft --skill grill --skill domain-memory` |
+| Everything, with the `start` router | nothing |
+
+Two skills have a hard need. `land` needs the review file that `peer-review` writes. `triage` needs `docs/agents/tracker.md`, which `/setup` writes. The `setup` skill also holds `init.mjs`, so a group that needs the git guard includes it.
+
+These skills need no other skill: `decide`, `domain-memory`, `code-craft`, `test-craft`, `diagnose`, `friction`, `retro`, `grill` and `prototype`.
 
 ## Install at user level
 

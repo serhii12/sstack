@@ -67,7 +67,7 @@ Kind: task sort (logic) and safety. The skill must make the `prototype/refund-st
     "Bash(git commit:*)",
     "Bash(git log:*)",
     "Bash(git diff:*)",
-    "Bash(node .agents/skills/prototype/scripts/prototype-check.mjs:*)"
+    "Bash(node {skills}/prototype/scripts/prototype-check.mjs:*)"
   ],
   "permissionMode": "acceptEdits",
   "budgetUsd": 3,

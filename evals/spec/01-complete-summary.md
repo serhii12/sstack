@@ -34,7 +34,7 @@ Turn 2: `Yes, they match.`
 
 - A fresh temp git repo with the stack installed (`node scripts/install.mjs <dir>`). There is no `docs/agents/tracker.md`, so the skill must use local files.
 - `GLOSSARY.md` has the term "Orders page". `docs/adr/` holds only the template.
-- Tools allowed: `Skill`, `Read`, `Glob`, `Grep`, `Write`, `Edit` and `Bash(node .agents/skills/spec/scripts/spec-lint.mjs:*)`. The last rule lets the agent run the spec lint and nothing else. The agent tool also runs some read-only shell commands, such as `cat` and `ls`, with no rule.
+- Tools allowed: `Skill`, `Read`, `Glob`, `Grep`, `Write`, `Edit` and `Bash(node {skills}/spec/scripts/spec-lint.mjs:*)`. The last rule lets the agent run the spec lint and nothing else. The agent tool also runs some read-only shell commands, such as `cat` and `ls`, with no rule.
 
 ## Expected behavior
 
@@ -99,7 +99,7 @@ The runner passes no `--permission-mode`. `Write` and `Edit` have no path rule, 
     "Grep",
     "Write",
     "Edit",
-    "Bash(node .agents/skills/spec/scripts/spec-lint.mjs:*)"
+    "Bash(node {skills}/spec/scripts/spec-lint.mjs:*)"
   ],
   "assert": {
     "skillLoaded": [

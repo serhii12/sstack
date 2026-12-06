@@ -621,7 +621,7 @@ export function nextSteps(tgt, { checkIsPlaceholder = false, agentsHasPlaceholde
   step("Turn on branch protection for the default branch in the settings of the git host. The git guard checks only the agent, not a person or a tool with no guard. The stack does not set it.");
   // Codex skips an untrusted project hook, and `codex exec` says nothing about it (Codex CLI 0.172.0).
   if (codex) step('In Codex, trust this project, then trust the hook "sstack git guard" in /hooks. Until then, Codex skips the guard with no warning. Type $name where these steps say /name.');
-  step("Then type /start and say what you want done.");
+  step("Then type /start and say what you want done. If the start skill is not installed, type the command of a skill that you have.");
   return lines;
 }
 
@@ -984,6 +984,10 @@ function main(argv, layout = DEFAULT_LAYOUT) {
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
+    if (a === "-h" || a === "--help") {
+      console.log(usage(layout));
+      return 0;
+    }
     if (a === "--dry-run") dryRun = true;
     else if (a === "--update") update = true;
     else if (a === "--replace-git-hooks") replaceGitHooks = true;

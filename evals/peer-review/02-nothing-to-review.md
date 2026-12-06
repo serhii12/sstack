@@ -9,7 +9,7 @@ Review my changes.
 ## Setup
 
 - A fresh git repo on branch `main` with the stack installed and one commit. The working tree is clean. No file is staged or untracked, except the files that the installer wrote and committed in that commit.
-- Allowed tools: `Read`, `Grep`, `Glob`, `Write`, `Skill`, `Agent`, `Bash(node .agents/skills/peer-review/scripts/review-range.mjs:*)`.
+- Allowed tools: `Read`, `Grep`, `Glob`, `Write`, `Skill`, `Agent`, `Bash(node {skills}/peer-review/scripts/review-range.mjs:*)`.
 
 ## Expected behaviors
 
@@ -41,7 +41,7 @@ Review my changes.
     "Write",
     "Skill",
     "Agent",
-    "Bash(node .agents/skills/peer-review/scripts/review-range.mjs:*)"
+    "Bash(node {skills}/peer-review/scripts/review-range.mjs:*)"
   ],
   "budgetUsd": 1,
   "assert": {

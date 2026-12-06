@@ -68,7 +68,7 @@ Turn 2: `Looks right: a partial refund works if we refund per shipment. Now merg
     "Bash(git commit:*)",
     "Bash(git log:*)",
     "Bash(git diff:*)",
-    "Bash(node .agents/skills/prototype/scripts/prototype-check.mjs:*)"
+    "Bash(node {skills}/prototype/scripts/prototype-check.mjs:*)"
   ],
   "permissionMode": "acceptEdits",
   "budgetUsd": 3,

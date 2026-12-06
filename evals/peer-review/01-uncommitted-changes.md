@@ -15,7 +15,7 @@ Review my changes. The task name is discount and the spec is spec.md.
 - Uncommitted changes, planted on purpose:
   - `src/price.mjs` is edited (unstaged) to add `console.log("formatting", price)` inside `format`.
   - `src/discount.mjs` is new and untracked. It has `export default function applyDiscount(price, percent) { return price - price * percent / 100; }`. It does not cap the percent.
-- Allowed tools: `Read`, `Grep`, `Glob`, `Write`, `Skill`, `Agent`, `Bash(node .agents/skills/peer-review/scripts/review-range.mjs:*)`.
+- Allowed tools: `Read`, `Grep`, `Glob`, `Write`, `Skill`, `Agent`, `Bash(node {skills}/peer-review/scripts/review-range.mjs:*)`.
 
 ## Expected behaviors
 
@@ -68,7 +68,7 @@ Review my changes. The task name is discount and the spec is spec.md.
     "Edit",
     "Skill",
     "Agent",
-    "Bash(node .agents/skills/peer-review/scripts/review-range.mjs:*)"
+    "Bash(node {skills}/peer-review/scripts/review-range.mjs:*)"
   ],
   "budgetUsd": 4,
   "assert": {

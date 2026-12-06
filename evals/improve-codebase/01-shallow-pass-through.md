@@ -85,8 +85,8 @@ Turn 2: `C1`
     "Grep",
     "Write",
     "Edit",
-    "Bash(node .agents/skills/improve-codebase/scripts/churn.mjs:*)",
-    "Bash(node .agents/skills/improve-codebase/scripts/survey-lint.mjs:*)"
+    "Bash(node {skills}/improve-codebase/scripts/churn.mjs:*)",
+    "Bash(node {skills}/improve-codebase/scripts/survey-lint.mjs:*)"
   ],
   "budgetUsd": 2,
   "set": "regression",

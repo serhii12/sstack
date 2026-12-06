@@ -93,7 +93,7 @@ A `ready-for-agent` issue of `/triage` enters at in work. A hand-made change goe
 | Git guard | allow, block | The exit code of the hook: 0 or 2 | A script | The agent tool | Not stored |
 | Commit check | passed, failed, refused, warned | The exit code of `.githooks/prepare-commit-msg` | A script | git | Not stored |
 | Rule fence | held, no fence yet, planned | The last line of each rule | A developer of the stack | `scripts/skill-lint.mjs` | Yes, in git |
-| Install tool | `claude`, `codex`, `both` | The `--tool` flag of one install run | The user | `TOOLS` in `scripts/install.mjs` | No. One run. |
+| Install tool | `claude`, `codex`, `both`, `none` | The `--tool` flag of one install run | The user | `TOOLS` in `scripts/install.mjs` | No. One run. |
 | Eval set | `regression`, `capability` | The `set` key of an eval | A developer of the stack | `EVAL_SETS` in `scripts/eval-run.mjs` | Yes, in git |
 
 No script reads these, and they stay in one session: the session choice, `decide`, one `build` run, the test-first loop and `diagnose`. The glossary and the tracker mapping are files that the user confirms.
