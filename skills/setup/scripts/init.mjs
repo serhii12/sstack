@@ -152,14 +152,18 @@ export function repoLayout(root) {
 
 /**
  * The layout of an installed skills folder: <skillsDir>/setup/scripts/init.mjs. defaultTarget is the
- * repo when <skillsDir> is <repo>/.agents/skills (real paths), and null for any other place, such as a
- * user-level install in ~/.agents/skills or a copy under .claude/skills.
+ * repo when <skillsDir> is the skills folder of a git repo: <repo>/.agents/skills, or the folder of one
+ * agent tool such as <repo>/.claude/skills. A skills CLI puts the real folders there when the user picks
+ * only that tool. defaultTarget is null for any other place, such as a user-level install in
+ * ~/.agents/skills, because the home folder is never a target that nobody named.
  */
 export function skillLayout(skillsDir) {
   const dir = resolve(skillsDir);
   const repo = resolve(dir, "..", "..");
   let defaultTarget = null;
-  if (realOrSame(join(repo, SKILLS_DIR)) === realOrSame(dir) && realOrSame(repo) !== realOrSame(homedir())) defaultTarget = repo;
+  const inToolFolder = basename(dir) === "skills" && basename(dirname(dir)).startsWith(".");
+  if (inToolFolder && present(join(repo, ".git")) && realOrSame(repo) !== realOrSame(homedir())) defaultTarget = repo;
+  const file = join(dir, "setup", "scripts", "init.mjs");
   return {
     kind: "skill",
     root: dirname(dir),
@@ -167,8 +171,9 @@ export function skillLayout(skillsDir) {
     skills: dir,
     hooks: join(dir, "setup", "assets", "hooks"),
     templates: join(dir, "setup", "assets", "templates"),
-    file: join(dir, "setup", "scripts", "init.mjs"),
-    command: SKILL_COMMAND,
+    file,
+    // The command as the user types it from the repo root. It names the folder that holds this file.
+    command: defaultTarget ? `node ${relative(repo, file).split(sep).join("/")}` : SKILL_COMMAND,
     defaultTarget,
   };
 }
@@ -839,7 +844,7 @@ export function install({ source, layout, target, tool = "claude", dryRun = fals
   if (!tgtArg && lay.kind === "skill") {
     if (!lay.defaultTarget) {
       throw new InstallRefusal(
-        `no target repo was named, and this installer is not in <repo>/.agents/skills/setup/scripts/, so it cannot tell which repo to set up. Fix: name the target repo: node ${lay.file} <target-repo>.`,
+        `no target repo was named, and this installer is not in the skills folder of a repo, so it cannot tell which repo to set up. Fix: name the target repo: node ${lay.file} <target-repo>.`,
       );
     }
     tgtArg = lay.defaultTarget;

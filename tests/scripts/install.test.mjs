@@ -1285,7 +1285,7 @@ test("skill layout: a user-level install in ~/.agents/skills needs the target, a
       const init = join(home, INIT);
       const refused = runInit(init, [], { cwd: target, env: { HOME: home } });
       assert.equal(refused.status, 1, refused.stdout + refused.stderr);
-      assert.match(refused.stderr, /install: refused\. no target repo was named, and this installer is not in <repo>\/\.agents\/skills\/setup\/scripts\/, so it cannot tell which repo to set up\. Fix: name the target repo: node \S+init\.mjs <target-repo>\./);
+      assert.match(refused.stderr, /install: refused\. no target repo was named, and this installer is not in the skills folder of a repo, so it cannot tell which repo to set up\. Fix: name the target repo: node \S+init\.mjs <target-repo>\./);
       assert.equal(present(join(home, "AGENTS.md")), false, "nothing written in the home folder");
       assert.equal(present(join(target, "AGENTS.md")), false, "nothing written in the current folder");
       const ok = runInit(init, [target], { cwd: target, env: { HOME: home } });
@@ -1299,18 +1299,41 @@ test("skill layout: a user-level install in ~/.agents/skills needs the target, a
   });
 });
 
-test("skill layout: a copy under .claude/skills or a folder outside a repo needs the target", () => {
+test("skill layout: real skill folders under .claude/skills find the project as the target, and the usage line names that path", () => {
+  // `npx skills add -a claude-code` with no other agent tool puts the real folders in .claude/skills, with no .agents folder.
   withSkillDirs((source, target) => {
     cpSync(join(source, "skills"), join(target, ".claude/skills"), { recursive: true });
+    const bogus = runInit(".claude/skills/setup/scripts/init.mjs", ["--bogus"], { cwd: target });
+    assert.equal(bogus.status, 2);
+    assert.ok(bogus.stderr.includes("Usage: node .claude/skills/setup/scripts/init.mjs [--tool"), bogus.stderr);
     const r = runInit(".claude/skills/setup/scripts/init.mjs", [], { cwd: target });
-    assert.equal(r.status, 1, r.stdout + r.stderr);
-    assert.match(r.stderr, /no target repo was named/);
-    assert.equal(present(join(target, "AGENTS.md")), false);
-    // skills/ of the source is not under .agents/
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.ok(existsSync(join(target, "AGENTS.md")));
+    assert.ok(existsSync(join(target, ".claude/hooks/guard.mjs")));
+    assert.equal(present(join(target, ".agents")), false, "no skill was copied");
+    assert.equal(lstatSync(join(target, ".claude/skills/setup")).isSymbolicLink(), false, "the real folder stays");
+  });
+});
+
+test("skill layout: a folder that is not the skills folder of a repo needs the target", () => {
+  withSkillDirs((source, target) => {
+    // skills/ of the source is not in a dot folder of a repo
     const away = runInit(join(source, "skills/setup/scripts/init.mjs"), [], { cwd: target });
     assert.equal(away.status, 1, away.stdout + away.stderr);
+    assert.match(away.stderr, /no target repo was named/);
     assert.match(away.stderr, /Fix: name the target repo/);
     assert.equal(present(join(target, "AGENTS.md")), false);
+    // a dot folder with skills, but the folder above it is not a git repo
+    const loose = mkdtempSync(join(tmpdir(), "install-loose-"));
+    try {
+      cpSync(join(source, "skills"), join(loose, ".claude/skills"), { recursive: true });
+      const r = runInit(join(loose, ".claude/skills/setup/scripts/init.mjs"), [], { cwd: target });
+      assert.equal(r.status, 1, r.stdout + r.stderr);
+      assert.match(r.stderr, /no target repo was named/);
+      assert.equal(present(join(loose, "AGENTS.md")), false);
+    } finally {
+      rmSync(loose, { recursive: true, force: true });
+    }
   });
 });
 
