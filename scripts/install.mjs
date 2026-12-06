@@ -429,7 +429,7 @@ export function nextSteps(tgt, { checkIsPlaceholder = false, agentsHasPlaceholde
     step("This repo has no origin remote. /build makes each task branch from the default branch of origin. Add a remote, then commit the new files and push them to that branch.");
   }
   // The guard checks only the git commands of the agent. A push by a person, or by a Codex session with an untrusted hook, has no other fence.
-  step("Turn on branch protection for the default branch on the git host. The git guard checks only the agent, not a person or a tool with no guard. Type /setup and ask for branch protection.");
+  step("Turn on branch protection for the default branch in the settings of the git host. The git guard checks only the agent, not a person or a tool with no guard. The stack does not set it.");
   // Codex skips an untrusted project hook, and `codex exec` says nothing about it (Codex CLI 0.172.0).
   if (codex) step('In Codex, trust this project, then trust the hook "sstack git guard" in /hooks. Until then, Codex skips the guard with no warning. Type $name where these steps say /name.');
   step("Then type /start and say what you want done.");

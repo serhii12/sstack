@@ -990,7 +990,7 @@ test("next steps: an empty repo with no origin hears about AGENTS.md, the missin
     assert.match(steps[3], /^3\. Type \/setup once/);
     assert.match(steps[4], /^4\. This repo has no origin remote\. \/build makes each task branch from the default branch of origin\. Add a remote, then commit the new files and push them to that branch\.$/);
     assert.doesNotMatch(steps.join("\n"), /origin\/main/, "the default branch can have another name");
-    assert.match(steps[5], /^5\. Turn on branch protection for the default branch on the git host\. The git guard checks only the agent, not a person or a tool with no guard\. Type \/setup and ask for branch protection\.$/);
+    assert.match(steps[5], /^5\. Turn on branch protection for the default branch in the settings of the git host\. The git guard checks only the agent, not a person or a tool with no guard\. The stack does not set it\.$/);
     assert.match(steps[6], /^6\. Then type \/start/);
     assert.equal(steps.length, 7);
   } finally {
@@ -1023,7 +1023,7 @@ test("next steps: a repo that already has a tracker doc and a real check is not 
     const text = install({ source, target, log: quiet, claudeVersion: () => null }).nextSteps.join("\n");
     assert.doesNotMatch(text, /Type \/setup once/);
     assert.doesNotMatch(text, /\.stack\/check/);
-    assert.match(text, /Turn on branch protection for the default branch on the git host\./, "every install names branch protection");
+    assert.match(text, /Turn on branch protection for the default branch in the settings of the git host\./, "every install names branch protection");
     assert.match(text, /Then type \/start/);
   });
 });

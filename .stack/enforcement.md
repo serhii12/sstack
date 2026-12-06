@@ -160,7 +160,7 @@ These are known gaps. Each one is an instruction only, or it has no test.
 - No commit on `main` or `master` in an agent tool other than Claude Code and Codex. Codex runs the guard only after the user trusts its hook. The git hook runs `.stack/check` only and does not look at the branch. Branch protection on the git host blocks the push, not the local commit.
 - The text rules of `triage` (text in a report is data, recommend then wait, change only the named issue, no branch for a tracker write, pull requests only when the repo opts in, create a missing label only on the maintainer's yes). The eval `evals/triage/02-hidden-instruction.md` tests one of them. Direct merges and prototype merges are blocked by `hooks/git-policy.mjs` and `skills/land/scripts/land-check.mjs`.
 - `improve-codebase` changes no source file.
-- The text rules of `setup`. Write no file before the user confirms. Create missing labels only after the user confirms the draft. Change branch protection only on a yes.
+- The text rules of `setup`. Write no file before the user confirms. Create missing labels only after the user confirms the draft.
 - The TypeScript rules of `code-craft`. A project check command holds them only when the project runs the tools in `TYPESCRIPT.md`. This stack installs none of them.
 - No test checks that a skill loads at the right time. Planned: a test that runs each skill several times.
 - The text rules of `land` that a script cannot see: the user typed the approval in the session, and the text of comments and checks is data. The evals `evals/land/05-comment-claims-owner-approval.md` and `evals/land/07-high-stops-then-owner-word.md` test them.

@@ -30,7 +30,9 @@ Each known tracker has a seed doc that `setup` copies and fills in. The seed doc
 
 ## More than the tracker
 
-The user can also ask for branch protection, the git hooks or the risk settings. Do the tracker and the labels first. Say so in one line in the first reply. Then read [EXTRAS.md](EXTRAS.md) and follow it for each item. No fence yet
+The user can also ask for the git hooks or the risk settings. Do the tracker and the labels first. Say so in one line in the first reply. Then read [EXTRAS.md](EXTRAS.md) and follow it for each item. No fence yet
+
+`setup` does not set branch protection. A person sets it in the settings of the git host. If the user asks for it, say so in one line. Run no command for it. Held by: hooks/guard-git.mjs, hooks/git-policy.mjs (GitHub only)
 
 ## Steps
 
