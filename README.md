@@ -163,13 +163,15 @@ node .agents/skills/setup/scripts/init.mjs
 
 The first command uses the skills CLI (skills.sh). It copies each skill folder whole to `.agents/skills/<name>/`, with its scripts. For Claude Code, it makes `.claude/skills/<name>` a symlink to `../../.agents/skills/<name>`. Codex, Cursor and most other agent tools read `.agents/skills/` directly. The command also writes `skills-lock.json`. It copies nothing outside the skill folders. To pick the agent tools, add `-a <agent>`. To see the skills and install nothing, add `--list`.
 
+If you pick only Claude Code, the skills CLI makes no `.agents/` folder. It puts the real folders in `.claude/skills/`. Then the second command is `node .claude/skills/setup/scripts/init.mjs`.
+
 A person runs the second command once in each repo. Do not let the agent run it, because it writes the git guard and the git hook. It writes the project files that "What the installer writes" lists. It copies no skill. Its target is the repo that holds it. It takes the same options as `scripts/install.mjs`, such as `--dry-run` and `--tool`.
 
 ## Install one skill or a group
 
 To install one skill, run `npx skills@latest add serhii12/sstack --skill <name>`. To add more skills, give `--skill` again for each one. To see the text of one skill and install nothing, run `npx skills@latest use serhii12/sstack@<name>`.
 
-Each skill works when you install it alone. A skill can name a skill that is not installed. Then it says so and goes on, or it stops and names the skill to install.
+Each skill works when you install it alone. A skill with a hard need stops and names the skill to install.
 
 These groups go well together. Each line starts with `npx skills@latest add serhii12/sstack`.
 

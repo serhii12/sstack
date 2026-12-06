@@ -6,7 +6,7 @@ These rules apply to every coding agent in this repo, in any agent tool.
 
 ## Commands
 
-A typed command is a skill that only the user starts. The agent does not see it in its skill list, so tell the user which command to type next. In Codex, the user types `$<name>` in place of `/<name>`. If the user types a command and your agent tool did not load it, open `.agents/skills/<name>/SKILL.md` and follow it. Do not open a typed skill that the user did not name.
+A typed command is a skill that only the user starts. The agent does not see it in its skill list, so tell the user which command to type next. In Codex, the user types `$<name>` in place of `/<name>`. If the user types a command and your agent tool did not load it, open the `SKILL.md` of that skill and follow it. The skills are in `.agents/skills/<name>/`, or in the skills folder of your agent tool. Do not open a typed skill that the user did not name.
 No fence yet
 
 The mark (agent) shows an agent skill. The agent can also load it on its own.
@@ -53,7 +53,7 @@ Replace this list with the commands for this repo. Put only the fast checks in `
 - Typecheck: `<command>`
 - Docs and links: `<command>`
 
-For a TypeScript project, `TYPESCRIPT.md` in the `code-craft` skill lists compiler options and lint rules that the check command can run.
+For a TypeScript project, `references/TYPESCRIPT.md` in the `code-craft` skill lists compiler options and lint rules that the check command can run.
 
 ## Agent tool settings
 

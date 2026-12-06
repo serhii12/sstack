@@ -532,12 +532,13 @@ test("this repo: CLAUDE.md is a relative symlink to AGENTS.md, and templates/ ha
 });
 
 // Codex run r3: the old line "read .claude/skills/<name>/SKILL.md" made Codex open a typed skill that the user did not name.
-test("templates/AGENTS.md: the typed command line maps /name to $name in Codex, names the one skill file and forbids a typed skill the user did not name", () => {
+test("templates/AGENTS.md: the typed command line maps /name to $name in Codex, says where the skill file is and forbids a typed skill the user did not name", () => {
   const text = readFileSync(join(REPO, "templates", "AGENTS.md"), "utf8");
   const line = text.split("\n").find((l) => l.startsWith("A typed command is a skill that only the user starts."));
   assert.ok(line, 'templates/AGENTS.md has no line that starts with "A typed command is a skill that only the user starts." Fix: put the typed command line back under ## Commands.');
   assert.match(line, /In Codex, the user types `\$<name>` in place of `\/<name>`\./);
-  assert.match(line, /`\.agents\/skills\/<name>\/SKILL\.md`/);
+  assert.match(line, /open the `SKILL\.md` of that skill and follow it\./);
+  assert.match(line, /`\.agents\/skills\/<name>\/`, or in the skills folder of your agent tool\./);
   assert.match(line, /Do not open a typed skill that the user did not name\./);
   assert.doesNotMatch(text, /cannot run a typed command, read/, "the old line is gone");
 });
