@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { lintStyle } from "../../scripts/style-lint.mjs";
+import { TREES } from "../../scripts/gen-assets.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 // The count of `<!-- style-ok: rule -->` escapes in the repo text, as style-lint prints it.
@@ -17,6 +18,8 @@ const MAX_STYLE_OK_ESCAPES = 4;
 // Keep the list empty. Add an entry only with a comment that says why the rule has no test.
 const KNOWN_UNTESTED_RULES = [];
 const CODE_DIRS = ["hooks", "scripts", "skills", "templates", "tests"];
+// The folders in the setup skill that hold the generated copies of hooks/, such as `skills/setup/assets/hooks/`.
+const HOOK_COPY_DIRS = TREES.filter((t) => t.from === "hooks").map((t) => `${t.to}/`);
 // The code that ships to a project. The installer copies skill folders, hooks and templates.
 const SHIPPED_DIRS = ["hooks", "scripts", "skills", "templates"];
 const OTHER_JS = /\.(?:js|cjs|jsx|ts|mts|cts|tsx)$/;
@@ -279,9 +282,14 @@ function libCommands(root) {
   return moduleFiles(root, SHIPPED_DIRS).filter((f) => f.path.endsWith("-lib.mjs") && COMMAND_RE.test(f.code)).map((f) => f.path);
 }
 
-/** Command-line scripts: every `.mjs` under scripts/ and skills/, in any folder, whose name does not end in `-lib.mjs`. */
+/**
+ * Command-line scripts: every `.mjs` under scripts/ and skills/, in any folder, whose name does not end in `-lib.mjs`.
+ * The copies of hooks/ in the setup skill are hooks, not commands. gen-assets keeps them equal to hooks/.
+ */
 function cliScripts(root) {
-  return ["scripts", "skills"].flatMap((d) => walk(join(root, d))).filter((p) => p.endsWith(".mjs") && !p.endsWith("-lib.mjs"));
+  return ["scripts", "skills"]
+    .flatMap((d) => walk(join(root, d)))
+    .filter((p) => p.endsWith(".mjs") && !p.endsWith("-lib.mjs") && !HOOK_COPY_DIRS.some((dir) => rel(root, p).startsWith(dir)));
 }
 
 /** The first `Usage:` line in the source of a script, or null. */
@@ -567,8 +575,10 @@ test("the file checks find code in templates/ and at the root, CommonJS in a .mj
   }
 });
 
-test("the CLI probes find scripts in any folder, and check the exit code, a missing file, a missing argument and an option with no value", async () => {
+test("the CLI probes find scripts in any folder, skip the hook copies in the setup skill, and check the exit code, a missing file, a missing argument and an option with no value", async () => {
+  assert.deepEqual(HOOK_COPY_DIRS, ["skills/setup/assets/hooks/"], "Fix: name the folder of the hook copies that scripts/gen-assets.mjs writes.");
   const root = fixture({
+    "skills/setup/assets/hooks/guard.mjs": "process.exit(0);\n",
     "skills/demo/scripts/zero.mjs": demoCli("Usage: node zero.mjs [file]", { flag: 0 }),
     "skills/demo/scripts/missing.mjs": demoCli("Usage: node missing.mjs [file]", { missing: 0 }),
     "skills/demo/scripts/needs.mjs": demoCli("Usage: node needs.mjs <file>", { none: 0 }),
