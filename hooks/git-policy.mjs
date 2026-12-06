@@ -1608,15 +1608,20 @@ const checkSegment = (segment, state, depth) => {
 const isPrototypeBranch = (b) => typeof b === "string" && /^prototype\//iu.test(b);
 
 const checkForgeCli = (name, args, state) => {
+  // The group and the action are the first two words that are not a flag and not the value of a flag.
+  // Before the action, gh and glab take only one flag with a value: -R or --repo. Without this skip,
+  // `gh pr -R owner/repo merge 5` reads `owner/repo` as the action.
   const pos = [];
-  for (let i = 0; i < args.length; i += 1) {
+  for (let i = 0; i < args.length && pos.length < 2; i += 1) {
     const a = args[i] ?? "";
-    if (!a.startsWith("-")) pos.push(a);
+    if (a === "-R" || a === "--repo") i += 1;
+    else if (!a.startsWith("-")) pos.push(a);
   }
   const [group = "", action = ""] = pos;
 
   if (name === "glab") {
-    if (group === "mr" && action === "merge") return V.mergeGate;
+    // `accept` is another name of `glab mr merge`.
+    if (group === "mr" && (action === "merge" || action === "accept")) return V.mergeGate;
     return null;
   }
 
@@ -1631,7 +1636,8 @@ const checkForgeCli = (name, args, state) => {
     const approves = args.some((a) => a === "--approve" || /^-[A-Za-z]*a[A-Za-z]*$/u.test(a));
     if (approves) return V.selfApprove;
   }
-  if (group === "pr" && action === "create") {
+  // `new` is another name of `gh pr create`.
+  if (group === "pr" && (action === "create" || action === "new")) {
     let head = null;
     for (let i = 0; i < args.length; i += 1) {
       const a = args[i] ?? "";

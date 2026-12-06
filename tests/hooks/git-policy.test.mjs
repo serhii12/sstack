@@ -597,13 +597,34 @@ describe("git-policy: forge CLI merge gate and prototype protection", () => {
     assert.equal(check("gh pr create --title x", "prototype/pricing").rule, "prototype-merge");
   });
 
+  it("blocks the same commands when the repo flag and its value come before the action", () => {
+    assert.equal(check("gh pr -R acme/app merge 12 --squash").rule, "merge-gate");
+    assert.equal(check("gh pr --repo acme/app merge 12").rule, "merge-gate");
+    assert.equal(check("gh -R acme/app pr merge 12").rule, "merge-gate");
+    assert.equal(check("gh pr --repo=acme/app merge 12").rule, "merge-gate");
+    assert.equal(check("gh pr -R acme/app review 12 --approve").rule, "self-approve");
+    assert.equal(check("gh pr -R acme/app create --head prototype/pricing --title x").rule, "prototype-merge");
+    assert.equal(check("glab mr -R acme/app merge 4").rule, "merge-gate");
+    assert.equal(check("glab mr --repo acme/app merge 4").rule, "merge-gate");
+  });
+
+  it("blocks the other names of the same actions", () => {
+    assert.equal(check("glab mr accept 4").rule, "merge-gate");
+    assert.equal(check("gh pr new --head prototype/pricing --title x").rule, "prototype-merge");
+  });
+
   it("allows disabling auto-merge, normal gh reads/PR creation, and aborting merges", () => {
     allows([
       "gh pr merge 12 --disable-auto",
+      "gh pr -R acme/app merge 12 --disable-auto",
       "gh pr view 12 --json state",
+      "gh pr -R acme/app view 12 --json state",
+      "gh pr list --search merge",
       "gh pr review 12 --comment -b ok",
       "gh api repos/acme/app/issues",
       "gh pr create --head agent/fix-1 --title x",
+      "gh pr -R acme/app create --head agent/fix-1 --title x",
+      "glab mr -R acme/app view 4",
       "git merge --abort",
     ]);
   });
