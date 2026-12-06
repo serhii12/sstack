@@ -1,6 +1,6 @@
 # Tickets reference
 
-Background for [SKILL.md](SKILL.md). Read it for a wide refactor or a truncated spec from a tracker.
+Background for [SKILL.md](../SKILL.md). Read it for a wide refactor or a truncated spec from a tracker.
 
 ## Wide refactors
 
@@ -14,5 +14,5 @@ If batches cannot stay green alone, let them share an integration branch and blo
 
 ## Restructure tickets and truncated specs
 
-- For a restructure ticket whose behavior stays unchanged, use the three failing-before checks in `../code-craft/RESTRUCTURE.md`.
+- For a restructure ticket whose behavior stays unchanged, use the three failing-before checks in `../code-craft/references/RESTRUCTURE.md`.
 - If a tracker truncates a long spec body, run `/tickets` in the same session as `/spec`.

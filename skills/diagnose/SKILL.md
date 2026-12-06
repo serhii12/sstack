@@ -20,8 +20,6 @@ Follow these rules in this order. Print the `Red command:` line as plain text in
 7. Write every result in the notebook, including each disproved cause. A first cause that was right also gets an entry. Held by: evals/diagnose/01-failing-test-planted-bug.md (the notebook file only)
 8. Before you show anything, write `<REDACTED>` in place of every secret. No fence yet
 
-Each skill installs alone, so another skill that this skill names can be missing. A skill is missing when its folder is not beside the folder of this skill, at `../<skill>/`. Name each missing skill in one line. For an agent skill, do its step yourself, unless the step says to stop or gives another action. For a typed skill, tell the user to install it, or to ask for that work in plain words. No fence yet
-
 ## When this skill fits
 
 Use it for one failure that you can name as a symptom. A symptom is an error, a wrong output, a flaky test, or a slow run with a known before and after. This skill does not audit a codebase for problems that nobody saw.
@@ -38,7 +36,7 @@ No fence yet
 
 ## Keep a notebook
 
-The "notebook" is the running record of the diagnosis. Write each entry as soon as its step is complete. Save the notebook as a file outside the repo, at `$TMPDIR/sstack/diagnose-<short-name>.md`. Do not write it with a shell command. If `TMPDIR` is not set, use `/tmp`. Each entry holds the cause that you tested, the exact command, what happened, and what it rules in or out. For the format, read [REFERENCE.md](REFERENCE.md#notebook-format).
+The "notebook" is the running record of the diagnosis. Write each entry as soon as its step is complete. Save the notebook as a file outside the repo, at `$TMPDIR/sstack/diagnose-<short-name>.md`. Do not write it with a shell command. If `TMPDIR` is not set, use `/tmp`. Each entry holds the cause that you tested, the exact command, what happened, and what it rules in or out. For the format, read [REFERENCE.md](references/REFERENCE.md#notebook-format).
 
 A disproved cause is a result. Write it down with its evidence, then move on.
 No fence yet
@@ -47,7 +45,7 @@ No fence yet
 
 This phase is the hard phase. If you have a fast pass or fail signal that goes red on this bug, you will find the cause. Without the signal, reading code will not find it.
 
-Build the command with a failing test at the boundary that reaches the bug. If no test can reach the bug, read [REFERENCE.md](REFERENCE.md#ways-to-build-the-command). It lists the other ways in order.
+Build the command with a failing test at the boundary that reaches the bug. If no test can reach the bug, read [REFERENCE.md](references/REFERENCE.md#ways-to-build-the-command). It lists the other ways in order.
 
 If the failure happens only sometimes, raise the reproduction rate until you can debug against it. Give the rate as counts, for example "7 of 10 runs".
 
@@ -92,7 +90,7 @@ No fence yet
 
 Each experiment tests one cause and its prediction. Change one thing per experiment. Repeat each experiment enough times to see the rate change.
 
-- If the code that runs differs from the code that you read, rebuild what runs first. For a temporary check, write a probe. Read [REFERENCE.md](REFERENCE.md#rebuild-what-runs).
+- If the code that runs differs from the code that you read, rebuild what runs first. For a temporary check, write a probe. Read [REFERENCE.md](references/REFERENCE.md#rebuild-what-runs).
 - If the environment has a debugger or REPL, use it. If it has none, add a few logs at the boundaries that tell the causes apart.
 - Tag every debug log with one unique prefix, such as `[DEBUG-a4f2]`. Then cleanup is one grep.
 - An "asynchronous error" appears after the work that caused it. Before you trust its stack trace, make the error synchronous.

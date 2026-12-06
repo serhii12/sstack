@@ -1,6 +1,6 @@
 # UI prototype
 
-If the question is about what a screen looks like, read this file. [SKILL.md](SKILL.md) has the rules for the branch, the folder and the check.
+If the question is about what a screen looks like, read this file. [SKILL.md](../SKILL.md) has the rules for the branch, the folder and the check.
 
 The prototype shows a few very different versions of one screen on one route. A small bar at the bottom of the screen switches between them. The user looks at each version and picks one, or takes parts from several. The rest is thrown away.
 
@@ -10,7 +10,7 @@ The prototype shows a few very different versions of one screen on one route. A 
 - "Show me a few options for this dashboard before I choose."
 - "Try a different layout for the settings screen."
 
-If the question is about logic or state, use `LOGIC.md`.
+If the question is about logic or state, use `references/LOGIC.md`.
 
 ## Where the versions go
 

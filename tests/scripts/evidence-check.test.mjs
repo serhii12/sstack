@@ -1178,7 +1178,7 @@ test("installed layout: runs from .agents/skills/prove/scripts/ in a project, al
 test("installed layout: the skill files that SKILL.md links are installed too", () => {
   withProject((p) => {
     installInto(p);
-    for (const f of ["SKILL.md", "CAPTURE.md", "REVIEWER-BRIEF.md", "INDEX-FORMAT.md"]) {
+    for (const f of ["SKILL.md", "references/CAPTURE.md", "references/REVIEWER-BRIEF.md", "references/INDEX-FORMAT.md"]) {
       assert.ok(existsSync(join(p.repo, ".agents", "skills", "prove", f)), f);
     }
   });

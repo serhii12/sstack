@@ -41,4 +41,4 @@ Covered by a text file: none
 
 For a before and after pair, write which image is `before` and which is `after`, and add the words "The check passes only if the after image shows it and the before image does not."
 
-Save the full reply verbatim to `.artifacts/<task>/evidence/reviews/<name>.md` and follow step 5 of [SKILL.md](SKILL.md).
+Save the full reply verbatim to `.artifacts/<task>/evidence/reviews/<name>.md` and follow step 5 of [SKILL.md](../SKILL.md).

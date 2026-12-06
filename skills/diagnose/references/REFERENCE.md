@@ -1,6 +1,6 @@
 # Diagnose reference
 
-Long reference for [SKILL.md](SKILL.md). Read the part you need.
+Long reference for [SKILL.md](../SKILL.md). Read the part you need.
 
 ## Ways to build the command
 

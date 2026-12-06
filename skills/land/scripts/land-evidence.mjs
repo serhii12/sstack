@@ -228,7 +228,7 @@ function lstatOrNull(p) {
  * Every path of `checks[].evidence[]` is named. Throws code 40 when the shape is wrong.
  */
 export function namedFiles(index) {
-  const shape = (what) => fail(40, what, "write the index as described in ../prove/INDEX-FORMAT.md");
+  const shape = (what) => fail(40, what, "write the index as described in ../prove/references/INDEX-FORMAT.md");
   if (index === null || typeof index !== "object" || Array.isArray(index)) throw shape("the index is not a JSON object");
   if (!Array.isArray(index.checks)) throw shape("the index has no `checks` list");
   const entries = new Map();
@@ -307,7 +307,7 @@ export function collectFiles(root, task, { maxFile = MAX_FILE_BYTES, maxTotal = 
   try {
     index = JSON.parse(readFileSync(indexAbs, "utf8"));
   } catch (e) {
-    throw fail(40, `index.json cannot be read as JSON (${safeText(e.message)})`, "write valid JSON as described in ../prove/INDEX-FORMAT.md");
+    throw fail(40, `index.json cannot be read as JSON (${safeText(e.message)})`, "write valid JSON as described in ../prove/references/INDEX-FORMAT.md");
   }
   const { entries, checks, first, meta } = namedFiles(index);
 

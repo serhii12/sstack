@@ -32,7 +32,7 @@ skills/engineering/ask-matt/SKILL.md
     -> skills/triage/SKILL.md, skills/prototype/SKILL.md. Idea only: where the two side
        entrances join the flow.
 skills/engineering/ask-matt/PHASE-BOUNDARIES.md
-    -> skills/start/PHASE-BOUNDARIES.md. Adapted.
+    -> skills/start/references/PHASE-BOUNDARIES.md. Adapted.
 skills/productivity/handoff/SKILL.md
     -> skills/start/SKILL.md. Adapted: the handoff note rules.
 .agents/invocation.md
@@ -47,28 +47,28 @@ docs/productivity/grilling.md
 docs/productivity/grill-me.md
 docs/engineering/grill-with-docs.md
 .out-of-scope/question-limits.md
-    -> skills/grill/SKILL.md, skills/grill/REFERENCE.md. Mostly ideas. A few sentences
+    -> skills/grill/SKILL.md, skills/grill/references/REFERENCE.md. Mostly ideas. A few sentences
        in REFERENCE.md are close to the source.
 skills/engineering/domain-modeling/SKILL.md
     -> skills/domain-memory/SKILL.md. Adapted. The base of the skill.
 skills/engineering/domain-modeling/ADR-FORMAT.md
-    -> skills/domain-memory/ADR-FORMAT.md, templates/adr/0000-template.md. Adapted.
+    -> skills/domain-memory/references/ADR-FORMAT.md, templates/adr/0000-template.md. Adapted.
 skills/engineering/domain-modeling/GLOSSARY-FORMAT.md
-    -> skills/domain-memory/GLOSSARY-FORMAT.md, templates/GLOSSARY.md. Adapted.
+    -> skills/domain-memory/references/GLOSSARY-FORMAT.md, templates/GLOSSARY.md. Adapted.
 docs/engineering/domain-modeling.md
-    -> skills/domain-memory/SKILL.md, skills/domain-memory/GLOSSARY-FORMAT.md.
+    -> skills/domain-memory/SKILL.md, skills/domain-memory/references/GLOSSARY-FORMAT.md.
        Ideas, and two sentences close to the source.
 skills/engineering/setup-matt-pocock-skills/SKILL.md
     -> skills/setup/SKILL.md. Adapted. The base of the skill.
 skills/engineering/setup-matt-pocock-skills/issue-tracker-github.md
     -> skills/setup/tracker/github.md. Adapted, with its "PRs as a request surface" section.
-    -> skills/triage/TRACKERS.md (the commands and the pull request commands, through
+    -> skills/triage/references/TRACKERS.md (the commands and the pull request commands, through
        skills/setup/tracker/).
 skills/engineering/setup-matt-pocock-skills/issue-tracker-gitlab.md
     -> skills/setup/tracker/gitlab.md. Adapted, with its "MRs as a request surface" section.
-    -> skills/triage/TRACKERS.md (the commands, through skills/setup/tracker/).
+    -> skills/triage/references/TRACKERS.md (the commands, through skills/setup/tracker/).
 skills/engineering/setup-matt-pocock-skills/triage-labels.md
-    -> skills/setup/triage-labels.md. Adapted: the table of roles and labels.
+    -> skills/setup/references/triage-labels.md. Adapted: the table of roles and labels.
     -> skills/triage/scripts/triage-check.mjs. Idea only: map the label of the tracker to
        its role.
     -> skills/triage/SKILL.md. Idea only: read the label names from the mapping file
@@ -78,25 +78,25 @@ skills/engineering/setup-matt-pocock-skills/issue-tracker-local.md
 docs/engineering/setup-matt-pocock-skills.md
     -> skills/setup/SKILL.md. Idea only.
 skills/engineering/to-spec/SKILL.md
-    -> skills/spec/SKILL.md, skills/spec/SPEC-FORMAT.md. Adapted. The base of the skill.
+    -> skills/spec/SKILL.md, skills/spec/references/SPEC-FORMAT.md. Adapted. The base of the skill.
 docs/engineering/to-spec.md
-    -> skills/spec/SKILL.md, skills/spec/SPEC-FORMAT.md. Ideas, and one quoted line.
+    -> skills/spec/SKILL.md, skills/spec/references/SPEC-FORMAT.md. Ideas, and one quoted line.
 skills/engineering/to-tickets/SKILL.md
-    -> skills/tickets/SKILL.md, skills/tickets/REFERENCE.md, skills/tickets/TICKET-FORMAT.md,
+    -> skills/tickets/SKILL.md, skills/tickets/references/REFERENCE.md, skills/tickets/references/TICKET-FORMAT.md,
        skills/tickets/scripts/tickets-lint.mjs (the ticket shape). Adapted.
 docs/engineering/to-tickets.md
-    -> skills/tickets/SKILL.md, skills/tickets/REFERENCE.md. Ideas, and a few quoted sentences.
+    -> skills/tickets/SKILL.md, skills/tickets/references/REFERENCE.md. Ideas, and a few quoted sentences.
 skills/engineering/triage/SKILL.md
-    -> skills/triage/SKILL.md, skills/triage/BRIEF.md (the needs-info template),
+    -> skills/triage/SKILL.md, skills/triage/references/BRIEF.md (the needs-info template),
        skills/triage/scripts/triage-check.mjs (the roles and the rules that the script
        checks). Adapted. The base of the skill.
 skills/engineering/triage/AGENT-BRIEF.md
-    -> skills/triage/BRIEF.md. Adapted.
+    -> skills/triage/references/BRIEF.md. Adapted.
     -> skills/tickets/SKILL.md. Idea only.
 skills/engineering/triage/OUT-OF-SCOPE.md
-    -> skills/triage/OUT-OF-SCOPE.md. Adapted.
+    -> skills/triage/references/OUT-OF-SCOPE.md. Adapted.
 docs/engineering/triage.md
-    -> skills/triage/SKILL.md, skills/triage/TRACKERS.md (the `gh label create` advice).
+    -> skills/triage/SKILL.md, skills/triage/references/TRACKERS.md (the `gh label create` advice).
        Ideas only.
 docs/agents/triage-labels.md
     -> skills/triage/SKILL.md. Idea only: the table of roles and meanings.
@@ -104,9 +104,9 @@ skills/engineering/prototype/SKILL.md
     -> skills/prototype/SKILL.md, skills/prototype/scripts/prototype-check.mjs (the
        branch rule). Adapted. The base of the skill.
 skills/engineering/prototype/LOGIC.md
-    -> skills/prototype/LOGIC.md. Adapted.
+    -> skills/prototype/references/LOGIC.md. Adapted.
 skills/engineering/prototype/UI.md
-    -> skills/prototype/UI.md. Adapted.
+    -> skills/prototype/references/UI.md. Adapted.
 docs/engineering/prototype.md
     -> skills/prototype/SKILL.md, skills/prototype/scripts/prototype-check.mjs. Ideas only.
 skills/engineering/implement/SKILL.md
@@ -119,16 +119,16 @@ skills/engineering/tdd/SKILL.md
     -> skills/test-craft/SKILL.md. Adapted. One of the two bases of the skill.
 skills/engineering/tdd/tests.md
 skills/engineering/tdd/mocking.md
-    -> skills/test-craft/REFERENCE.md. Copied, with the prose lightly reworded.
+    -> skills/test-craft/references/REFERENCE.md. Copied, with the prose lightly reworded.
 docs/engineering/tdd.md
     -> skills/test-craft/SKILL.md. Idea only.
 skills/in-progress/setup-ts-deep-modules/SKILL.md
     -> skills/test-craft/SKILL.md. Idea only: the pass, fail, pass order.
-    -> skills/code-craft/TYPESCRIPT.md. Idea only: entry files and dependency rules.
+    -> skills/code-craft/references/TYPESCRIPT.md. Idea only: entry files and dependency rules.
 skills/engineering/code-review/SKILL.md
-    -> skills/peer-review/SKILL.md, skills/peer-review/SMELLS.md (the smell list, close to
+    -> skills/peer-review/SKILL.md, skills/peer-review/references/SMELLS.md (the smell list, close to
        the source), skills/peer-review/scripts/review-range.mjs (idea only),
-       skills/prove/SKILL.md and skills/prove/REVIEWER-BRIEF.md (idea only: a fresh
+       skills/prove/SKILL.md and skills/prove/references/REVIEWER-BRIEF.md (idea only: a fresh
        reviewer that gets no reasoning from the author). Adapted.
 docs/engineering/code-review.md
     -> skills/peer-review/SKILL.md. Idea only.
@@ -136,23 +136,23 @@ skills/engineering/codebase-design/SKILL.md
     -> skills/code-craft/SKILL.md. Adapted. The base of the terms, the principles and
        the rules for testable code.
 skills/engineering/codebase-design/DEEPENING.md
-    -> skills/code-craft/RESTRUCTURE.md. Adapted.
+    -> skills/code-craft/references/RESTRUCTURE.md. Adapted.
 docs/engineering/codebase-design.md
     -> skills/code-craft/SKILL.md. Idea only: the report of a reference skill that
        an agent ran as a process.
 skills/engineering/improve-codebase-architecture/SKILL.md
-    -> skills/improve-codebase/SKILL.md, skills/improve-codebase/SCAN-BRIEF.md (the
+    -> skills/improve-codebase/SKILL.md, skills/improve-codebase/references/SCAN-BRIEF.md (the
        Explore step), skills/improve-codebase/scripts/survey-lint.mjs (the candidate
        fields and ranks). Adapted.
     -> skills/improve-codebase/scripts/churn.mjs. Idea only: scope the survey by churn.
 docs/engineering/improve-codebase-architecture.md
     -> skills/improve-codebase/SKILL.md. Idea only.
 skills/engineering/diagnosing-bugs/SKILL.md
-    -> skills/diagnose/SKILL.md, skills/diagnose/REFERENCE.md. Adapted. The base of the skill.
+    -> skills/diagnose/SKILL.md, skills/diagnose/references/REFERENCE.md. Adapted. The base of the skill.
 docs/engineering/diagnosing-bugs.md
     -> skills/diagnose/SKILL.md. Idea only.
 skills/engineering/retro/SKILL.md
-    -> skills/retro/SKILL.md, skills/retro/REFERENCE.md. Adapted. The base of the skill.
+    -> skills/retro/SKILL.md, skills/retro/references/REFERENCE.md. Adapted. The base of the skill.
 docs/engineering/retro.md
     -> skills/retro/SKILL.md. Idea only.
 scripts/check-frontmatter.mjs
@@ -166,7 +166,7 @@ scripts/check-frontmatter.mjs
 skills/review-and-recommend/SKILL.md
     -> skills/decide/SKILL.md. Adapted. The base of the skill.
 skills/autopilot/references/templates.md (lines 177-199)
-    -> skills/domain-memory/SKILL.md, skills/domain-memory/ADR-FORMAT.md,
+    -> skills/domain-memory/SKILL.md, skills/domain-memory/references/ADR-FORMAT.md,
        templates/adr/0000-template.md. Adapted: the decision record template.
 skills/friction-log/SKILL.md
     -> skills/friction/SKILL.md. Adapted. The base of the skill.
@@ -207,10 +207,10 @@ skills/rat-stack-mode/SKILL.md
 skills/rat-stack-mode/principles/separate-writers-verify-readers.md
     -> skills/peer-review/SKILL.md. Idea only.
 skills/test-behaviour/SKILL.md
-    -> skills/test-craft/SKILL.md, skills/test-craft/REFERENCE.md. Adapted. One of the two
+    -> skills/test-craft/SKILL.md, skills/test-craft/references/REFERENCE.md. Adapted. One of the two
        bases of the skill.
 skills/investigate-a-failure/SKILL.md
-    -> skills/diagnose/SKILL.md, skills/diagnose/REFERENCE.md. Adapted.
+    -> skills/diagnose/SKILL.md, skills/diagnose/references/REFERENCE.md. Adapted.
 skills/ship/SKILL.md (line 92)
 skills/model-a-protocol/SKILL.md (line 62)
     -> skills/prove/SKILL.md. Idea only.
@@ -220,7 +220,7 @@ skills/ship/SKILL.md (lines 64, 70 and 92)
 skills/gardener/SKILL.md
     -> skills/retro/SKILL.md. Adapted.
 skills/uncomplect/SKILL.md (line 63)
-    -> skills/retro/SKILL.md, skills/retro/REFERENCE.md. Idea only: the No fence yet label.
+    -> skills/retro/SKILL.md, skills/retro/references/REFERENCE.md. Idea only: the No fence yet label.
 
 The rat-stack router and separate-writers-verify-readers.md credit pstack by Lauren Tan
 (MIT). We copied nothing from pstack.
@@ -235,18 +235,18 @@ AGENTS.md (lines 3-13), no license file
 AGENTS.md (lines 54-72), no license file
     -> skills/build/SKILL.md. Adapted: the rules for ports, lockfiles and one checkout per task.
 AGENTS.md (lines 27-33 and 83-86), no license file
-    -> skills/land/SKILL.md, skills/land/BODY.md. Idea only: report the real state at a cap,
+    -> skills/land/SKILL.md, skills/land/references/BODY.md. Idea only: report the real state at a cap,
        and a pull request body where every claim has evidence.
 new-feature/SKILL.md, no license file
     -> skills/build/SKILL.md. Adapted: the sync, scope check, naming and check steps.
     -> docs/parallel-work.md. Copied nearly word for word: the cleanup commands and the -D reason.
 evidence-driven-testing/SKILL.md, no license file
 evidence-driven-testing/scripts/evidence.py, no license file
-    -> skills/prove/SKILL.md, skills/prove/CAPTURE.md (the Playwright recipe, from the
+    -> skills/prove/SKILL.md, skills/prove/references/CAPTURE.md (the Playwright recipe, from the
        record.mjs example). Adapted.
     -> skills/prove/scripts/evidence-check.mjs. Idea only: the three results, the commit
        stamp, and the counts in the report table.
-    -> skills/prove/SKILL.md, skills/prove/CAPTURE.md. Adapted: install Playwright outside
+    -> skills/prove/SKILL.md, skills/prove/references/CAPTURE.md. Adapted: install Playwright outside
        the project with no ask when the project has no browser test tool.
 evidence-driven-testing/scripts/run-playwright.sh, no license file
     -> skills/prove/scripts/run-playwright.mjs. Adapted into Node: npm ci of a pinned
@@ -265,18 +265,18 @@ before-and-after/SKILL.md, PolyForm Shield License 1.0.0, Copyright (c) 2026 Jam
 --------------------------------------------------------------
 
 engineering-protocol/SKILL.md and rules/*.md
-    -> skills/code-craft/SKILL.md, skills/code-craft/RULES.md. Adapted. The base of the
+    -> skills/code-craft/SKILL.md, skills/code-craft/references/RULES.md. Adapted. The base of the
        order of checks and of most of RULES.md. Three figures of speech renamed. The error
        statistics are not copied.
-    -> skills/code-craft/RESTRUCTURE.md. Idea only (rules/abstraction.md): a test fake is
+    -> skills/code-craft/references/RESTRUCTURE.md. Idea only (rules/abstraction.md): a test fake is
        a second adapter only at a system boundary.
-    -> skills/code-craft/TYPESCRIPT.md. Idea only (rules/concurrency.md): Promise.all waits
+    -> skills/code-craft/references/TYPESCRIPT.md. Idea only (rules/concurrency.md): Promise.all waits
        for a measurement.
 typescript-engineering/SKILL.md and rules/*.md
-    -> skills/code-craft/RULES.md, skills/code-craft/TYPESCRIPT.md. Adapted. Size numbers
+    -> skills/code-craft/references/RULES.md, skills/code-craft/references/TYPESCRIPT.md. Adapted. Size numbers
        kept only as signs. The error statistics, the quotes and the type tutorial are not
        copied.
-    -> skills/code-craft/RESTRUCTURE.md. Idea only (rules/ts-simplicity.md): no refactor
+    -> skills/code-craft/references/RESTRUCTURE.md. Idea only (rules/ts-simplicity.md): no refactor
        inside a bug fix or outside the task.
 engineering-protocol and typescript-engineering
     -> skills/improve-codebase/SKILL.md. Idea only: the rule pass reads them through
@@ -297,7 +297,7 @@ skills/full-send/SKILL.md
        never --admin.
 skills/file-pr/SKILL.md
 skills/leaving-pr-comments/SKILL.md
-    -> skills/land/BODY.md. Adapted: the rules for the pull request body.
+    -> skills/land/references/BODY.md. Adapted: the rules for the pull request body.
 
 
 7. Facts only (no text or code copied)
@@ -311,7 +311,7 @@ Claude Code docs (code.claude.com/docs/en/worktrees) and Codex docs
     -> docs/parallel-work.md. The worktree flags and folders.
 The public docs of TypeScript, ESLint, typescript-eslint, dependency-cruiser and
 @eslint-community/eslint-plugin-eslint-comments
-    -> skills/code-craft/TYPESCRIPT.md. The names of the compiler options and lint rules.
+    -> skills/code-craft/references/TYPESCRIPT.md. The names of the compiler options and lint rules.
 
 
 The MIT License, which applies to the material from projects 1 to 3 and 6:

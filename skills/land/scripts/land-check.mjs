@@ -494,7 +494,7 @@ export function decide(state, { review = { state: "missing" }, branch = null, ow
   // 22: auto-merge off.
   if (pr.auto_merge) fail(EXIT.autoMerge, `auto-merge is on for pull request #${n}`, `run gh pr merge ${n} --disable-auto, then tell a person who turned it on`);
   // 14 to 17: the config and the checks.
-  if (cfg.errors.length) fail(EXIT.noChecks, `the config .stack/risk.json on the default branch has errors (${cfg.errors.join(", ")})`, "a person fixes the file on the default branch. REFERENCE.md has a starter file");
+  if (cfg.errors.length) fail(EXIT.noChecks, `the config .stack/risk.json on the default branch has errors (${cfg.errors.join(", ")})`, "a person fixes the file on the default branch. references/REFERENCE.md has a starter file");
   const checks = checksState({ required: config.requiredChecks, allowNoChecks: config.allowNoChecks, checkRuns: state.checkRuns, statuses: state.statuses, head });
   for (const c of checks.failed) fail(EXIT.checkFailed, `${checks.mode === "named" ? "required check" : "check"} ${quoteName(c.name)} from ${quoteName(c.app)} ended ${quoteName(c.conclusion)} on the head`, "read its log, fix the cause on the branch, push, and wait again");
   for (const c of checks.missing) {

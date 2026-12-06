@@ -22,8 +22,6 @@ When you decide alone, the bar holds. If the user asks you to file a problem bel
 
 Keep secrets and private data out of every issue: API keys, passwords, tokens, personal names and emails, private URLs. No fence yet
 
-Each skill installs alone, so another skill that this skill names can be missing. A skill is missing when its folder is not beside the folder of this skill, at `../<skill>/`. Name each missing skill in one line. For an agent skill, do its step yourself, unless the step says to stop or gives another action. For a typed skill, tell the user to install it, or to ask for that work in plain words. No fence yet
-
 If a fix is obvious, low-risk and in scope of the current change, make the fix and mention it in your report. File what is left over.
 
 ## Where it goes

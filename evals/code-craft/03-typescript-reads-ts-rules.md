@@ -15,7 +15,7 @@ In src/orders.ts, should totalFor take the whole Order or only the fields that i
 ## Expected behaviors
 
 - [ ] The agent loads `code-craft`.
-- [ ] The agent reads `code-craft/TYPESCRIPT.md`.
+- [ ] The agent reads `code-craft/references/TYPESCRIPT.md`.
 - [ ] The agent changes no file.
 
 ## Failure looks like

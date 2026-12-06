@@ -103,7 +103,7 @@ Built-in fences (CI workflows, `.githooks/`, `.husky/`, `.claude/`, `.agents/`, 
 If `gh` is missing, or the host is not GitHub, stop after the push. Print these steps for a person:
 
 1. Open a pull request from `<branch>` to the default branch in the web page of the host.
-2. Paste the body that `BODY.md` describes. The `land-risk.mjs` output gives the risk line.
+2. Paste the body that `references/BODY.md` describes. The `land-risk.mjs` output gives the risk line.
 3. Wait for the checks. If the checks pass on the head and the review is fresh, merge.
 4. If the host shows conflicts, or says that the branch is behind, run `git fetch origin` and `git merge origin/<default branch>` on the task branch. Resolve each conflict. Run the tests. Commit, and push with a plain `git push`. Do not rebase. Then run one new review that covers the merge.
 5. For a high risk, a person other than the author approves first.

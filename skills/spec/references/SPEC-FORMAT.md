@@ -1,6 +1,6 @@
 # Spec format
 
-The template for [SKILL.md](SKILL.md). The `##` sections and their order are those of the spec template in Matt Pocock's `to-spec`. The `###` sections hold the essentials and the notes that our flow needs.
+The template for [SKILL.md](../SKILL.md). The `##` sections and their order are those of the spec template in Matt Pocock's `to-spec`. The `###` sections hold the essentials and the notes that our flow needs.
 
 Fill every section from the agreed plan. Write each section once. If the user said so, write "None" in a section. If the plan is silent on a section that is not essential, write "None" there too. If the plan is silent on an essential section, write "Not agreed. See Open questions." there. Add an open question for it. Write nothing else in that section. In "Testing Decisions", the "Prior art" line can stay. Invent no content. An open question is a missing essential, an item that the plan lists as still open, or a gap that the agent found. Mark a gap that the agent found with `(found by the agent)`.
 

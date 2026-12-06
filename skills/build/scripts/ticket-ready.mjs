@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // ticket-ready: checks that every blocker of one LOCAL ticket is closed.
 //
-// The ticket format is in skills/tickets/TICKET-FORMAT.md. The `Blocked by:` line says
+// The ticket format is in skills/tickets/references/TICKET-FORMAT.md. The `Blocked by:` line says
 // `none` or names ticket files, separated by commas. The line parser and the fence scanner are
 // copies of the ones in skills/tickets/scripts/tickets-lint.mjs, because a skill ships only its own
 // folder. The checks are new code.

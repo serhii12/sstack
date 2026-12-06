@@ -229,7 +229,7 @@ export function checkIssue(issue) {
   if (state === "ready-for-agent" || state === "ready-for-human") {
     const brief = briefs.at(-1);
     if (!brief) {
-      add(labelLine, "brief", `The issue is \`${state}\` and has no Agent Brief`, "post an Agent Brief from BRIEF.md, with the AI line above its heading.");
+      add(labelLine, "brief", `The issue is \`${state}\` and has no Agent Brief`, "post an Agent Brief from references/BRIEF.md, with the AI line above its heading.");
     } else {
       if (!sectionHasItem(brief, /^Acceptance checks$/i, CHECKBOX)) {
         add(brief.line, "brief", "The Agent Brief has no `- [ ]` item under an `Acceptance checks` heading", "add `### Acceptance checks` with at least one `- [ ] <check>` line.");
@@ -280,7 +280,7 @@ export function checkIssue(issue) {
   if (state === "needs-info") {
     const note = notes.at(-1);
     if (!note) {
-      add(labelLine, "notes", "The issue is `needs-info` and has no Triage Notes", "post Triage Notes from BRIEF.md, with the AI line above the heading.");
+      add(labelLine, "notes", "The issue is `needs-info` and has no Triage Notes", "post Triage Notes from references/BRIEF.md, with the AI line above the heading.");
     } else if (!sectionHasItem(note, /^What we still need/i, LIST_ITEM)) {
       add(note.line, "notes", "The Triage Notes have no question under \"What we still need\"", "add at least one specific question for the reporter as a list item.");
     }
@@ -293,14 +293,14 @@ export function checkIssue(issue) {
     const dline = decision ? blockLine(decision, DECISION) : null;
     const value = dline ? dline.t.match(DECISION)[1] : "";
     if (!decision || value === "") {
-      add(decision?.line ?? labelLine, "decision", "The issue is `wontfix` and has no Triage Decision with a `Decision:` line", "post a Triage Decision from BRIEF.md with `Decision: wontfix, <already implemented | rejected bug | rejected enhancement>`.");
+      add(decision?.line ?? labelLine, "decision", "The issue is `wontfix` and has no Triage Decision with a `Decision:` line", "post a Triage Decision from references/BRIEF.md with `Decision: wontfix, <already implemented | rejected bug | rejected enhancement>`.");
     } else if (!/already implemented|rejected bug|rejected enhancement/i.test(value)) {
       add(decision.line, "decision", `The \`Decision:\` line \`${value}\` names none of the three wontfix cases`, "write `Decision: wontfix, <already implemented | rejected bug | rejected enhancement>`.");
     } else if (/rejected enhancement/i.test(value)) {
       const text = decision.body.map((l) => l.t).join("\n");
       const refs = [...text.matchAll(/\.out-of-scope\/[\w.-]+\.md/g)].map((m) => m[0]);
       if (refs.length === 0) {
-        add(decision.line, "out-of-scope", "The rejected enhancement names no `.out-of-scope/<concept>.md` file", "write or update the file as OUT-OF-SCOPE.md says, and name it in the Triage Decision.");
+        add(decision.line, "out-of-scope", "The rejected enhancement names no `.out-of-scope/<concept>.md` file", "write or update the file as references/OUT-OF-SCOPE.md says, and name it in the Triage Decision.");
       } else {
         for (const r of refs) {
           if (!existsSync(resolve(issue.root ?? ".", r))) {

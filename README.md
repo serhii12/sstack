@@ -91,7 +91,7 @@ You type a typed skill as a command. The agent loads an agent skill when it need
 
 | Part | Type | What it does |
 |---|---|---|
-| `skills/start` | typed | Sorts a task by type and names the next command. It also records the evidence level of the task in a handoff note. Its `STATES.md` lists each state of a task, where it is stored and who moves it. |
+| `skills/start` | typed | Sorts a task by type and names the next command. It also records the evidence level of the task in a handoff note. Its `references/STATES.md` lists each state of a task, where it is stored and who moves it. |
 | `skills/grill` | agent | Interviews you about a plan until every open decision is settled. Each question has a recommended answer. |
 | `skills/domain-memory` | agent | Keeps the project glossary and decision records current during a grill or a design talk. |
 | `skills/decide` | agent | Lists options with effort and undo cost, recommends one, then waits for you to choose. |
@@ -135,7 +135,7 @@ You type a typed skill as a command. The agent loads an agent skill when it need
 | `skills/prototype/scripts/prototype-check.mjs` | script | Checks that a prototype lives only in `prototypes/<name>/` on its branch, and that the base branch never got a merge of it. |
 | `scripts/eval-run.mjs` | eval runner | Runs the evals that have a `## Checks` block against a real agent and gives a pass rate for each model. |
 | `evals/` | evals | Test cases for each skill. Each case has a prompt, a setup, a checklist of expected behaviors, and a description of a failure. `bun run eval -- --dry-run` lists them and starts no agent. |
-| `tests/` | tests | The tests for the hooks and scripts. `tests/scripts/state-names.test.mjs` checks that the state names in the skills and in `STATES.md` equal the lists in the scripts. |
+| `tests/` | tests | The tests for the hooks and scripts. `tests/scripts/state-names.test.mjs` checks that the state names in the skills and in `skills/start/references/STATES.md` equal the lists in the scripts. |
 | `docs/parallel-work.md` | doc | How to build several tickets at the same time, each in its own checkout. |
 
 Not built yet: `pr-body`, `skill-craft` and `security-review`.

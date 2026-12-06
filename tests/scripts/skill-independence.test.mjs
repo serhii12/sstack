@@ -1,13 +1,11 @@
 // skill-independence: each skill must work when it is the only skill in a project.
 //
 // The installer (`npx skills add`) copies only the chosen skill folders. So a project can hold one
-// skill and nothing else. This test reads the files of each skill and holds four rules:
+// skill and nothing else. This test reads the files of each skill and holds three rules:
 //   1. A script under skills/<a>/ imports only node built-ins and files inside skills/<a>/.
 //   2. No file of a skill names its own scripts as `.agents/skills/<a>/scripts/`, or names `.claude/skills/`.
 //      A skill names its own files from the skill root, for example `scripts/x.mjs`.
-//   3. A SKILL.md whose skill names another skill carries MISSING_SKILL, word for word.
-//      A SKILL.md whose skill has a scripts/ folder carries scriptsFolder(<name>), word for word.
-//   4. Each script loads from a copy of its skill folder alone, under `.agents/skills/<a>/` of an empty folder.
+//   3. Each script loads from a copy of its skill folder alone, under `.agents/skills/<a>/` of an empty folder.
 // Each failure names the file and gives a fix.
 
 import { test } from "node:test";
@@ -21,23 +19,12 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const SKILLS = join(ROOT, "skills");
 
-/** The standard sentence for a skill that names another skill. Keep it identical in every SKILL.md. */
-export const MISSING_SKILL =
-  "Each skill installs alone, so another skill that this skill names can be missing. A skill is missing when its folder is not beside the folder of this skill, at `../<skill>/`. Name each missing skill in one line. For an agent skill, do its step yourself, unless the step says to stop or gives another action. For a typed skill, tell the user to install it, or to ask for that work in plain words. No fence yet";
-
-/** The standard text for a skill with a scripts/ folder. */
-export const scriptsFolder = (name) =>
-  `A path that starts with \`scripts/\` is in the folder of this skill. In a project install, that folder is \`.agents/skills/${name}/\`. When you run a command, put the folder path before it. No fence yet`;
-
 // skills/setup/scripts/init.mjs is a generated copy of scripts/install.mjs. The install tests hold it.
 const GENERATED = new Set(["skills/setup/scripts/init.mjs"]);
 // A person runs this command from the project root. Skill text names it with its project path.
 const USER_COMMAND = "node .agents/skills/setup/scripts/init.mjs";
 // skills/setup/assets/ holds project files that the setup skill copies into the project tree. They are not skill text.
 const PROJECT_ASSETS = "skills/setup/assets/";
-// SKILL.md files that another change owns. Rule 3 skips them until they carry the text.
-// When a listed SKILL.md carries the text, the test fails and asks you to remove it from this list.
-const PENDING_SKILL_MD = new Set([]);
 
 const toPosix = (p) => p.split(sep).join("/");
 const rel = (p) => toPosix(relative(ROOT, p));
@@ -94,25 +81,6 @@ export function crossImports(skillsDir, name) {
   return problems;
 }
 
-/** True when the text of a skill names another skill of the stack: `name`, `/name ...` or `../name/`. */
-export function namedSkills(text, self, names) {
-  const found = new Set();
-  for (const other of names) {
-    if (other === self) continue;
-    const esc = other.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const re = new RegExp(`\`/?${esc}\`|\`/${esc}\\s[^\`]*\`|\\.\\./${esc}/`);
-    if (re.test(text)) found.add(other);
-  }
-  return [...found].sort();
-}
-
-function skillText(name) {
-  return walk(join(SKILLS, name))
-    .filter((f) => f.endsWith(".md") && !rel(f).startsWith(PROJECT_ASSETS))
-    .map((f) => readFileSync(f, "utf8"))
-    .join("\n");
-}
-
 test("rule 1: no script imports a file of another skill or a package", () => {
   const problems = skillNames().flatMap((n) => crossImports(SKILLS, n));
   assert.deepEqual(problems, []);
@@ -155,47 +123,6 @@ test("rule 2: a skill names its own scripts from the skill root, and never names
   assert.deepEqual(problems, []);
 });
 
-test("rule 3: each SKILL.md that names another skill carries the missing-skill sentence", () => {
-  const names = skillNames();
-  const problems = [];
-  for (const name of names) {
-    const md = join(SKILLS, name, "SKILL.md");
-    const has = readFileSync(md, "utf8").includes(MISSING_SKILL);
-    const others = namedSkills(skillText(name), name, names);
-    if (PENDING_SKILL_MD.has(name)) {
-      if (has) problems.push(`skills/${name}/SKILL.md carries the sentence now. Fix: remove "${name}" from PENDING_SKILL_MD in tests/scripts/skill-independence.test.mjs.`);
-      continue;
-    }
-    if (others.length && !has) {
-      problems.push(`skills/${name}/SKILL.md names ${others.join(", ")}, but does not carry the missing-skill sentence. Fix: add MISSING_SKILL of tests/scripts/skill-independence.test.mjs to its Important list, word for word.`);
-    }
-  }
-  assert.deepEqual(problems, []);
-});
-
-test("rule 3: each SKILL.md of a skill with scripts/ carries the scripts-folder text", () => {
-  const problems = [];
-  for (const name of skillNames()) {
-    if (!existsSync(join(SKILLS, name, "scripts"))) continue;
-    const has = readFileSync(join(SKILLS, name, "SKILL.md"), "utf8").includes(scriptsFolder(name));
-    if (PENDING_SKILL_MD.has(name)) {
-      if (has) problems.push(`skills/${name}/SKILL.md carries the text now. Fix: remove "${name}" from PENDING_SKILL_MD in tests/scripts/skill-independence.test.mjs.`);
-      continue;
-    }
-    if (!has) {
-      problems.push(`skills/${name}/SKILL.md has a scripts/ folder, but does not carry the scripts-folder text. Fix: add scriptsFolder("${name}") of tests/scripts/skill-independence.test.mjs where the skill first names a script, word for word.`);
-    }
-  }
-  assert.deepEqual(problems, []);
-});
-
-test("rule 3 reads skill names in code spans, commands and sibling paths only", () => {
-  const names = ["build", "land", "spec"];
-  assert.deepEqual(namedSkills("Load `land`. Type `/spec <name>`.", "build", names), ["land", "spec"]);
-  assert.deepEqual(namedSkills("Run `node ../land/scripts/x.mjs`.", "build", names), ["land"]);
-  assert.deepEqual(namedSkills("We build and land the spec. `build` is this skill. `landing`.", "build", names), []);
-});
-
 /** Copy one skill folder into an empty folder as `.agents/skills/<name>/`. */
 function lonely(name) {
   const project = mkdtempSync(join(tmpdir(), `skill-alone-${name}-`));
@@ -205,7 +132,7 @@ function lonely(name) {
   return { project, dest };
 }
 
-test("rule 4: each script loads from a copy of its skill folder alone", async () => {
+test("rule 3: each script loads from a copy of its skill folder alone", async () => {
   const withScripts = skillNames().filter((n) => existsSync(join(SKILLS, n, "scripts")));
   assert.ok(withScripts.length > 0, "expected at least one skill with a scripts/ folder");
   for (const name of withScripts) {
@@ -229,7 +156,7 @@ test("rule 4: each script loads from a copy of its skill folder alone", async ()
   }
 });
 
-test("the folder check of rule 4 uses an empty project with one skill", () => {
+test("the folder check of rule 3 uses an empty project with one skill", () => {
   const { project } = lonely("decide");
   try {
     assert.deepEqual(readdirSync(join(project, ".agents", "skills")), ["decide"]);

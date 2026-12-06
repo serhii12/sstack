@@ -14,7 +14,6 @@ disable-model-invocation: true
 - `retro` proposes first. Until the user approves, write no file. Only a clear yes counts, by number or "all". Silence does not count. If the user says "apply all" or "skip the proposal" before you propose, that is the yes for every item. Then write the items and list each one in the report. No fence yet
 - Do not propose a rule for `AGENTS.md` or `CLAUDE.md` on your own. These files load into every session. Add only pointers there. A pointer is a line that tells the agent where to find a file. If the user asks for a rule there, push back once, also after an up-front yes. Say why, and propose a check or a standards line. Change neither file in that reply. If the user asks again or confirms, write the rule. Name it in the report. No fence yet
 - A mechanical mistake gets a deterministic check. Default to building the check over writing the rule. A check can fail. A sentence in a standards file cannot. No fence yet
-- Each skill installs alone, so another skill that this skill names can be missing. A skill is missing when its folder is not beside the folder of this skill, at `../<skill>/`. Name each missing skill in one line. For an agent skill, do its step yourself, unless the step says to stop or gives another action. For a typed skill, tell the user to install it, or to ask for that work in plain words. No fence yet
 
 ## Steps
 
@@ -44,7 +43,7 @@ Classify first. A mechanical mistake gets one of four fixes: a lint rule, a test
 
 A check must not guess. If a script must guess what the code means, class the mistake as Judgment. An example is a rule that looks for two words in one function body.
 
-When you choose the file for a rule, or create `docs/agents/enforcement.md`, read [REFERENCE.md](REFERENCE.md). It says why the reviewer owns the standards, which file holds what, and the format of the list. If a step fails, read the Troubleshooting table in the same file.
+When you choose the file for a rule, or create `docs/agents/enforcement.md`, read [REFERENCE.md](references/REFERENCE.md). It says why the reviewer owns the standards, which file holds what, and the format of the list. If a step fails, read the Troubleshooting table in the same file.
 
 ## Proposal format
 
@@ -94,7 +93,7 @@ Add one line to the reviewer standards: CODING_STANDARDS.md at the repo root, or
 
 ## Updating the enforcement list
 
-Add or change one row in `docs/agents/enforcement.md` for every rule that this retro touched. The row says what holds the rule now. Keep the format of the file. If the file does not exist, create it, and `docs/agents/` too, with the format in [REFERENCE.md](REFERENCE.md). The agent can write this file.
+Add or change one row in `docs/agents/enforcement.md` for every rule that this retro touched. The row says what holds the rule now. Keep the format of the file. If the file does not exist, create it, and `docs/agents/` too, with the format in [REFERENCE.md](references/REFERENCE.md). The agent can write this file.
 
 The settings template denies agent edits under `.stack/`, `.githooks/`, `.claude/hooks/` and to the `.claude/` settings files. This stops an agent from weakening its own fences. Held by: templates/claude-settings.json (Edit deny rules), hooks/guard-git.mjs (shell writes)
 

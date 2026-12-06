@@ -68,7 +68,7 @@ A `ready-for-agent` issue of `/triage` enters at in work. A hand-made change goe
 
 | Thing | States | Stored in | Moved by | Read by | Travels |
 | --- | --- | --- | --- | --- | --- |
-| Land run | branch-checked, pushed, open, waiting, fixing, checks-green, reviewing, needs-person, merged, stopped, reported | Not stored. GitHub holds the pull request. `land/REFERENCE.md` has the moves. | The agent runs the scripts | No script | No. Type `/land` again in a new session. |
+| Land run | branch-checked, pushed, open, waiting, fixing, checks-green, reviewing, needs-person, merged, stopped, reported | Not stored. GitHub holds the pull request. `land/references/REFERENCE.md` has the moves. | The agent runs the scripts | No script | No. Type `/land` again in a new session. |
 | Gate result | `pass`, `merged`, `needs-person`, `wait`, `fix`, `stopped` | The exit code of `land-check.mjs` and its `STATE` line | A script | `GATE_STATES` in `land/scripts/land-check.mjs` | No. Each run works it out again. |
 | CI checks on the head | `failed`, `missing`, `pending`, `none`, `passed` | GitHub | The host | `CHECK_STATES` in `land/scripts/land-lib.mjs` | Yes, on GitHub |
 | Risk level | `low`, `medium`, `high` | Not stored. The changed files and `.stack/risk.json` on the default branch set it. | A script. A person edits the config. | `LEVELS` in `land/scripts/land-lib.mjs` | Not stored |

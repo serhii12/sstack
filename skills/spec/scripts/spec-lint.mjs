@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// spec-lint: checks a spec file written in the format of skills/spec/SPEC-FORMAT.md.
+// spec-lint: checks a spec file written in the format of skills/spec/references/SPEC-FORMAT.md.
 //
 // The checks are new code. They enforce only what skills/spec/SKILL.md and
-// SPEC-FORMAT.md state.
+// references/SPEC-FORMAT.md state.
 //
 // Rules:
 //   empty          the file is not empty
@@ -39,7 +39,7 @@ import { fileURLToPath } from "node:url";
 const USAGE = "Usage: node scripts/spec-lint.mjs <spec-file>...";
 const NOT_AGREED = "Not agreed. See Open questions.";
 
-// Required sections, in the order of SPEC-FORMAT.md. `essential` is the name that
+// Required sections, in the order of references/SPEC-FORMAT.md. `essential` is the name that
 // the table in SKILL.md and the open question use. The `##` headings and their
 // order are those of the spec template in Matt Pocock's to-spec.
 const SECTIONS = [
@@ -108,7 +108,7 @@ export function checkSpec(input) {
   const text = String(input).replace(/^\uFEFF/, "");
 
   if (text.trim() === "") {
-    add(1, "empty", "the spec file is empty", "write the spec in the format of SPEC-FORMAT.md, starting with `# Spec: <feature>`.");
+    add(1, "empty", "the spec file is empty", "write the spec in the format of references/SPEC-FORMAT.md, starting with `# Spec: <feature>`.");
     return problems;
   }
 
@@ -167,7 +167,7 @@ export function checkSpec(input) {
     const all = headings.filter((x) => x.level === s.level && x.name.toLowerCase() === s.name.toLowerCase());
     const h = all[0];
     if (!h) {
-      add(1, "section", `no \`${marks} ${s.name}\` section`, `add the section \`${marks} ${s.name}\` as SPEC-FORMAT.md shows.`);
+      add(1, "section", `no \`${marks} ${s.name}\` section`, `add the section \`${marks} ${s.name}\` as references/SPEC-FORMAT.md shows.`);
       continue;
     }
     for (const extra of all.slice(1)) {
@@ -188,7 +188,7 @@ export function checkSpec(input) {
     const f = found.get(s.name);
     if (!f) continue;
     if (above && f.h.n < above.h.n) {
-      add(f.h.n, "section-order", `the section \`${s.name}\` is above \`${above.s.name}\``, `move \`${s.name}\` below \`${above.s.name}\`, in the order that SPEC-FORMAT.md shows.`);
+      add(f.h.n, "section-order", `the section \`${s.name}\` is above \`${above.s.name}\``, `move \`${s.name}\` below \`${above.s.name}\`, in the order that references/SPEC-FORMAT.md shows.`);
     }
     above = f;
   }
@@ -204,7 +204,7 @@ export function checkSpec(input) {
     if (!f || !parent || !found.has(parent.name)) continue;
     const over = headings.filter((x) => x.level === 2 && x.n < f.h.n).at(-1);
     if (over?.name.toLowerCase() !== parent.name.toLowerCase()) {
-      add(f.h.n, "section-parent", `the section \`### ${s.name}\` is under ${over ? `\`## ${over.name}\`` : "no `##` section"} and not under \`## ${parent.name}\``, `move \`### ${s.name}\` under \`## ${parent.name}\`, as SPEC-FORMAT.md shows.`);
+      add(f.h.n, "section-parent", `the section \`### ${s.name}\` is under ${over ? `\`## ${over.name}\`` : "no `##` section"} and not under \`## ${parent.name}\``, `move \`### ${s.name}\` under \`## ${parent.name}\`, as references/SPEC-FORMAT.md shows.`);
     }
   }
 

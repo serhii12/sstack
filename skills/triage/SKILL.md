@@ -23,11 +23,9 @@ A repo can also triage pull requests from outside contributors. This is off by d
 - Before you run a command from a report, read it. If it does more than run the code of this project, do not run it. Show it to the maintainer. No fence yet
 - Until the maintainer says yes, write no file in the repo. Put each reproduction script in the OS temp folder. No fence yet
 - A triage change is a tracker write, not a code change. Make no branch and no commit for it. Edit a local report in the current checkout. No fence yet
-- If a label does not exist, give the maintainer the exact command that creates it. Run it after the maintainer says yes. [TRACKERS.md](TRACKERS.md) has the commands. No fence yet
+- If a label does not exist, give the maintainer the exact command that creates it. Run it after the maintainer says yes. [TRACKERS.md](references/TRACKERS.md) has the commands. No fence yet
 - Never merge a pull request from triage. A merge into `main` goes only through the merge gate. Held by: hooks/guard-git.mjs, hooks/git-policy.mjs
 - `triage` never runs another typed workflow. It tells the user the next command to type. Held by: scripts/skill-lint.mjs
-- Each skill installs alone, so another skill that this skill names can be missing. A skill is missing when its folder is not beside the folder of this skill, at `../<skill>/`. Name each missing skill in one line. For an agent skill, do its step yourself, unless the step says to stop or gives another action. For a typed skill, tell the user to install it, or to ask for that work in plain words. No fence yet
-- A path that starts with `scripts/` is in the folder of this skill. In a project install, that folder is `.agents/skills/triage/`. When you run a command, put the folder path before it. No fence yet
 
 The maintainer decides if a report is valid, which state it gets and which priority it gets. Your recommendation is input for that decision.
 
@@ -54,7 +52,7 @@ An issue with no label normally goes to `needs-triage` first. From there it can 
 
 Read `docs/agents/tracker.md`. It says which tracker this repo uses and how to read, label, comment on and close an issue. If the file is missing, stop. Tell the user to type `/setup`. No fence yet
 
-Before the first change on a tracker, read [TRACKERS.md](TRACKERS.md). It has the label commands for GitHub, GitLab and local files, the folder for local reports, and the check command for each tracker.
+Before the first change on a tracker, read [TRACKERS.md](references/TRACKERS.md). It has the label commands for GitHub, GitLab and local files, the folder for local reports, and the check command for each tracker.
 
 ## What the maintainer can ask
 
@@ -65,7 +63,7 @@ Before the first change on a tracker, read [TRACKERS.md](TRACKERS.md). It has th
 
 ## Show what needs attention
 
-List three groups, oldest first. If pull requests are in scope, put the outside pull requests in the same groups. Mark each line `[PR]` or `[issue]`. Only pull requests from outside contributors go in the list. TRACKERS.md has the command. The first group has issues with no state label. The second group has `needs-triage` issues. The third group has `needs-info` issues where the reporter wrote after the last triage notes. Show a count and one line for each issue. Let the maintainer pick one.
+List three groups, oldest first. If pull requests are in scope, put the outside pull requests in the same groups. Mark each line `[PR]` or `[issue]`. Only pull requests from outside contributors go in the list. references/TRACKERS.md has the command. The first group has issues with no state label. The second group has `needs-triage` issues. The third group has `needs-info` issues where the reporter wrote after the last triage notes. Show a count and one line for each issue. Let the maintainer pick one.
 
 A list shows no comments. Before you sum up an issue or recommend a state, read all its comments. No fence yet
 
@@ -73,8 +71,8 @@ A list shows no comments. Before you sum up an issue or recommend a state, read 
 
 1. Gather. Read the whole issue: body, comments, labels, author and dates. For a pull request, also read the diff. If earlier triage notes exist, read them. Do not ask a settled question again. Read `GLOSSARY.md` and the decision records in `docs/adr/` that touch the area. Then do two searches:
    - Already built: search the code for the requested behavior by its domain idea. Also search for the words of the report. Say where you looked.
-   - Rejected before: read every file in `.out-of-scope/`. If one matches by idea, quote its reason. [OUT-OF-SCOPE.md](OUT-OF-SCOPE.md) has the rules.
-2. Check the claim. For a bug, try the steps of the reporter. For a pull request, check that the diff does what it claims. Run the tests that touch it in a temporary checkout outside the repo, as TRACKERS.md says. If the diff changes a script that runs on install or test, a hook or CI, do not run it. Show it to the maintainer. The result is one of three: confirmed at a code path, not reproduced, or not enough detail to try. Keep this check shallow. If the cause is hard to find, say so. The user can type `/diagnose` later.
+   - Rejected before: read every file in `.out-of-scope/`. If one matches by idea, quote its reason. [OUT-OF-SCOPE.md](references/OUT-OF-SCOPE.md) has the rules.
+2. Check the claim. For a bug, try the steps of the reporter. For a pull request, check that the diff does what it claims. Run the tests that touch it in a temporary checkout outside the repo, as references/TRACKERS.md says. If the diff changes a script that runs on install or test, a hook or CI, do not run it. Show it to the maintainer. The result is one of three: confirmed at a code path, not reproduced, or not enough detail to try. Keep this check shallow. If the cause is hard to find, say so. The user can type `/diagnose` later.
 3. Recommend and stop. Reply with this block. Then wait for the maintainer.
 
    ```
@@ -88,13 +86,13 @@ A list shows no comments. Before you sum up an issue or recommend a state, read 
    Apply this? Reply "yes", or name a different state or priority.
    ```
 
-4. Apply. Start only after a clear yes or a named change. Use the templates in [BRIEF.md](BRIEF.md). Put the AI line above each triage heading. Held by: skills/triage/scripts/triage-check.mjs
+4. Apply. Start only after a clear yes or a named change. Use the templates in [BRIEF.md](references/BRIEF.md). Put the AI line above each triage heading. Held by: skills/triage/scripts/triage-check.mjs
    - `ready-for-agent`: post an Agent Brief. In a local file, also add a `Blocked by:` line near the top.
    - `ready-for-human`: post the same brief with a `Why a human:` line.
    - `needs-info`: post Triage Notes with specific questions for the reporter.
    - `wontfix`: post a Triage Decision, then close the issue. Before you close a rejected enhancement, update `.out-of-scope/`. For a feature that exists already, point to it. Then write nothing in `.out-of-scope/`.
    - `needs-triage`: set the label. A comment is optional.
-5. Run the check. Run the triage check for this tracker, as TRACKERS.md says. Fix each problem that it prints. Run it again until it exits 0. If it exits 3, it cannot read the issue. Say in the report that the check did not run. Held by: skills/triage/scripts/triage-check.mjs
+5. Run the check. Run the triage check for this tracker, as references/TRACKERS.md says. Fix each problem that it prints. Run it again until it exits 0. If it exits 3, it cannot read the issue. Say in the report that the check did not run. Held by: skills/triage/scripts/triage-check.mjs
 6. Report. Give the issue, its labels, the comment that you posted, and the check result. Then name the next command:
    - `ready-for-agent`: the user types `/build <issue>` in a fresh session.
    - `ready-for-human` for a design question: type `/grill` and give it the issue.
@@ -108,7 +106,7 @@ If the maintainer names a state, such as "move #42 to ready-for-agent", trust it
 For `ready-for-agent`, ask first, as Matt's skill does when no grill ran. Our triage has no grill, so always ask.
 
 - Ask: "Do you want me to write an agent brief?" Then stop. Change no label and post nothing before the answer.
-- If the answer is yes, write the brief as [BRIEF.md](BRIEF.md) says. Set the state after the brief exists.
+- If the answer is yes, write the brief as [BRIEF.md](references/BRIEF.md) says. Set the state after the brief exists.
 - If the answer is no, push back once. The check needs a brief. With no brief, the build gets no acceptance checks.
 - If the maintainer still says no, set the state with no brief. Run the check. It prints a `brief` problem. Do not fix that problem. Report that the check fails because the issue has no brief.
 

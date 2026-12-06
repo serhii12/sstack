@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// adr-lint: checks architecture decision records (ADRs) against skills/domain-memory/ADR-FORMAT.md.
+// adr-lint: checks architecture decision records (ADRs) against skills/domain-memory/references/ADR-FORMAT.md.
 //
 // Rules, per ADR file (excluding 0000-template.md):
 //   file-name   file name is NNNN-short-title.md (four digits, lowercase words joined by -)

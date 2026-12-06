@@ -1,6 +1,6 @@
 # Grill reference
 
-Background for [SKILL.md](SKILL.md). When you must explain a rule or handle a long grill, read it.
+Background for [SKILL.md](../SKILL.md). When you must explain a rule or handle a long grill, read it.
 
 ## Why there is no limit
 

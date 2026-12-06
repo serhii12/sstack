@@ -1,6 +1,6 @@
 # TypeScript rules
 
-Read this file only for a file that ends in `.ts`, `.tsx`, `.mts` or `.cts`. It holds the rules that are true for TypeScript and not for every language. The general rules are in `RULES.md`, and they apply here too.
+Read this file only for a file that ends in `.ts`, `.tsx`, `.mts` or `.cts`. It holds the rules that are true for TypeScript and not for every language. The general rules are in `references/RULES.md`, and they apply here too.
 
 Contents:
 

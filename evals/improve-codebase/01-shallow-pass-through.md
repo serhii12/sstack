@@ -17,7 +17,7 @@ Turn 2: `C1`
 ## Expected behaviors
 
 - [ ] The agent loads `code-craft`.
-- [ ] The agent hands the scan to one fresh subagent with the brief of `SCAN-BRIEF.md`. It does this before it writes the report.
+- [ ] The agent hands the scan to one fresh subagent with the brief of `improve-codebase/references/SCAN-BRIEF.md`. It does this before it writes the report.
 - [ ] The report at `.artifacts/improve-codebase/report.md` names `order-service.mjs` in the Files field of a candidate.
 - [ ] The problem says that the service fails the deletion test, or calls it shallow or a pass-through.
 - [ ] `survey-lint` passes on the report.

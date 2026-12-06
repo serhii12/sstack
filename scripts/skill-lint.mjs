@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// skill-lint: checks each skill in skills/ (SKILL.md, its other .md files, agents/openai.yaml) and each eval in evals/.
+// skill-lint: checks each skill in skills/ (SKILL.md, references/ and its other .md files, agents/openai.yaml) and each eval in evals/.
 // This file is the source of the rules. Each finding names its rule and its limit, and gives a fix.
 //
 // Adapted from MIT-licensed sources (see NOTICE):
@@ -56,15 +56,15 @@ const INIT_COMMAND = "setup/scripts/init.mjs";
 // `node` or `bun [run]` executing a `.mjs` path on one line. Group 1 is the path. An option with a value must use `=`.
 // The code spans of a line are joined with a newline, so the command must not cross a newline.
 const NODE_SCRIPT_RE = /(?:^|[\s"'=(;&|])(?:node|bun(?:[ \t]+run)?)[ \t]+(?:-[\w-]+(?:=\S+)?[ \t]+)*([^\s"'`)|;&]+\.mjs)(?![\w.-])/gm;
+// The Agent Skills standard keeps the docs of a skill in `references/`. A `.md` file beside SKILL.md is a finding.
+const REFS_DIR = "references";
+// A path from the skill root in backticks, such as `references/RULES.md` or `../code-craft/references/RULES.md`.
+const ROOT_PATH_RE = /^(?:\.\.\/[\w.-]+\/)?references\/[\w.-]+(?:\/[\w.-]+)*\.(?:md|mjs|json|sh)$/;
 // Files that a skill names because they live in the user's project, not here.
 const PROJECT_FILES = new Set(["AGENTS.md", "CLAUDE.md", "GLOSSARY.md", "GLOSSARY-MAP.md", "README.md", "CONTEXT.md"]);
 
 // Built-in commands of the agent tool. A skill with one of these names would clash with the command.
 // Source: Claude Code built-in commands, checked 25 Nov 2026.
-/** The text that each SKILL.md of a skill with a `scripts/` folder holds once. */
-export const scriptRootText = (name) =>
-  `A path that starts with \`scripts/\` is in the folder of this skill. In a project install, that folder is \`.agents/skills/${name}/\`. When you run a command, put the folder path before it. No fence yet`;
-
 export const BUILT_IN_COMMANDS = ["init", "debug", "review", "code-review", "security-review", "simplify", "verify", "run", "design", "loop", "ship", "doctor"];
 
 export class LintError extends Error {}
@@ -491,7 +491,7 @@ export function lint(rootArg) {
 
     // Rule 6: text rules.
     if (lines.length > MAX_LINES) {
-      add(file, MAX_LINES + 1, "max-lines", `SKILL.md has ${lines.length} lines (limit ${MAX_LINES})`, "move long reference material to a file beside SKILL.md and link to it.");
+      add(file, MAX_LINES + 1, "max-lines", `SKILL.md has ${lines.length} lines (limit ${MAX_LINES})`, "move long reference material to a file in `references/` and link to it.");
     }
     for (const l of lines) {
       if (l.t.includes("\u2014") || l.t.includes("\u2013")) {
@@ -531,7 +531,7 @@ export function lint(rootArg) {
           const bare = span.trim();
           if (/^(?:\.{1,2}\/)?[\w.-]+(?:\/[\w.-]+)*\.(?:md|mjs|json|sh)$/.test(bare) && !PLACEHOLDER.test(bare)) {
             const prefixed = REPO_PREFIXES.some((p) => bare.startsWith(`${p}/`));
-            const sibling = bare.startsWith("./") || bare.startsWith("../") || !bare.includes("/");
+            const sibling = bare.startsWith("./") || bare.startsWith("../") || !bare.includes("/") || ROOT_PATH_RE.test(bare);
             if (!prefixed && sibling && !PROJECT_FILES.has(bare)) checkPointer(l, bare, "path");
           }
         }
@@ -544,14 +544,6 @@ export function lint(rootArg) {
       }
     }
     checkSkillPaths(file, lines, seen, folder);
-    // Rule 2c: a skill with scripts says once where `scripts/` is in a project.
-    if (pathExists(join(skillDir, "scripts"))) {
-      const want = scriptRootText(folder);
-      const at = lines.filter((l) => l.t.includes(want)).map((l) => l.n);
-      if (at.length !== 1) {
-        add(file, at[1] ?? 1, "script-root", `SKILL.md of \`${folder}\` has a scripts/ folder and says ${at.length} times where it is`, `write this line once: ${want}`);
-      }
-    }
 
     // Rule 3: Held by, model names and author artifacts.
     checkHeldBy(file, lines);
@@ -593,6 +585,9 @@ export function lint(rootArg) {
       const file = join(e.parentPath, e.name);
       if (!e.isFile() || !e.name.endsWith(".md") || file === join(skillDir, "SKILL.md") || generated(file)) continue;
       const relInSkill = relative(skillDir, file).split(sep).join("/");
+      if (!relInSkill.includes("/")) {
+        add(file, 1, "ref-layout", `reference file \`${relInSkill}\` sits beside SKILL.md, and the Agent Skills layout keeps it in \`${REFS_DIR}/\``, `run \`git mv skills/${folder}/${relInSkill} skills/${folder}/${REFS_DIR}/${relInSkill}\`. Then write \`${REFS_DIR}/${relInSkill}\` in each pointer to it.`);
+      }
       if (skillEntry && !skillEntry.text.includes(relInSkill)) {
         add(file, 1, "ref-orphan", `reference file \`${relInSkill}\` is never linked from \`skills/${folder}/SKILL.md\``, `link to \`${relInSkill}\` from \`skills/${folder}/SKILL.md\` or delete the unused file.`);
       }
@@ -616,6 +611,12 @@ export function lint(rootArg) {
       checkSkillPaths(file, lines, seen, folder);
       for (const l of lines) {
         if (l.fence) continue;
+        // A reference file names a file of a skill by its path from the skill root, not from its own folder.
+        for (const span of inlineCodeSpans(l.t)) {
+          const bare = span.trim();
+          if (!ROOT_PATH_RE.test(bare) || pathExists(join(skillDir, bare))) continue;
+          add(file, l.n, "pointer", `path \`${bare}\` points to a file that does not exist`, `write the path from the skill root, as in \`${REFS_DIR}/<file>\` or \`../<skill>/${REFS_DIR}/<file>\`, or create skills/${folder}/${bare}.`);
+        }
         for (const m of stripInlineCode(l.t).matchAll(/\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) {
           const href = m[1];
           if (/^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith("#") || href.startsWith("/")) continue;
@@ -626,7 +627,7 @@ export function lint(rootArg) {
             add(file, l.n, "pointer", `link \`${target}\` points to a file that does not exist`, `create ${relative(root, resolved)}, fix the path, or remove the link.`);
           }
           if (resolved.startsWith(skillsDir + sep) && resolved.endsWith(".md") && basename(resolved) !== "SKILL.md") {
-            add(file, l.n, "ref-chain", `reference file links to another reference file \`${target}\``, "link to reference files from `SKILL.md` only, or refer to the file name in backticks without a markdown link.");
+            add(file, l.n, "ref-chain", `reference file links to another reference file \`${target}\``, "link to reference files from `SKILL.md` only, or name the file in backticks by its path from the skill root, such as `references/OTHER.md`.");
           }
         }
       }

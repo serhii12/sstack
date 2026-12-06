@@ -12,8 +12,6 @@ description: Reviews code changes in this repo on two separate axes, Standards a
 - Report the Standards and Spec findings apart. Never merge or re-rank them.
 - Write the findings to `.artifacts/<task>/review.md` with a status on each.
 No fence yet
-- Each skill installs alone, so another skill that this skill names can be missing. A skill is missing when its folder is not beside the folder of this skill, at `../<skill>/`. Name each missing skill in one line. For an agent skill, do its step yourself, unless the step says to stop or gives another action. For a typed skill, tell the user to install it, or to ask for that work in plain words. No fence yet
-- A path that starts with `scripts/` is in the folder of this skill. In a project install, that folder is `.agents/skills/peer-review/`. When you run a command, put the folder path before it. No fence yet
 
 Review the whole change along two axes. The "Standards" axis asks whether the change follows how this repo writes code. The "Spec" axis asks whether the change does what the spec or ticket asked, at the test boundaries that the team agreed. Each axis is a separate reviewer that has not seen your reasoning. At the end, write the findings to a file. Then a later gate can check that nothing is left open.
 
@@ -35,7 +33,7 @@ No fence yet
 
 ## 2. Find the sources
 
-- For Standards, read `AGENTS.md`, `CLAUDE.md`, CONTRIBUTING.md, CODING_STANDARDS.md, `GLOSSARY.md`, accepted decision records and any other file that says how to write code. If no file documents a standard, the Standards reviewer uses the baseline in [SMELLS.md](SMELLS.md). A documented repo rule always overrides the baseline. Also load the agent skill `code-craft`. Give the Standards reviewer `../code-craft/RULES.md`. If the diff has a file that ends in `.ts`, `.tsx`, `.mts` or `.cts`, also give it `../code-craft/TYPESCRIPT.md`. If `code-craft` is missing, write `none` on the `Code rules:` line of the brief.
+- For Standards, read `AGENTS.md`, `CLAUDE.md`, CONTRIBUTING.md, CODING_STANDARDS.md, `GLOSSARY.md`, accepted decision records and any other file that says how to write code. If no file documents a standard, the Standards reviewer uses the baseline in [SMELLS.md](references/SMELLS.md). A documented repo rule always overrides the baseline. Also load the agent skill `code-craft`. Give the Standards reviewer `../code-craft/references/RULES.md`. If the diff has a file that ends in `.ts`, `.tsx`, `.mts` or `.cts`, also give it `../code-craft/references/TYPESCRIPT.md`. If `code-craft` is missing, write `none` on the `Code rules:` line of the brief.
 - For Spec, use the spec or ticket that the user named. If the user named none, look in `.artifacts/<task>/`. Then look for an issue number in the commit messages. Then look for a file under `docs/`, `specs/` or `.scratch/` that matches the branch. If you find nothing, ask. If the user says there is no spec, skip the Spec reviewer and record "no spec available". Do not write requirements from the code.
 - For agreed test boundaries, take them from the spec or ticket. If none are written, say "none agreed".
 
@@ -44,7 +42,7 @@ No fence yet
 
 ## 3. Run the two reviewers
 
-In one step, start two subagents with fresh context, in the foreground. Then they run in parallel. Use the briefs in [BRIEFS.md](BRIEFS.md). Pass the review-range command (with its `--base`), the source files and the text of the spec. Do not pass your own summary of the change or your reason for the change.
+In one step, start two subagents with fresh context, in the foreground. Then they run in parallel. Use the briefs in [BRIEFS.md](references/BRIEFS.md). Pass the review-range command (with its `--base`), the source files and the text of the spec. Do not pass your own summary of the change or your reason for the change.
 
 Every brief gives the reviewer four orders. The reviewer reads only. It never loads a skill. It never starts another review. It never starts a subagent. This guard matters. A user of the source skill reported reviewers that started more reviews, up to more than 50 agents.
 No fence yet
