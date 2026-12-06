@@ -27,6 +27,8 @@
       "Edit(/.claude/hooks/**)",
       "Edit(/.githooks/**)",
       "Edit(/.stack/**)",
+      "Edit(/.agents/skills/setup/assets/**)",
+      "Edit(/.agents/skills/setup/scripts/**)",
       "Edit(/.git/hooks/**)",
       "Edit(/.git/config)"
     ]

@@ -41,6 +41,16 @@ test("this repo: the setup skill holds the installer, the guard and the template
   }
 });
 
+// npx github:<owner>/sstack <target> runs the "bin" of package.json. The skill copy runs as node .agents/skills/setup/scripts/init.mjs.
+test("this repo: package.json names the installer as its bin, and the installer and its copy are executable", () => {
+  const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
+  assert.deepEqual(pkg.bin, { sstack: "scripts/install.mjs" });
+  for (const rel of ["scripts/install.mjs", "skills/setup/scripts/init.mjs"]) {
+    assert.ok(statSync(join(ROOT, rel)).mode & 0o100, `${rel} is not executable. Fix: chmod +x scripts/install.mjs, then run bun run gen:assets.`);
+    assert.match(readFileSync(join(ROOT, rel), "utf8"), /^#!\/usr\/bin\/env node\n/, rel);
+  }
+});
+
 test("write makes the copies and keeps the mode, then check finds nothing", () =>
   withRoot((root) => {
     assert.equal(check(root).length, 4);
