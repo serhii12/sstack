@@ -291,6 +291,15 @@ describe("guard-git: protected paths are judged by what the command does to them
     assert.equal(result.stderr, "");
   });
 
+  it("blocks a write to the guard copy in the setup skill and a run of the installer, and lets another skill script run", () => {
+    assertBlocked(bash("rm .claude/skills/setup/assets/hooks/guard-git.mjs", process.cwd()), /\.agents\/skills\/setup\/assets/u);
+    assertBlocked(bash("echo x > .agents/skills/setup/scripts/init.mjs", process.cwd()), /protected-path|\.agents\/skills\/setup\/scripts/u);
+    const install = bash("node .agents/skills/setup/scripts/init.mjs --update .", process.cwd());
+    assertBlocked(install, /installer of the stack[\s\S]*Fix: Ask the user to run the command in a terminal\./u);
+    const lint = bash("node .agents/skills/spec/scripts/spec-lint.mjs spec.md", process.cwd());
+    assert.equal(lint.status, 0, lint.stderr);
+  });
+
   it("lets a read of .git/config through, and blocks a write to it", () => {
     assert.equal(bash("cat .git/config", process.cwd()).status, 0);
     assertBlocked(bash("echo x >> .git/config", process.cwd()), /protected-path|\.git\/config/u);

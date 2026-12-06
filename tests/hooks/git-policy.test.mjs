@@ -608,6 +608,18 @@ describe("git-policy: forge CLI merge gate and prototype protection", () => {
     assert.equal(check("glab mr --repo acme/app merge 4").rule, "merge-gate");
   });
 
+  it("names the land skill and the path of its script from the skill root in the fix", () => {
+    for (const [command, script] of [
+      ["gh pr merge 12 --squash", /the merge gate of the land skill: node scripts\/land-check\.mjs --merge <pr>, from the folder of that skill\.$/u],
+      ["gh api -X PUT repos/acme/app/pulls/7/merge", /the merge gate of the land skill: node scripts\/land-check\.mjs --merge <pr>, from the folder of that skill\.$/u],
+      ["gh event listen", /with the land skill: node scripts\/land-wait\.mjs --pr <n>, from the folder of that skill\.$/u],
+    ]) {
+      const fix = check(command).fix;
+      assert.match(fix, script, command);
+      assert.doesNotMatch(fix, /\.(?:agents|claude)\/skills/u, command);
+    }
+  });
+
   it("blocks the other names of the same actions", () => {
     assert.equal(check("glab mr accept 4").rule, "merge-gate");
     assert.equal(check("gh pr new --head prototype/pricing --title x").rule, "prototype-merge");

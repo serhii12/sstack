@@ -286,11 +286,11 @@ test("installed: the installer copies the lint, and it runs from the project roo
   try {
     mkdirSync(join(target, ".git"));
     install({ target, log: () => {} });
-    const installed = join(target, ".claude", "skills", "spec", "scripts", "spec-lint.mjs");
+    const installed = join(target, ".agents", "skills", "spec", "scripts", "spec-lint.mjs");
     assert.ok(existsSync(installed), "the installer did not copy spec-lint.mjs");
     mkdirSync(join(target, ".scratch", "report"), { recursive: true });
     writeFileSync(join(target, ".scratch", "report", "spec.md"), text("invalid-status-ready.md"));
-    const r = spawnSync(process.execPath, [".claude/skills/spec/scripts/spec-lint.mjs", ".scratch/report/spec.md"], { cwd: target, encoding: "utf8" });
+    const r = spawnSync(process.execPath, [".agents/skills/spec/scripts/spec-lint.mjs", ".scratch/report/spec.md"], { cwd: target, encoding: "utf8" });
     assert.equal(r.status, 1, r.stderr);
     assert.match(r.stdout, /^\.scratch\/report\/spec\.md:3 {2}status /m);
   } finally {

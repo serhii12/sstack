@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // style-lint: checks the writing rules in skills/**/*.md, templates/**/*.md,
-// evals/**/*.md, docs/**/*.md, README.md and AGENTS.md.
+// evals/**/*.md, docs/**/*.md, README.md and AGENTS.md. It does not read skills/*/assets/,
+// because the files there are copies of files that it reads in templates/.
 // RULES and BASIS below list each rule that it checks. AGENTS.md has the writing rules that it cannot check.
 //
 // Each rule has a basis, printed with every finding:
@@ -21,7 +22,7 @@
 // Exit 0 clean (or only warnings within --max-warn), 1 errors or too many warnings, 2 usage error.
 
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
-import { join, relative, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const MAX_INSTRUCTION_WORDS = 20;
@@ -603,19 +604,23 @@ export function checkText(text, path = "file.md") {
 
 // ---------- repo walk ----------
 
-function walkMd(dir, out) {
+function walkMd(dir, out, skip = () => false) {
   if (!existsSync(dir)) return;
   for (const e of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
     if (e.name.startsWith(".") || e.name === "node_modules") continue;
     const p = join(dir, e.name);
-    if (e.isDirectory()) walkMd(p, out);
-    else if (e.isFile() && e.name.endsWith(".md")) out.push(p);
+    if (e.isDirectory()) {
+      if (!skip(p)) walkMd(p, out, skip);
+    } else if (e.isFile() && e.name.endsWith(".md")) out.push(p);
   }
 }
 
 export function listFiles(root) {
   const files = [];
-  walkMd(join(root, "skills"), files);
+  // skills/<name>/assets/ holds files that a skill copies into a project, such as the copy of templates/.
+  // Their sources are checked where they are.
+  const skillsDir = join(root, "skills");
+  walkMd(skillsDir, files, (p) => basename(p) === "assets" && dirname(dirname(p)) === skillsDir);
   walkMd(join(root, "templates"), files);
   walkMd(join(root, "evals"), files);
   walkMd(join(root, "docs"), files);
@@ -633,7 +638,7 @@ export function lintStyle(rootArg) {
   if (!existsSync(root) || !statSync(root).isDirectory()) throw new StyleLintError(`no directory at ${root}. Fix: pass the path of an existing folder, or run from the repo root.`);
   const files = listFiles(root);
   if (files.length === 0) {
-    throw new StyleLintError(`no markdown files found under ${root} (checked skills/, templates/, evals/, docs/, README.md, CONVENTIONS.md, AGENTS.md). Fix: pass the repo root directory or add markdown files to check.`);
+    throw new StyleLintError(`no markdown files found under ${root} (checked skills/ without skills/*/assets/, templates/, evals/, docs/, README.md, AGENTS.md). Fix: pass the repo root directory or add markdown files to check.`);
   }
   const findings = [];
   let escapes = 0;

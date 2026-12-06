@@ -147,7 +147,7 @@ test("lockfiles are left out", () => {
 test("agent tooling, work notes and dependency folders are left out", () => {
   withRepo((dir) => {
     commit(dir, {
-      ".claude/skills/x/SKILL.md": "1", ".githooks/pre-commit": "1", ".stack/check": "1", ".artifacts/t/review.md": "1",
+      ".claude/skills/x/SKILL.md": "1", ".agents/skills/x/SKILL.md": "1", ".githooks/pre-commit": "1", ".stack/check": "1", ".artifacts/t/review.md": "1",
       ".scratch/f/spec.md": "1", "node_modules/a/index.js": "1", "pkg/node_modules/b/index.js": "1", "src/a.mjs": "1",
       "docs/claude-notes.md": "1",
     });

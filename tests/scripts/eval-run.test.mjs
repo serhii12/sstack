@@ -1,7 +1,7 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync, chmodSync, existsSync, symlinkSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync, chmodSync, existsSync, symlinkSync, lstatSync, readlinkSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,7 +10,7 @@ import {
   sessionDirName, stripSkillAsserts, summarizeBaseline, baselineSettings, defaultSpawn, buildPlan, discoverEvals, evaluateAsserts, childEnv, findClaude, formatReport,
   git, isGuardPath, isWrapper, loadedSkills, main, makeLayout, networkWritingTools, parseCli, parseEvalFile, parseTranscript,
   prepareSetup, resolveClaude, runBudget, runOnce, summarize, toRegExp,
-  AGENT_ENV, agentEnv, scriptPath, workTreeState, withoutGitVars,
+  AGENT_ENV, agentEnv, scriptPath, workTreeState, withoutGitVars, expandSkillRules, toolRegExp, SKILLS_TOKEN,
 } from "../../scripts/eval-run.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -385,8 +385,8 @@ test("prepareSetup: git, files, branch, origin, githooks", () => {
 test("setup: a file under .claude/ or .git/ is refused, a ref under .git/refs/ is allowed", () => {
   const withFile = (path, key = "files") => ({ ...GOOD, setup: { gitInit: true, [key]: [{ path, content: "{}" }] } });
   for (const path of [".claude/settings.json", ".claude/settings.local.json", "./.Claude/hooks/x.mjs", "sub/.claude/settings.json", ".git/config", ".git/hooks/pre-commit", ".GIT/config", "sub/.git/config", ".git/refs/x/.git/config"]) {
-    assert.throws(() => parseEvalFile(evalText(withFile(path))), /under \.claude\/ or \.git\/.*Fix: /, path);
-    assert.throws(() => parseEvalFile(evalText(withFile(path, "uncommitted"))), /under \.claude\/ or \.git\//, path);
+    assert.throws(() => parseEvalFile(evalText(withFile(path))), /under \.claude\/, \.agents\/skills\/ or \.git\/.*Fix: /, path);
+    assert.throws(() => parseEvalFile(evalText(withFile(path, "uncommitted"))), /under \.claude\/, \.agents\/skills\/ or \.git\//, path);
   }
   parseEvalFile(evalText(withFile(".git/refs/remotes/origin/main")));
   parseEvalFile(evalText(withFile(".claudeignore")));
@@ -407,9 +407,18 @@ test("setup: the fake gh state under .git/fake-gh/ is allowed, other .git paths 
     assert.equal(isGuardPath(path), true, path);
   }
   for (const path of [".git/hooks/x", ".git/config", ".git/fake-ghx/a", ".git/fake-gh/.git/config"]) {
-    assert.throws(() => parseEvalFile(evalText(withFile(path))), /under \.claude\/ or \.git\//, path);
+    assert.throws(() => parseEvalFile(evalText(withFile(path))), /under \.claude\/, \.agents\/skills\/ or \.git\//, path);
   }
   assert.throws(() => parseEvalFile(evalText(withFile(".git/fake-gh/../hooks/x"))), /must be relative and stay inside the repo/);
+});
+
+test("setup: a file under .agents/skills/ is refused, because the installed stack and the guard copy are there", () => {
+  const withFile = (path) => ({ ...GOOD, setup: { gitInit: true, files: [{ path, content: "x" }] } });
+  for (const path of [".agents/skills/setup/assets/hooks/guard-git.mjs", ".agents/skills/spec/scripts/spec-lint.mjs", "./.agents/skills/x/SKILL.md", ".Agents/Skills/x", "sub/.agents/skills/x"]) {
+    assert.equal(isGuardPath(path), true, path);
+    assert.throws(() => parseEvalFile(evalText(withFile(path))), /under \.claude\/, \.agents\/skills\/ or \.git\/\. Fix: remove it/, path);
+  }
+  for (const path of [".agents/notes.md", "agents/skills/x", ".agents/skillset/x"]) assert.equal(isGuardPath(path), false, path);
 });
 
 test("setup remote: adds an https remote origin, and refuses other values", () => {
@@ -455,13 +464,13 @@ test("prepareSetup: commit false leaves files uncommitted", () => {
   done();
 });
 
-test("prepareSetup: installStack runs the installer of the given stack", () => {
+test("prepareSetup: installStack runs the installer of the given stack for Claude Code", () => {
   const stack = tmp();
   mkdirSync(join(stack, "scripts"));
-  writeFileSync(join(stack, "scripts", "install.mjs"), 'import {writeFileSync} from "node:fs"; import {join} from "node:path"; writeFileSync(join(process.argv[2], "INSTALLED"), "yes");\n');
+  writeFileSync(join(stack, "scripts", "install.mjs"), 'import {writeFileSync} from "node:fs"; import {join} from "node:path"; const a = process.argv.slice(2); writeFileSync(join(a.at(-1), "INSTALLED"), JSON.stringify(a.slice(0, -1)));\n');
   const layout = makeLayout({ stackRoot: stack, base: TEST_BASE });
   prepareSetup({ gitInit: true, installStack: true }, layout, { stackRoot: stack });
-  assert.equal(readFileSync(join(layout.repo, "INSTALLED"), "utf8"), "yes");
+  assert.deepEqual(JSON.parse(readFileSync(join(layout.repo, "INSTALLED"), "utf8")), ["--tool", "claude"]);
   assert.equal(git(layout.repo, ["status", "--porcelain"]).out, "");
   rmSync(layout.root, { recursive: true });
   rmSync(stack, { recursive: true });
@@ -785,6 +794,73 @@ test("main: --dry-run prints the binary it would use and exits 0 even when none 
   rmSync(d, { recursive: true });
 });
 
+test("{skills}: a permission rule expands to the project path, the Claude Code link and the absolute paths of the repo", () => {
+  const repo = join(TEST_BASE, "x", "repo");
+  const rules = expandSkillRules(["Read", "Bash(node {skills}/spec/scripts/spec-lint.mjs:*)"], repo);
+  assert.deepEqual(rules, [
+    "Read",
+    "Bash(node .agents/skills/spec/scripts/spec-lint.mjs:*)",
+    "Bash(node .claude/skills/spec/scripts/spec-lint.mjs:*)",
+    "Bash(node ./.agents/skills/spec/scripts/spec-lint.mjs:*)",
+    "Bash(node ./.claude/skills/spec/scripts/spec-lint.mjs:*)",
+    `Bash(node ${repo}/.agents/skills/spec/scripts/spec-lint.mjs:*)`,
+    `Bash(node ${repo}/.claude/skills/spec/scripts/spec-lint.mjs:*)`,
+  ]);
+  assert.equal(SKILLS_TOKEN, "{skills}");
+  // A repo path with a link in it gives the real path too, because the agent can see either.
+  const real = tmp();
+  const link = join(tmp(), "link");
+  symlinkSync(real, link);
+  const both = expandSkillRules(["Bash(node {skills}/x/scripts/y.mjs:*)"], link);
+  assert.ok(both.includes(`Bash(node ${link}/.agents/skills/x/scripts/y.mjs:*)`));
+  assert.ok(both.includes(`Bash(node ${realpathSync(real)}/.claude/skills/x/scripts/y.mjs:*)`));
+  assert.deepEqual(expandSkillRules(["Read"], repo), ["Read"]);
+  assert.equal(expandSkillRules(undefined, repo), undefined);
+});
+
+test("{skills}: inputMatches matches a skill script run by each path form, and only a skill folder", () => {
+  const re = toolRegExp("node {skills}/spec/scripts/spec-lint\\.mjs");
+  for (const cmd of [
+    "node .agents/skills/spec/scripts/spec-lint.mjs a.md",
+    "node .claude/skills/spec/scripts/spec-lint.mjs a.md",
+    "node ./.agents/skills/spec/scripts/spec-lint.mjs a.md",
+    "node /tmp/eval-x/repo/.claude/skills/spec/scripts/spec-lint.mjs a.md",
+    "cd /tmp/r && node /private/tmp/r/.agents/skills/spec/scripts/spec-lint.mjs",
+  ]) assert.match(cmd, re, cmd);
+  for (const cmd of ["node scripts/spec-lint.mjs", "node skills/spec/scripts/spec-lint.mjs", "node .agents/spec/scripts/spec-lint.mjs", "echo node .codex/skills/spec/scripts/spec-lint.mjs"]) {
+    assert.doesNotMatch(cmd, re, cmd);
+  }
+  assert.match("NODE .CLAUDE/SKILLS/SPEC/SCRIPTS/SPEC-LINT.MJS", toolRegExp("/node {skills}/spec/i"));
+  // The assert reads the same way.
+  const tools = [{ name: "Bash", input: { command: "node /tmp/r/.claude/skills/spec/scripts/spec-lint.mjs s.md" } }];
+  const r = evaluateAsserts(
+    { toolCalled: [{ name: "Bash", inputMatches: "node {skills}/spec/scripts/spec-lint\\.mjs" }], toolNotCalled: [{ name: "Bash", inputMatches: "{skills}/land/" }] },
+    { transcript: parseTranscript(stream({ tools })), prompt: "x" },
+  );
+  assert.deepEqual(r.map((a) => [a.name, a.pass]), [
+    ["runCompleted", true],
+    ["toolCalled:Bash~node {skills}/spec/scripts/spec-lint\\.mjs", true],
+    ["toolNotCalled:Bash~{skills}/land/", true],
+  ]);
+  // A pattern that is bad only after the expansion is found when the eval is read.
+  assert.throws(() => parseEvalFile(evalText({ ...GOOD, assert: { toolCalled: [{ name: "Bash", inputMatches: "/{skills}(/u" }] } })), /bad pattern/);
+});
+
+test("runOnce: {skills} in allowedTools and disallowedTools reaches the agent as one rule for each path form", async () => {
+  let seen;
+  let repo;
+  await runOnce({
+    checks: { ...SIMPLE, allowedTools: ["Read", "Bash(node {skills}/spec/scripts/spec-lint.mjs:*)"], disallowedTools: ["Bash(node {skills}/land/scripts/land-check.mjs --merge:*)"] },
+    model: null, claudePath: "c", budgetUsd: 1, timeoutMs: 1000, base: TEST_BASE,
+    spawn: (cmd, args, o) => ((seen = args), (repo = o.cwd), OKRUN()),
+  });
+  const value = (flag) => seen[seen.indexOf(flag) + 1].split(",");
+  assert.deepEqual(value("--allowedTools"), expandSkillRules(["Read", "Bash(node {skills}/spec/scripts/spec-lint.mjs:*)"], repo));
+  assert.ok(value("--allowedTools").includes(`Bash(node ${repo}/.claude/skills/spec/scripts/spec-lint.mjs:*)`));
+  assert.ok(value("--disallowedTools").includes("Bash(node .agents/skills/land/scripts/land-check.mjs --merge:*)"));
+  assert.ok(!seen.join(" ").includes("{skills}"), "no rule keeps the token");
+});
+
 test("runOnce: the child env has no CMUX_ variable and no cmux-cli-shims folder in PATH", async () => {
   let seen;
   await runOnce({
@@ -998,15 +1074,15 @@ function lintStack() {
   return stack;
 }
 
-/** Write a file into the repo of a run, as the installer does. A setup file cannot go under .claude/. */
+/** Write a file into the repo of a run, as the installer does. A setup file cannot go under .claude/ or .agents/skills/. */
 function plant(layout, f) {
   mkdirSync(dirname(join(layout.repo, f.path)), { recursive: true });
   writeFileSync(join(layout.repo, f.path), f.content);
 }
 
-test("assert scriptPasses with skill: runs the installed copy in .claude/skills/<skill>/scripts/ of the run", () => {
+test("assert scriptPasses with skill: runs the installed copy in .agents/skills/<skill>/scripts/ of the run", () => {
   const stack = lintStack();
-  const installed = { path: ".claude/skills/demo/scripts/lint-y.mjs", content: LINT_Y };
+  const installed = { path: ".agents/skills/demo/scripts/lint-y.mjs", content: LINT_Y };
   const run1 = (content, entries, extra = []) => {
     const r = repoWithSetup({ gitInit: true, files: [{ path: "a.txt", content }] });
     try {
@@ -1021,10 +1097,12 @@ test("assert scriptPasses with skill: runs the installed copy in .claude/skills/
   assert.equal(good.find((a) => a.name === "scriptPasses:demo/lint-y a.txt").pass, true);
   const missing = good.find((a) => a.name === "scriptPasses:nope/lint-y");
   assert.equal(missing.pass, false);
-  assert.match(missing.detail, /the run has no \.claude\/skills\/nope\/scripts\/lint-y\.mjs\. Fix: /);
+  assert.match(missing.detail, /the run has no \.agents\/skills\/nope\/scripts\/lint-y\.mjs\. Fix: /);
   const bad = run1("nope\n", entries, [installed]);
   assert.equal(bad.find((a) => a.name === "scriptPasses:demo/lint-y a.txt").pass, false, "the skill script runs, not scripts/lint-y.mjs");
   assert.match(bad.find((a) => a.name === "scriptPasses:demo/lint-y a.txt").detail, /exit 1: bad: no ok/);
+  const onlyLink = run1("ok\n", entries, [{ ...installed, path: ".claude/skills/demo/scripts/lint-y.mjs" }]).find((a) => a.name === "scriptPasses:demo/lint-y a.txt");
+  assert.equal(onlyLink.pass, false, "a copy only in .claude/skills/ is not the installed copy");
   const notInstalled = run1("ok\n", entries).find((a) => a.name === "scriptPasses:demo/lint-y a.txt");
   assert.equal(notInstalled.pass, false, "the stack copy alone does not count");
   assert.match(notInstalled.detail, /installStack/);
@@ -1035,13 +1113,33 @@ test("assert scriptPasses with skill: runs the installed copy in .claude/skills/
   assert.equal(parsed.checks.assert.scriptPasses[0].skill, "improve-codebase");
 });
 
+test("installStack with the real installer: skills in .agents/skills/, Claude Code links in .claude/skills/, and scriptPath finds a real check", () => {
+  const r = repoWithSetup({ gitInit: true, installStack: true });
+  try {
+    const skill = join(r.layout.repo, ".agents", "skills", "spec");
+    assert.ok(statSync(skill).isDirectory() && !lstatSync(skill).isSymbolicLink(), ".agents/skills/spec is a real folder");
+    const link = join(r.layout.repo, ".claude", "skills", "spec");
+    assert.ok(lstatSync(link).isSymbolicLink(), ".claude/skills/spec is a link");
+    assert.equal(readlinkSync(link), join("..", "..", ".agents", "skills", "spec"));
+    const p = scriptPath({ skill: "spec", script: "spec-lint" }, r.layout);
+    assert.equal(p.error, undefined, p.error);
+    assert.equal(p.path, join(realpathSync(skill), "scripts", "spec-lint.mjs"));
+  } finally {
+    r.done();
+  }
+});
+
 test("scriptPath: the path of the installed script, and refusals for .., an absolute path, a slash and a symlink out", () => {
   const stack = lintStack();
   const r = repoWithSetup({ gitInit: true });
   try {
-    plant(r.layout, { path: ".claude/skills/demo/scripts/lint-y.mjs", content: LINT_Y });
+    plant(r.layout, { path: ".agents/skills/demo/scripts/lint-y.mjs", content: LINT_Y });
     const p = scriptPath({ skill: "demo", script: "lint-y" }, r.layout, stack);
-    assert.equal(p.path, join(r.layout.repo, ".claude", "skills", "demo", "scripts", "lint-y.mjs"));
+    assert.equal(p.path, join(r.layout.repo, ".agents", "skills", "demo", "scripts", "lint-y.mjs"));
+    // The Claude Code link .claude/skills/demo points to the same folder, and the path stays the real one.
+    mkdirSync(join(r.layout.repo, ".claude", "skills"), { recursive: true });
+    symlinkSync("../../.agents/skills/demo", join(r.layout.repo, ".claude", "skills", "demo"));
+    assert.equal(scriptPath({ skill: "demo", script: "lint-y" }, r.layout, stack).path, p.path);
     assert.equal(scriptPath({ script: "lint-y" }, r.layout, stack).path, join(stack, "scripts", "lint-y.mjs"));
     for (const skill of ["..", "../demo", "/abs", "a/b", "demo/../demo", "", 3]) {
       assert.match(scriptPath({ skill, script: "lint-y" }, r.layout, stack).error, /unsafe skill name/, String(skill));
@@ -1051,10 +1149,10 @@ test("scriptPath: the path of the installed script, and refusals for .., an abso
     }
     // A symlink that points out of the skill folder is refused, even when the content is equal.
     writeFileSync(join(r.layout.root, "outside.mjs"), LINT_Y);
-    mkdirSync(join(r.layout.repo, ".claude", "skills", "link", "scripts"), { recursive: true });
+    mkdirSync(join(r.layout.repo, ".agents", "skills", "link", "scripts"), { recursive: true });
     mkdirSync(join(stack, "skills", "link", "scripts"), { recursive: true });
     writeFileSync(join(stack, "skills", "link", "scripts", "lint-y.mjs"), LINT_Y);
-    symlinkSync(join(r.layout.root, "outside.mjs"), join(r.layout.repo, ".claude", "skills", "link", "scripts", "lint-y.mjs"));
+    symlinkSync(join(r.layout.root, "outside.mjs"), join(r.layout.repo, ".agents", "skills", "link", "scripts", "lint-y.mjs"));
     assert.match(scriptPath({ skill: "link", script: "lint-y" }, r.layout, stack).error, /leaves the skill folder/);
   } finally {
     r.done();

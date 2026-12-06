@@ -276,12 +276,12 @@ test("installed: the installer copies the lint, and it runs from the project roo
   try {
     mkdirSync(join(target, ".git"));
     install({ target, log: () => {} });
-    const installed = join(target, ".claude", "skills", "tickets", "scripts", "tickets-lint.mjs");
+    const installed = join(target, ".agents", "skills", "tickets", "scripts", "tickets-lint.mjs");
     assert.ok(existsSync(installed), "the installer did not copy tickets-lint.mjs");
     mkdirSync(join(target, T), { recursive: true });
     writeFileSync(join(target, T, "01-login-form.md"), ticket());
     writeFileSync(join(target, T, "02-bad.md"), ticket({ blockedBy: "Blocked by: 09-missing.md" }));
-    const r = spawnSync(process.execPath, [".claude/skills/tickets/scripts/tickets-lint.mjs"], { cwd: target, encoding: "utf8" });
+    const r = spawnSync(process.execPath, [".agents/skills/tickets/scripts/tickets-lint.mjs"], { cwd: target, encoding: "utf8" });
     assert.equal(r.status, 1, r.stderr);
     assert.match(r.stdout, /^\.scratch\/login\/tickets\/02-bad\.md:3 {2}blocked-by /m);
     assert.match(r.stdout, /2 ticket file\(s\) checked, 1 problem\(s\)\./);

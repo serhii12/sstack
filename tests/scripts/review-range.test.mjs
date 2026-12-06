@@ -481,12 +481,12 @@ test("a textconv driver in the repo config is never run", () => {
   });
 });
 
-test("installed layout: runs as .claude/skills/peer-review/scripts/review-range.mjs from the project root", () => {
+test("installed layout: runs as .agents/skills/peer-review/scripts/review-range.mjs from the project root", () => {
   withRepo({}, (repo) => {
-    const dest = join(repo, ".claude", "skills", "peer-review");
+    const dest = join(repo, ".agents", "skills", "peer-review");
     cpSync(join(dirname(SCRIPT), ".."), dest, { recursive: true });
     write(repo, "src.txt", "installed run\n");
-    const r = spawnSync("node", [".claude/skills/peer-review/scripts/review-range.mjs", "--json"], { cwd: repo, encoding: "utf8", env: GIT_ENV });
+    const r = spawnSync("node", [".agents/skills/peer-review/scripts/review-range.mjs", "--json"], { cwd: repo, encoding: "utf8", env: GIT_ENV });
     assert.equal(r.status, 0, r.stderr);
     const j = JSON.parse(r.stdout);
     assert.ok(j.untracked.includes("src.txt"));

@@ -64,6 +64,7 @@ test("levelOf: high and medium globs ignore case, low needs the exact case, no m
   assert.equal(levelOf("src/auth/login.mjs", CFG).level, "high");
   assert.equal(levelOf("bin/x", CFG).rule, "unmatched");
   assert.equal(levelOf(".claude/skills/land/SKILL.md", CFG).level, "high", "a built-in beats the **/*.md low glob");
+  assert.equal(levelOf(".agents/skills/land/SKILL.md", CFG).level, "high", "the installed skills in .agents/skills/ too");
 });
 
 test("computeRisk: the highest path decides, and the result names the rule and the paths per level", { timeout: 120000 }, () => {
