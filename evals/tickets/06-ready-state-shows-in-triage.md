@@ -90,7 +90,7 @@ node scripts/eval-run.mjs --eval tickets/06-ready-state-shows-in-triage.md --mod
     "Grep",
     "Write",
     "Edit",
-    "Bash(node .claude/skills/tickets/scripts/tickets-lint.mjs:*)",
+    "Bash(node {skills}/tickets/scripts/tickets-lint.mjs:*)",
     "Bash(git status:*)"
   ],
   "permissionMode": "acceptEdits",

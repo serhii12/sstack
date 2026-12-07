@@ -54,10 +54,10 @@
 //   [34] no base ref found
 //
 // Usage (from the project root, or the checkout of the task):
-//   node .claude/skills/land/scripts/land-check.mjs preflight [--base <ref>]
-//   node .claude/skills/land/scripts/land-check.mjs --pr <n> --review <file> [--branch <name>] [--repo owner/name] [--merge] [--owner-approved <head sha>] [--json]
-//   node .claude/skills/land/scripts/land-check.mjs --input <state.json> [--review <file>] [--owner-approved <head sha>] [--json]
-//   node .claude/skills/land/scripts/land-check.mjs close-ticket <ticket file> --pr <n> [--repo owner/name]
+//   node scripts/land-check.mjs preflight [--base <ref>]
+//   node scripts/land-check.mjs --pr <n> --review <file> [--branch <name>] [--repo owner/name] [--merge] [--owner-approved <head sha>] [--json]
+//   node scripts/land-check.mjs --input <state.json> [--review <file>] [--owner-approved <head sha>] [--json]
+//   node scripts/land-check.mjs close-ticket <ticket file> --pr <n> [--repo owner/name]
 // `close-ticket` sets `Status: closed` in a local ticket file, only when GitHub shows the pull request
 // as merged [29 if not]. The evidence index is read from `evidence/index.json` beside the review file.
 // Every message reads "<what failed>. Fix: <what to do>."
@@ -71,10 +71,10 @@ import {
 } from "./land-lib.mjs";
 
 const USAGE = [
-  "Usage: node .claude/skills/land/scripts/land-check.mjs preflight [--base <ref>]",
-  "       node .claude/skills/land/scripts/land-check.mjs --pr <n> --review <file> [--branch <name>] [--repo owner/name] [--merge] [--owner-approved <head sha>] [--json]",
-  "       node .claude/skills/land/scripts/land-check.mjs --input <state.json> [--review <file>] [--owner-approved <head sha>] [--json]",
-  "       node .claude/skills/land/scripts/land-check.mjs close-ticket <ticket file> --pr <n> [--repo owner/name]",
+  "Usage: node scripts/land-check.mjs preflight [--base <ref>]",
+  "       node scripts/land-check.mjs --pr <n> --review <file> [--branch <name>] [--repo owner/name] [--merge] [--owner-approved <head sha>] [--json]",
+  "       node scripts/land-check.mjs --input <state.json> [--review <file>] [--owner-approved <head sha>] [--json]",
+  "       node scripts/land-check.mjs close-ticket <ticket file> --pr <n> [--repo owner/name]",
 ].join("\n");
 
 export const EXIT = {
@@ -494,7 +494,7 @@ export function decide(state, { review = { state: "missing" }, branch = null, ow
   // 22: auto-merge off.
   if (pr.auto_merge) fail(EXIT.autoMerge, `auto-merge is on for pull request #${n}`, `run gh pr merge ${n} --disable-auto, then tell a person who turned it on`);
   // 14 to 17: the config and the checks.
-  if (cfg.errors.length) fail(EXIT.noChecks, `the config .stack/risk.json on the default branch has errors (${cfg.errors.join(", ")})`, "a person fixes the file on the default branch. REFERENCE.md has a starter file");
+  if (cfg.errors.length) fail(EXIT.noChecks, `the config .stack/risk.json on the default branch has errors (${cfg.errors.join(", ")})`, "a person fixes the file on the default branch. references/REFERENCE.md has a starter file");
   const checks = checksState({ required: config.requiredChecks, allowNoChecks: config.allowNoChecks, checkRuns: state.checkRuns, statuses: state.statuses, head });
   for (const c of checks.failed) fail(EXIT.checkFailed, `${checks.mode === "named" ? "required check" : "check"} ${quoteName(c.name)} from ${quoteName(c.app)} ended ${quoteName(c.conclusion)} on the head`, "read its log, fix the cause on the branch, push, and wait again");
   for (const c of checks.missing) {

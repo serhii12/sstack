@@ -932,7 +932,7 @@ test("fill-hashes: the documented name fills the missing hashes like hash, and t
     const want = idx.checks[1].evidence[0].sha256;
     delete idx.checks[1].evidence[0].sha256;
     p.write(idx);
-    assert.match(run(p).err, /Fix: run `node \.claude\/skills\/prove\/scripts\/evidence-check\.mjs fill-hashes contact --write`/);
+    assert.match(run(p).err, /Fix: run `node scripts\/evidence-check\.mjs fill-hashes contact --write`/);
     const h = spawnSync("node", [SCRIPT, "fill-hashes", p.task, "--write"], { cwd: p.repo, encoding: "utf8", env: GIT_ENV });
     assert.equal(h.status, 0, h.stderr);
     assert.equal(JSON.parse(readFileSync(join(p.ev, "index.json"), "utf8")).checks[1].evidence[0].sha256, want);
@@ -1155,10 +1155,10 @@ test("a run with --repo and a working folder that are symlinked project paths", 
 function installInto(p) {
   const r = spawnSync("node", [join(STACK, "scripts", "install.mjs"), p.repo], { encoding: "utf8", env: GIT_ENV });
   assert.equal(r.status, 0, r.stderr);
-  return join(p.repo, ".claude", "skills", "prove", "scripts", "evidence-check.mjs");
+  return join(p.repo, ".agents", "skills", "prove", "scripts", "evidence-check.mjs");
 }
 
-test("installed layout: runs from .claude/skills/prove/scripts/ in a project", () => {
+test("installed layout: runs from .agents/skills/prove/scripts/ in a project, also through the .claude/skills link", () => {
   withProject((p) => {
     const installed = installInto(p);
     assert.ok(existsSync(installed), "the installer copies the script");
@@ -1169,14 +1169,17 @@ test("installed layout: runs from .claude/skills/prove/scripts/ in a project", (
     const bad = run(p, [], { script: installed });
     assert.equal(bad.code, 1);
     assert.match(bad.err, /sha256/);
+    const linked = run(p, [], { script: join(p.repo, ".claude", "skills", "prove", "scripts", "evidence-check.mjs") });
+    assert.equal(linked.code, 1, "the Claude Code link runs the same script");
+    assert.match(linked.err, /sha256/);
   });
 });
 
 test("installed layout: the skill files that SKILL.md links are installed too", () => {
   withProject((p) => {
     installInto(p);
-    for (const f of ["SKILL.md", "CAPTURE.md", "REVIEWER-BRIEF.md", "INDEX-FORMAT.md"]) {
-      assert.ok(existsSync(join(p.repo, ".claude", "skills", "prove", f)), f);
+    for (const f of ["SKILL.md", "references/CAPTURE.md", "references/REVIEWER-BRIEF.md", "references/INDEX-FORMAT.md"]) {
+      assert.ok(existsSync(join(p.repo, ".agents", "skills", "prove", f)), f);
     }
   });
 });

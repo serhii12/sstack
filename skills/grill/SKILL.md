@@ -84,7 +84,7 @@ No fence yet
 After each round, find the frontier again. Answers settle decisions. Then the questions that follow from those decisions join the frontier. If an answer changes a decision from an earlier round, reopen that branch in the next round.
 No fence yet
 
-The user can answer by number, or ask for one question at a time. To see why there is no limit, or if a grill goes wrong, read [REFERENCE.md](REFERENCE.md).
+The user can answer by number, or ask for one question at a time. To see why there is no limit, or if a grill goes wrong, read [REFERENCE.md](references/REFERENCE.md).
 
 ## Facts are yours, decisions are the user's
 

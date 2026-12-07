@@ -16,14 +16,14 @@
 //   empty       a section with zero findings writes `No findings.`
 //
 // Usage (from project root):
-//   node .claude/skills/peer-review/scripts/review-lint.mjs [--root <dir>] <review.md>
+//   node scripts/review-lint.mjs [--root <dir>] <review.md>
 // Exit 0 clean, 1 problems found, 2 usage or read error.
 
 import { readFileSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const USAGE = "Usage: node .claude/skills/peer-review/scripts/review-lint.mjs [--root <dir>] <review.md>";
+const USAGE = "Usage: node scripts/review-lint.mjs [--root <dir>] <review.md>";
 export const MODES = ["parallel subagents", "same context (weaker)"];
 export const SEVERITIES = ["high", "medium", "low"];
 export const STATUSES = ["open", "fixed", "won't fix: <reason>"];

@@ -32,7 +32,7 @@
 // The script runs only git commands that read. It changes nothing.
 //
 // The skill folder ships to projects, so this file runs from the project root as
-//   node .claude/skills/prototype/scripts/prototype-check.mjs <name> [--base <branch>]
+//   node scripts/prototype-check.mjs <name> [--base <branch>]
 // In the stack repo it is skills/prototype/scripts/prototype-check.mjs.
 // Without --base, the base is the `Base:` line of PROTOTYPE.md, then `main`, then `master`.
 //
@@ -47,7 +47,7 @@ import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const USAGE = "Usage: node .claude/skills/prototype/scripts/prototype-check.mjs <name> [--base <branch>]";
+const USAGE = "Usage: node scripts/prototype-check.mjs <name> [--base <branch>]";
 export const EXIT = { OK: 0, PROBLEMS: 1, USAGE: 2, GIT: 3 };
 const NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const key = (name) => new RegExp(`^\\s*(?:[-*]\\s+)?(?:\\*\\*)?${name}:(?:\\*\\*)?[ \\t]*(.*?)\\s*$`, "im");

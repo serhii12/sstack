@@ -30,8 +30,8 @@
 //                  start a link or an image, or open an HTML tag.
 //
 // Usage (from the project root):
-//   node .claude/skills/land/scripts/land-evidence.mjs <task> [--repo <dir>] [--remote origin] [--dry-run] [--json]
-//   node .claude/skills/land/scripts/land-evidence.mjs upsert-body --existing <file|-> --block <file|-> [--out <file>]
+//   node scripts/land-evidence.mjs <task> [--repo <dir>] [--remote origin] [--dry-run] [--json]
+//   node scripts/land-evidence.mjs upsert-body --existing <file|-> --block <file|-> [--out <file>]
 //
 // Output on success, in this order:
 //   1. `Evidence branch: evidence/<task> at <sha> (<n> file(s)).`
@@ -70,8 +70,8 @@ import { fileURLToPath } from "node:url";
 import { git, msg, plainPath, quoteName } from "./land-lib.mjs";
 
 const USAGE = [
-  "Usage: node .claude/skills/land/scripts/land-evidence.mjs <task> [--repo <dir>] [--remote origin] [--dry-run] [--json]",
-  "       node .claude/skills/land/scripts/land-evidence.mjs upsert-body --existing <file|-> --block <file|-> [--out <file>]",
+  "Usage: node scripts/land-evidence.mjs <task> [--repo <dir>] [--remote origin] [--dry-run] [--json]",
+  "       node scripts/land-evidence.mjs upsert-body --existing <file|-> --block <file|-> [--out <file>]",
 ].join("\n");
 const USAGE_HINT = "run with --help to see the usage lines";
 
@@ -228,7 +228,7 @@ function lstatOrNull(p) {
  * Every path of `checks[].evidence[]` is named. Throws code 40 when the shape is wrong.
  */
 export function namedFiles(index) {
-  const shape = (what) => fail(40, what, "write the index as described in skills/prove/INDEX-FORMAT.md");
+  const shape = (what) => fail(40, what, "write the index as described in ../prove/references/INDEX-FORMAT.md");
   if (index === null || typeof index !== "object" || Array.isArray(index)) throw shape("the index is not a JSON object");
   if (!Array.isArray(index.checks)) throw shape("the index has no `checks` list");
   const entries = new Map();
@@ -307,7 +307,7 @@ export function collectFiles(root, task, { maxFile = MAX_FILE_BYTES, maxTotal = 
   try {
     index = JSON.parse(readFileSync(indexAbs, "utf8"));
   } catch (e) {
-    throw fail(40, `index.json cannot be read as JSON (${safeText(e.message)})`, "write valid JSON as described in skills/prove/INDEX-FORMAT.md");
+    throw fail(40, `index.json cannot be read as JSON (${safeText(e.message)})`, "write valid JSON as described in ../prove/references/INDEX-FORMAT.md");
   }
   const { entries, checks, first, meta } = namedFiles(index);
 

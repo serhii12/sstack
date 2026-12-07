@@ -26,8 +26,8 @@
 // Kent C. Dodds) has risk tiers, but the agent picks the tier there. Here the files pick it.
 //
 // Usage (from the project root):
-//   node .claude/skills/land/scripts/land-risk.mjs [--base <ref>] [--head <ref>] [--repo <dir>]
-//   node .claude/skills/land/scripts/land-risk.mjs --paths <file|-> --config <file>
+//   node scripts/land-risk.mjs [--base <ref>] [--head <ref>] [--repo <dir>]
+//   node scripts/land-risk.mjs --paths <file|-> --config <file>
 // `--base` defaults to the first that resolves: the target of origin/HEAD, origin/main, origin/master.
 // Output: one JSON object: level, rule, path, paths (per level), reasons, base, configFound, configErrors.
 // Exit 0 the level was computed (any level). Exit 2 usage or read error.
@@ -38,10 +38,10 @@ import { fileURLToPath } from "node:url";
 import { CONFIG_PATH, computeRisk, git, msg, parseConfigText, readConfig } from "./land-lib.mjs";
 
 const USAGE =
-  "Usage: node .claude/skills/land/scripts/land-risk.mjs [--base <ref>] [--head <ref>] [--repo <dir>]\n" +
-  "       node .claude/skills/land/scripts/land-risk.mjs --paths <file|-> --config <file>\n" +
-  "       node .claude/skills/land/scripts/land-risk.mjs --default-config\n" +
-  "       node .claude/skills/land/scripts/land-risk.mjs --check-config <file>";
+  "Usage: node scripts/land-risk.mjs [--base <ref>] [--head <ref>] [--repo <dir>]\n" +
+  "       node scripts/land-risk.mjs --paths <file|-> --config <file>\n" +
+  "       node scripts/land-risk.mjs --default-config\n" +
+  "       node scripts/land-risk.mjs --check-config <file>";
 
 export class UsageError extends Error {}
 

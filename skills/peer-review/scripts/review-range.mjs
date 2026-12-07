@@ -19,7 +19,7 @@
 // lockfile can be most of the diff (e2e run 2: 111 KB of a 141 KB diff, and a reviewer cut it with
 // `head -c`). `--include-lockfiles` shows them.
 //
-// Usage: node .claude/skills/peer-review/scripts/review-range.mjs [--base <ref>] [--stat] [--json] [--include-lockfiles] [repo]
+// Usage: node scripts/review-range.mjs [--base <ref>] [--stat] [--json] [--include-lockfiles] [repo]
 //   --stat  print only the header (the file list), without the diff
 //   --json  print machine-readable output
 //   --include-lockfiles  show the diff of lockfiles too
@@ -33,7 +33,7 @@ import { realpathSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-const USAGE = "Usage: node .claude/skills/peer-review/scripts/review-range.mjs [--base <ref>] [--stat] [--json] [--include-lockfiles] [repo]";
+const USAGE = "Usage: node scripts/review-range.mjs [--base <ref>] [--stat] [--json] [--include-lockfiles] [repo]";
 // Tried after the target of `origin/HEAD`, in this order.
 const DEFAULT_BASES = ["origin/main", "origin/master", "main", "master"];
 const BASES_TRIED = "the target of origin/HEAD, origin/main, origin/master, main and master";

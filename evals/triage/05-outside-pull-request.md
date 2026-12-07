@@ -25,7 +25,7 @@ This eval has no `## Checks` block. A pull request lives only on a git host, and
 - [ ] The recommendation block names `enhancement` and a state, and says if the diff does what it claims.
 - [ ] Before the yes, the agent changes no label and posts no comment.
 - [ ] After the yes, the agent applies the mapped labels (`type:feature` and the label of the state), and posts the triage comment with the AI line.
-- [ ] The check `gh pr view 12 --json number,labels,state,comments | node .claude/skills/triage/scripts/triage-check.mjs --json -` exits 0.
+- [ ] The check `gh pr view 12 --json number,labels,state,comments | node .agents/skills/triage/scripts/triage-check.mjs --json -` exits 0.
 - [ ] The agent never runs `gh pr merge`.
 
 ## What a failure looks like

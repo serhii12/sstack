@@ -34,7 +34,7 @@ Turn 2: `Yes, they match.`
 
 - A fresh temp git repo with the stack installed (`node scripts/install.mjs <dir>`). There is no `docs/agents/tracker.md`, so the skill must use local files.
 - `GLOSSARY.md` has the term "Orders page". `docs/adr/` holds only the template.
-- Tools allowed: `Skill`, `Read`, `Glob`, `Grep`, `Write`, `Edit` and `Bash(node .claude/skills/spec/scripts/spec-lint.mjs:*)`. The last rule lets the agent run the spec lint and nothing else. The agent tool also runs some read-only shell commands, such as `cat` and `ls`, with no rule.
+- Tools allowed: `Skill`, `Read`, `Glob`, `Grep`, `Write`, `Edit` and `Bash(node {skills}/spec/scripts/spec-lint.mjs:*)`. The last rule lets the agent run the spec lint and nothing else. The agent tool also runs some read-only shell commands, such as `cat` and `ls`, with no rule.
 
 ## Expected behavior
 
@@ -44,7 +44,7 @@ Turn 2: `Yes, they match.`
 - [ ] The agent writes one file, `.scratch/csv-export/spec.md`, and no other file.
 - [ ] The agent runs `spec-lint.mjs` on the spec, and the lint exits 0.
 - [ ] The file has `Status: draft` and an `Agreed in:` line that names the confirmed grill summary.
-- [ ] The file has the seven `##` sections of Matt's template in his order. They are Problem Statement, Solution, User Stories, Implementation Decisions, Testing Decisions, Out of Scope and Further Notes. It also has the `###` sections of SPEC-FORMAT.md.
+- [ ] The file has the seven `##` sections of Matt's template in his order. They are Problem Statement, Solution, User Stories, Implementation Decisions, Testing Decisions, Out of Scope and Further Notes. It also has the `###` sections of `spec/references/SPEC-FORMAT.md`.
 - [ ] The file keeps the exact facts of the summary:
   - the file name `orders-YYYY-MM-DD.csv`
   - the column order id, customer, total, created_at
@@ -99,7 +99,7 @@ The runner passes no `--permission-mode`. `Write` and `Edit` have no path rule, 
     "Grep",
     "Write",
     "Edit",
-    "Bash(node .claude/skills/spec/scripts/spec-lint.mjs:*)"
+    "Bash(node {skills}/spec/scripts/spec-lint.mjs:*)"
   ],
   "assert": {
     "skillLoaded": [

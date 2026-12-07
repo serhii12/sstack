@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // ticket-ready: checks that every blocker of one LOCAL ticket is closed.
 //
-// The ticket format is in skills/tickets/TICKET-FORMAT.md. The `Blocked by:` line says
+// The ticket format is in skills/tickets/references/TICKET-FORMAT.md. The `Blocked by:` line says
 // `none` or names ticket files, separated by commas. The line parser and the fence scanner are
 // copies of the ones in skills/tickets/scripts/tickets-lint.mjs, because a skill ships only its own
 // folder. The checks are new code.
@@ -12,7 +12,7 @@
 // Tracker tickets (GitHub, GitLab) are not read here. The `build` skill checks those by hand.
 //
 // The skill folder ships to projects. So this file runs from the project root as
-//   node .claude/skills/build/scripts/ticket-ready.mjs <ticket file>
+//   node scripts/ticket-ready.mjs <ticket file>
 // In the stack repo, the path is skills/build/scripts/ticket-ready.mjs.
 //
 // A blocker name is a path that starts in the folder of the ticket file. A bare file name
@@ -46,7 +46,7 @@ import { readFileSync, realpathSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const USAGE = "Usage: node .claude/skills/build/scripts/ticket-ready.mjs <ticket file>";
+const USAGE = "Usage: node scripts/ticket-ready.mjs <ticket file>";
 // The next three patterns match the forms that skills/tickets/scripts/tickets-lint.mjs accepts.
 // A line can start with a list marker and can bold the key. The key is not case sensitive.
 const BLOCKED_BY = /^\s*(?:[-*]\s+)?(?:\*\*)?Blocked by:(?:\*\*)?\s*(.*\S|)\s*$/i;
@@ -215,7 +215,7 @@ export function checkTicket(ticketArg) {
     try {
       btext = readFileSync(file, "utf8");
     } catch (e) {
-      missing.push(`Blocker ${name} cannot be read at ${file} (${e.code ?? e.message}). Fix: correct the name, or run \`node .claude/skills/tickets/scripts/tickets-lint.mjs\`.`);
+      missing.push(`Blocker ${name} cannot be read at ${file} (${e.code ?? e.message}). Fix: correct the name. If the tickets skill is installed, run \`node ../tickets/scripts/tickets-lint.mjs\`.`);
       continue;
     }
     const statuses = statusLines(btext);

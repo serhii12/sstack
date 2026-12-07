@@ -412,6 +412,11 @@ test("path and instructions: rejects excluded tooling folders, lockfiles, and in
     const skipHit = rules(checkReport(report([candidate(1, { files: "`.claude/skills/a.md`" })]), base), "path");
     assert.equal(skipHit.length, 1);
     assert.match(skipHit[0].message, /excluded folder/);
+    mkdirSync(join(base, ".agents", "skills"), { recursive: true });
+    writeFileSync(join(base, ".agents", "skills", "a.md"), "# x\n");
+    const agentsHit = rules(checkReport(report([candidate(1, { files: "`.agents/skills/a.md`" })]), base), "path");
+    assert.equal(agentsHit.length, 1, "the installed skills in .agents/skills/ are excluded too");
+    assert.match(agentsHit[0].message, /excluded folder/);
 
     const lockHit = rules(checkReport(report([candidate(1, { files: "`package-lock.json`" })]), base), "path");
     assert.equal(lockHit.length, 1);

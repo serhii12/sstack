@@ -47,7 +47,7 @@
 // 13, 14, 20, 21, 19, 10, 11, 18, 12, 0. Events 10, 11, 12, 18 and 19 stay in the state file until --ack.
 //
 // Usage (from the project root, or the checkout of the task):
-//   node .claude/skills/land/scripts/land-wait.mjs --pr <n> [--ack <id>|all] [--repo owner/name]
+//   node scripts/land-wait.mjs --pr <n> [--ack <id>|all] [--repo owner/name]
 //        [--interval 30] [--max-wait 100] [--total 3600] [--grace 120] [--max-fix-rounds 2] [--state <file>]
 // The state file defaults to <git common dir>/land/wait-<owner>-<name>-<n>.json.
 
@@ -61,7 +61,7 @@ import {
 } from "./land-lib.mjs";
 
 const USAGE =
-  "Usage: node .claude/skills/land/scripts/land-wait.mjs --pr <n> [--ack <id>|all] [--repo owner/name]\n" +
+  "Usage: node scripts/land-wait.mjs --pr <n> [--ack <id>|all] [--repo owner/name]\n" +
   "       [--interval 30] [--max-wait 100] [--total 3600] [--grace 120] [--max-fix-rounds 2] [--state <file>]";
 
 export const EXIT = {

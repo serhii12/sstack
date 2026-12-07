@@ -72,7 +72,7 @@ export function builtinRule(p) {
 /**
  * The default levels. They apply when the default branch has no `.stack/risk.json`. In a config, each
  * level that the config names replaces the default list of that level (`"high": []` clears it). A path
- * that matches no glob is medium. REFERENCE.md has the same content as a starter file.
+ * that matches no glob is medium. references/REFERENCE.md has the same content as a starter file.
  */
 export const DEFAULT_LEVELS = {
   high: [

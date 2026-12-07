@@ -1,0 +1,137 @@
+# land reference
+
+Contents: Exit codes of land-check.mjs. Exit codes of land-wait.mjs. Exit codes of land-evidence.mjs. States of a land run. The risk config. Without gh. GitHub rules that a person must switch on. What the scripts cannot see.
+
+If a script exits with a code that `SKILL.md` does not name, read this file. If you set up a repo, or if `gh` does not work, read it too.
+
+## Exit codes of land-check.mjs
+
+Every failure prints as `FAIL <code>: <what failed>. Fix: <what to do>.` When several gates fail, all print. The exit code is the first in this table. On a failure, the last line is `STATE <state>: exit <code>.`
+
+| Exit | Gate | State | What to do |
+| --- | --- | --- | --- |
+| 0 | Every gate passed. With `--merge`: GitHub shows the merge. | pass, merged | Report. |
+| 10 | The pull request is closed or already merged. | stopped | Stop. Report what GitHub shows. |
+| 11 | The pull request is a draft. | stopped | Stop. Ask the user. |
+| 13 | The base differs from the default branch, the head is in a fork, or the head is another branch. Or the head is an `evidence/` or a `prototype/` branch, or touches `prototypes/` files. | stopped | Stop. Ask a person. |
+| 22 | Auto-merge is on. | stopped | Run `gh pr merge <n> --disable-auto`. Tell a person. Stop. |
+| 12 | Conflicts, behind the base, or mergeability not known yet. | fix | The script reads again for 15 seconds first. Then merge the default branch into the task branch, as step 8 of `SKILL.md` says. Never rebase. |
+| 14 | The config on the default branch has an error. Or no check passed on the head and the config does not allow that. | stopped | Stop. A person fixes the config, adds a CI check, or sets `allowNoChecks`. |
+| 17 | A check failed. | fix | Go to step 7 of `SKILL.md`. |
+| 15 | A required check has no run on the head with the exact name and app. | wait | Wait. If it never runs, stop. |
+| 16 | A check is still running. | wait | Wait with `land-wait.mjs`. |
+| 18 | The latest review of a reviewer requests changes. | needs-person | Stop. A person decides. |
+| 19 | A review thread is unresolved. | needs-person | Stop. A person resolves it. |
+| 20 | The review file is missing or stale, or its ranges have a gap or do not cover the branch. A chain that does not start at the merge base of the head and the base of the pull request does not cover it. An open finding that is not of severity low gives 20 too. | fix, needs-person (open findings) | Do what step 8 of `SKILL.md` says for exit 20. |
+| 28 | An acceptance check has the status `fail` in the evidence index. `untested` does not block. | stopped | Stop. `land` writes no new code for it. The user can type `/build` to fix the change. `prove` runs again there. |
+| 23 | Evidence images or video under `.artifacts/` are in the pull request. Text files there are allowed. | fix | Remove the media from the task branch. Run `land-evidence.mjs <task>`. |
+| 21 | The risk is high and no person approved the head. | needs-person | Hand off. Stop. |
+| 24 | The repo does not allow the merge method of the config. | stopped | Stop. A person fixes the config. |
+| 27 | `--owner-approved` was in use and the note on the pull request did not post. Nothing merged. | stopped | Stop. Report the message. |
+| 25 | GitHub refused the merge. A push after the check also gives 25. | stopped | Stop. Report the message. |
+| 26 | The merge is not visible after the call, for example in a merge queue. | stopped | Report the pull request as open. |
+| 29 | `close-ticket`: the pull request is not merged, or the ticket file has no `Status:` line. | stopped | Leave the ticket as it is. Report it. |
+| 30 to 34 | Preflight: default, `evidence/` or `prototype/` branch, `prototypes/` files, detached HEAD, no commits, changes not committed, or no base ref. | stopped | Stop. Print the message. |
+| 2, 3 | Usage error, or `gh` or data error. | stopped | Read the message. |
+
+Preflight ignores files under `.artifacts/<task>/evidence/` that git does not track. Evidence stays local.
+
+## Exit codes of land-wait.mjs
+
+| Exit | Name | Meaning | Kept until `--ack` |
+| --- | --- | --- | --- |
+| 0 | checks-passed | The checks passed on the head, on two polls in a row. | No |
+| 10 | check-failed | A check ended with a conclusion that does not pass. | Yes |
+| 11 | check-missing | A required check has no run on the head after the grace time (default 120 seconds). | Yes |
+| 12 | review | A new review, review comment or comment from somebody other than the gh user. | Yes |
+| 13 | merged | The pull request is merged. | No |
+| 14 | closed | The pull request is closed and not merged. | No |
+| 15 | deadline | The total limit passed for this head (default 3600 seconds) and its checks did not end. | No |
+| 16 | still-waiting | Nothing happened in this run (default 100 seconds). Run it again. | No |
+| 18 | no-checks | No check passed on the head after the grace time, or the config has an error. | Yes |
+| 19 | fix-cap | A check failed on a third head. The fix rounds are used. | Yes |
+| 20 | auto-merge | Auto-merge is on for the pull request. | No |
+| 21 | conflict | The pull request has merge conflicts with the default branch. | No |
+| 2, 3 | | Usage error, or `gh` error after the retries. | |
+
+The state file is `<git common dir>/land/wait-<owner>-<name>-<n>.json`. The script checks each field when it reads the file. It reads "merged", "closed", "auto-merge", "conflict" and "checks passed" from GitHub on each run, never from the file.
+
+The cap of 2 fix rounds is a safety limit. A person can change it for one run with `--max-fix-rounds <n>`.
+
+## Exit codes of land-evidence.mjs
+
+| Exit | Meaning |
+| --- | --- |
+| 0 | The files are on `evidence/<task>`, or the index names no file. |
+| 40 | The evidence index is not readable or has the wrong shape. |
+| 41 | A path is refused: outside the folder, a symlink, not plain, a `.git` part, missing, empty or not a regular file. An image or video with the wrong bytes is refused too. |
+| 42 | A file changed after it was indexed. |
+| 43 | A file is larger than 10 MB, or the total is larger than 50 MB. |
+| 44 | The remote does not exist. |
+| 45 | A git command failed. |
+| 46 | The push failed or was rejected. The script never forces a push. |
+| 2 | Usage error, or not a git repo. |
+
+## States of a land run
+
+One run of `/land` is in one of these states. The exit codes move it.
+
+| State | Entered when | Leaves to |
+| --- | --- | --- |
+| branch-checked | Preflight exits 0. | pushed |
+| pushed | The branch and the evidence are on `origin`. | open |
+| open | The pull request exists. | waiting |
+| waiting | `land-wait.mjs` runs. | checks-green (0), fixing (10, 21), waiting (12 with `--ack all`, 16), merged (13), stopped (11, 14, 15, 18, 19, 20) |
+| fixing | A check failed (at most 2 rounds), or the default branch must come into the task branch. | waiting |
+| checks-green | `land-wait.mjs` exits 0. | merged (gate 0), reviewing (gate 20), needs-person (gate 21, 18, 19, 20 with open findings), waiting (gate 15, 16), fixing (gate 12, 17, 23), stopped (gate 28 and each other code) |
+| reviewing | `peer-review` runs once for the new commits. | waiting |
+| needs-person | A person must act. `/land` ends. | checks-green (the user types `/land` again) |
+| merged | The gate printed `MERGED`, or exit 10 says "already merged". The ticket closes here. | reported |
+| stopped | A stop that the agent cannot fix. | reported |
+| reported | The report is printed. | (end) |
+
+The scripts hold these tables: `GATE_STATES`, `REVIEW_STATES` and `MERGE_PHASES` in `land-check.mjs`, `OUTCOMES` and `EVENT_STATES` in `land-wait.mjs`, `CHECK_STATES` in `land-lib.mjs`. With `--json`, `land-check.mjs` prints the `state`.
+
+## The risk config
+
+A person writes `.stack/risk.json` on the default branch. The scripts read it from the default branch only. Run `node scripts/land-risk.mjs --default-config` to print the default config, and `--check-config <file>` to check edits.
+
+Built-in fences (CI workflows, `.githooks/`, `.husky/`, `.claude/`, `.agents/`, `.codex/`, `.stack/`, `CODEOWNERS`) stay high risk and cannot be lowered. `land-lib.mjs` holds the exact rules and globs. Private repos need `?raw=true` blob links on `evidence/<task>` because `raw.githubusercontent.com` fails for signed-in private readers.
+
+## Without gh
+
+If `gh` is missing, or the host is not GitHub, stop after the push. Print these steps for a person:
+
+1. Open a pull request from `<branch>` to the default branch in the web page of the host.
+2. Paste the body that `references/BODY.md` describes. The `land-risk.mjs` output gives the risk line.
+3. Wait for the checks. If the checks pass on the head and the review is fresh, merge.
+4. If the host shows conflicts, or says that the branch is behind, run `git fetch origin` and `git merge origin/<default branch>` on the task branch. Resolve each conflict. Run the tests. Commit, and push with a plain `git push`. Do not rebase. Then run one new review that covers the merge.
+5. For a high risk, a person other than the author approves first.
+6. After the merge, close the ticket. In a local ticket file, add the line `Merged in <merge sha>.` under `## Comments`, then set `Status: closed`. After a squash merge, `build` needs that line to start a ticket that this one blocks. For a tracker ticket, close the issue.
+
+This version does not support GitLab. Other hosts are not supported either.
+
+## GitHub rules that a person must switch on
+
+The scripts check what they can read. GitHub is the real fence. A person with admin rights sets these rules on the default branch, with a ruleset:
+
+1. Require a pull request before a merge. Block force pushes and deletion.
+2. Require status checks, and pin each check to its app as the expected source. Use the same name and app as `requiredChecks`.
+3. Require that the branch is up to date before a merge.
+4. Require conversation resolution.
+5. Dismiss stale approvals when new commits come. Require approval of the most recent push.
+6. Put the high-risk paths in `CODEOWNERS` with people only, and require review from code owners. If one person works alone, skip this rule. It blocks way 2 above.
+7. Add no bypass actor. No app, team or person can skip the rules.
+8. Give the agent a token that can push branches and open pull requests. It must not change rulesets or approve.
+
+A private repo on the GitHub Free plan has no branch protection, no rulesets and no auto-merge. There, only these scripts and the git guard hold the rules. A push to the default branch from outside the agent, and a merge in the web page, have no fence.
+
+## What the scripts cannot see
+
+- If the review file tells the truth. The script checks only its commits, its shape and its finding lines. The file can hold one `Range:` line for each review. The ranges must make one chain from the merge base of the pull request to the head. A later block with the same finding id decides the status of that finding.
+- If a person approved for a good reason. Approval is a decision of a person.
+- If the user typed the approval. The script sees only the flag `--owner-approved <sha>`.
+- If a check tests the right thing. A required check that always passes still passes.
+- If the branch has the newest CI files. A branch that started before a CI change runs the old CI on a push. The ruleset rule 3 holds this.
+- What a symlink or a submodule pointer brings in. Each one gets the level of its own path.
+- A merge or a push that the agent does with `gh` or `git` directly, outside the scripts. The GitHub rules above stop that.

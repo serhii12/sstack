@@ -5,7 +5,7 @@
 // repo or on two machines. The `build` skill runs this check before it makes or keeps a branch.
 //
 // The skill folder ships to projects. So this file runs from the project root as
-//   node .claude/skills/build/scripts/ticket-in-work.mjs <ticket file | task key>
+//   node scripts/ticket-in-work.mjs <ticket file | task key>
 // In the stack repo, the path is skills/build/scripts/ticket-in-work.mjs.
 //
 // The task key names the ticket in branch and folder names:
@@ -40,7 +40,7 @@ import { realpathSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const USAGE = "Usage: node .claude/skills/build/scripts/ticket-in-work.mjs <ticket file | task key>";
+const USAGE = "Usage: node scripts/ticket-in-work.mjs <ticket file | task key>";
 const KEY = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 export const EXIT = { FREE: 0, IN_WORK: 1, USAGE: 2, GIT: 3 };
@@ -102,7 +102,7 @@ export function parseWorktrees(text) {
 export function checkInWork(key, cwd = process.cwd()) {
   const top = git(cwd, ["rev-parse", "--show-toplevel"]);
   if (!top.ok) {
-    return { code: EXIT.GIT, messages: [`Cannot check the ticket ${key}. Git failed in ${cwd} (${top.err || "no output"}). Fix: run \`node .claude/skills/build/scripts/ticket-in-work.mjs\` from the project root.`], checked: 0 };
+    return { code: EXIT.GIT, messages: [`Cannot check the ticket ${key}. Git failed in ${cwd} (${top.err || "no output"}). Fix: run \`node scripts/ticket-in-work.mjs\` from the project root.`], checked: 0 };
   }
   const here = real(top.out.trim());
   const wt = git(cwd, ["worktree", "list", "--porcelain"]);

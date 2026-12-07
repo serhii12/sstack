@@ -27,7 +27,7 @@ The user judges if the prototype answers the question and if it is good enough. 
 
 1. State the question. Read the text after `/prototype`. Write the question in one sentence. If one sitting cannot answer it, tell the user to split it. If there is no question, ask one question: "Which design question must this prototype answer?" Then stop. No fence yet
 2. Redirect what is not a prototype. A request to build a feature, a whole app or a sales demo is not a prototype. Say so in one line. Tell the user that `/grill` plans it. If the user still wants a prototype, find the one question in it and build that. No fence yet
-3. Pick the shape. For logic, state or data shape, read [LOGIC.md](LOGIC.md). For what a screen looks like, read [UI.md](UI.md). If the question is not clear and nobody can answer, pick by the code nearby. A module gets a logic prototype. A page gets a UI prototype. Write the assumption at the top of the prototype.
+3. Pick the shape. For logic, state or data shape, read [LOGIC.md](references/LOGIC.md). For what a screen looks like, read [UI.md](references/UI.md). If the question is not clear and nobody can answer, pick by the code nearby. A module gets a logic prototype. A page gets a UI prototype. Write the assumption at the top of the prototype.
 4. Make the branch. Run `git status --short` as a command of its own. If it shows changes, stop. Tell the user to commit or move that work first. Do not stash. No fence yet
    - Run `git branch --show-current`. That branch is the base.
    - Run `git switch -c prototype/<name>`. If the branch exists, pick another name. Never reuse a prototype branch.
@@ -46,8 +46,8 @@ The user judges if the prototype answers the question and if it is good enough. 
    This is throwaway code. It is never merged into main. The answer goes into the plan.
    ```
 
-6. Build it as LOGIC.md or UI.md says. Put every new file in `prototypes/<name>/`. Keep the state in memory. Write no tests, no abstractions, and no error handling beyond what makes it run. Use no real database, no network call and no secret. Held by: skills/prototype/scripts/prototype-check.mjs (no test files only)
-7. Run the check. From the project root, run `node .claude/skills/prototype/scripts/prototype-check.mjs <name>`. Run it alone, with this relative path, so that a permission rule can match it. Fix each problem that it prints. Run it again until it exits 0. Held by: skills/prototype/scripts/prototype-check.mjs
+6. Build it as references/LOGIC.md or references/UI.md says. Put every new file in `prototypes/<name>/`. Keep the state in memory. Write no tests, no abstractions, and no error handling beyond what makes it run. Use no real database, no network call and no secret. Held by: skills/prototype/scripts/prototype-check.mjs (no test files only)
+7. Run the check. Run `node scripts/prototype-check.mjs <name>`, with the project root as the working folder. Fix each problem that it prints. Run it again until it exits 0. Held by: skills/prototype/scripts/prototype-check.mjs
    - Exit 1: a rule is broken. Each line says what failed and how to fix it.
    - Exit 2: fix the command. Exit 3: git or the base branch is missing. Say in the report that the check did not run.
 8. Hand it over and stop. Tell the user the question, the command that runs the prototype, and what to look at. Ask: "Does this answer the question? What is your verdict?" Then wait for the user.
@@ -55,7 +55,7 @@ The user judges if the prototype answers the question and if it is good enough. 
 10. Leave a pointer, as Matt's skill does. If an issue or a local ticket holds this question, write one line on it. Do it on the base, after step 9.
     - The line: `Prototype: branch prototype/<name>. Verdict: <verdict>.`
     - In a local ticket file, append the line under `## Comments`. If the heading is missing, create it.
-    - On GitHub or GitLab, push the branch first. Then post the line as a comment, as `docs/agents/tracker.md` says.
+    - On GitHub or GitLab, push the branch first. Then post the line as a comment, as `docs/agents/tracker.md` says. If that file is missing, give the user the line to post.
     - If no issue or ticket holds the question, skip this step.
     Held by: evals/prototype/05-pointer-in-local-ticket.md
 11. Report. Give the question, the verdict, the branch and the commit. Say that the branch stays and never merges into `main`. If you pushed it, say where. Then name the next command:

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// glossary-lint: checks GLOSSARY.md and GLOSSARY-MAP.md against skills/domain-memory/GLOSSARY-FORMAT.md.
+// glossary-lint: checks GLOSSARY.md and GLOSSARY-MAP.md against skills/domain-memory/references/GLOSSARY-FORMAT.md.
 //
 // Rules:
 //   heading      file has `# <Context>` and `## Language`
@@ -11,14 +11,14 @@
 //   map-link     every `[Name](path)` under `## Contexts` in GLOSSARY-MAP.md points to an existing file
 //
 // Usage (from project root):
-//   node .claude/skills/domain-memory/scripts/glossary-lint.mjs [file-or-root...]
+//   node scripts/glossary-lint.mjs [file-or-root...]
 // Exit 0 clean, 1 problems found, 2 usage or read error.
 
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const USAGE = "Usage: node .claude/skills/domain-memory/scripts/glossary-lint.mjs [file-or-root...]";
+const USAGE = "Usage: node scripts/glossary-lint.mjs [file-or-root...]";
 const TERM_HEAD = /^\*\*([^*:\n]+)\*\*:\s*(.*)$/;
 const AVOID_LINE = /^_Avoid_:\s*(.+)$/;
 const CODE_EXT = /\b[\w-]+\.(?:mjs|cjs|js|ts|tsx|jsx|py|go|rs|sql|json|yaml|yml|md|sh)\b/i;

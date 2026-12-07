@@ -19,7 +19,7 @@
 //               (one spec, one folder). With no `--max` there is no cap.
 //
 // The skill folder ships to projects, so this file runs from the project root as
-//   node .claude/skills/tickets/scripts/tickets-lint.mjs [--max <n>] [rootDir]
+//   node scripts/tickets-lint.mjs [--max <n>] [rootDir]
 // In the stack repo it is skills/tickets/scripts/tickets-lint.mjs.
 // Exit 0 clean, 1 problems found, 2 usage or read error.
 
@@ -27,7 +27,7 @@ import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const USAGE = "Usage: node .claude/skills/tickets/scripts/tickets-lint.mjs [--max <n>] [rootDir]";
+const USAGE = "Usage: node scripts/tickets-lint.mjs [--max <n>] [rootDir]";
 const FILE_NAME = /^\d{2,}-[a-z0-9]+(?:-[a-z0-9]+)*\.md$/;
 const BLOCKED_BY = /^\s*(?:[-*]\s+)?(?:\*\*)?Blocked by:(?:\*\*)?\s*(.*\S|)\s*$/i;
 const NONE = /^none(?:\s*\([^)]*\))?\.?$/i;

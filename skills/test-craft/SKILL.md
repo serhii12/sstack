@@ -55,7 +55,7 @@ These rules apply to every kind of test:
 - Mock only at system boundaries. These are external APIs, time, randomness, and sometimes the database or filesystem. Do not mock your own modules.
 - Do not write a browser test first for a feature that does not exist yet. Browser tests are slow, so the red-green loop loses its value. Add browser tests after the behavior works.
 
-To see good and bad test examples, and how to design for mocks, read [REFERENCE.md](REFERENCE.md).
+To see good and bad test examples, and how to design for mocks, read [REFERENCE.md](references/REFERENCE.md).
 No fence yet
 
 ## 3. Red first, one slice at a time
@@ -70,7 +70,7 @@ Work in vertical slices. A slice is one test, then its code, then the next test.
 
 Never delete or weaken a test to make the suite pass. If a test fails, fix the code. If you think that the test is wrong, report it.
 
-If a ticket merges modules, replace the old tests. Do not layer new tests on top of them. Write tests at the new interface first. If the ticket says so, delete the old tests of the merged modules in their own commit, after the new tests pass. `code-craft/RESTRUCTURE.md` has the steps.
+If a ticket merges modules, replace the old tests. Do not layer new tests on top of them. Write tests at the new interface first. If the ticket says so, delete the old tests of the merged modules in their own commit, after the new tests pass. `../code-craft/references/RESTRUCTURE.md` has the steps.
 No fence yet
 
 ## 4. Plant a bug in every new check

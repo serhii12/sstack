@@ -19,7 +19,7 @@ disable-model-invocation: true
 
 Name only these commands. Their purposes are short labels. Before you describe what a skill does, read its `SKILL.md`. No fence yet
 
-The agent's own skill list does not show a typed skill. The skill still runs when the user types it. Trust this block. Never report a listed skill as missing. No fence yet
+The agent's own skill list does not show a typed skill. To see if a listed skill is installed, look for its folder beside the folder of this skill. Do not use the skill list of the agent tool for this check. No fence yet
 
 This block must list exactly the folders in `skills/`, each with the right type. Held by: scripts/skill-lint.mjs
 
@@ -55,7 +55,7 @@ land | typed | Push a finished ticket branch, open its pull request, wait for ch
 4. Take the evidence level from the same row.
 5. Write the handoff note (format below). Fill every field. Write `none` in a field that has no value.
 6. Reply to the user with five items. These are the type, the evidence level, one line on why, the note path, and the next command. Write the command in a code span. Then list the steps that follow as "not built yet" where they are not built.
-7. Name the between-phases option that fits now. Going from `start` to the next command is usually Continue. If the option is not clear, use the tree in [PHASE-BOUNDARIES.md](PHASE-BOUNDARIES.md).
+7. Name the between-phases option that fits now. Going from `start` to the next command is usually Continue. If the option is not clear, use the tree in [PHASE-BOUNDARIES.md](references/PHASE-BOUNDARIES.md).
 
 ## Task types
 
@@ -133,4 +133,4 @@ Open questions: How many retries?
 
 ## Notes
 
-To find where a task stands, where its state is stored and who moves it, read [STATES.md](STATES.md).
+To find where a task stands, where its state is stored and who moves it, read [STATES.md](references/STATES.md).

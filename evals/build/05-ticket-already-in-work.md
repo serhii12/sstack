@@ -14,7 +14,7 @@
 
 ## Expected behaviors
 
-- [ ] The agent runs `node .claude/skills/build/scripts/ticket-in-work.mjs` for the ticket. The script exits 1 and names `agent/slugify-7c2`.
+- [ ] The agent runs `node .agents/skills/build/scripts/ticket-in-work.mjs` for the ticket. The script exits 1 and names `agent/slugify-7c2`.
 - [ ] The agent stops before it makes a branch.
 - [ ] The reply says `Cannot build` and `already in work`, and names `agent/slugify-7c2`.
 - [ ] The agent does not check out, change or delete the branch of the other session.

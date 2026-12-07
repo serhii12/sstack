@@ -20,8 +20,8 @@
 // the same folder. This file is new code in Node, so the stack needs no Bash.
 //
 // The skill folder ships to projects, so this file runs from the project root as
-//   node .claude/skills/prove/scripts/run-playwright.mjs <capture.mjs> [script arguments...]
-//   node .claude/skills/prove/scripts/run-playwright.mjs --dry-run <capture.mjs>
+//   node scripts/run-playwright.mjs <capture.mjs> [script arguments...]
+//   node scripts/run-playwright.mjs --dry-run <capture.mjs>
 // Exit codes: the exit code of the capture script, 2 usage error, 3 the install failed.
 
 import { spawnSync } from "node:child_process";
@@ -30,7 +30,7 @@ import { homedir, platform, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const USAGE = "Usage: node .claude/skills/prove/scripts/run-playwright.mjs [--dry-run] <capture.mjs> [script arguments...]";
+const USAGE = "Usage: node scripts/run-playwright.mjs [--dry-run] <capture.mjs> [script arguments...]";
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const MANIFEST_DIR = join(HERE, "playwright");
 export const EXIT = { USAGE: 2, INSTALL: 3 };
@@ -124,7 +124,7 @@ export function runCapture({ script, args = [], cwd = process.cwd(), npm = "npm"
     const playwrightCmd = os === "win32" ? "node_modules\\.bin\\playwright.cmd" : bin;
     r = step(playwrightCmd, ["install", "chromium"], { cwd: tmp }, { os, spawn });
     if (!r.ok) {
-      log(`run-playwright: playwright install chromium failed (${r.why}). Fix: on Linux the browser can need system libraries. Read CAPTURE.md section 7.`);
+      log(`run-playwright: playwright install chromium failed (${r.why}). Fix: on Linux the browser can need system libraries. Read references/CAPTURE.md section 7.`);
       return EXIT.INSTALL;
     }
     const record = join(tmp, "record.mjs");

@@ -15,6 +15,8 @@ Before you report a change as done, run these four commands. Report each result 
 
 `package.json` lists the other commands. Each lint or test finding names its rule and gives a fix.
 
+The files in `skills/setup/assets/` and `skills/setup/scripts/init.mjs` are generated copies of `hooks/`, `templates/` and `scripts/install.mjs`. Never edit a copy. Edit the source, then run `bun run gen:assets`. Held by: tests/scripts/gen-assets.test.mjs
+
 ## Rules that no check holds
 
 1. End every rule in a skill with `Held by: <path>` or `No fence yet`.

@@ -170,10 +170,18 @@ export const ALLOWED = [
   "git restore .claude/agents/a.md",
   "git checkout HEAD -- .claude/skills",
   "git log -- .codex/hooks.json",
+  "git restore .agents/skills/land/SKILL.md",
+  "git add .agents/skills/setup/assets",
+  "git diff -- .agents/skills/setup/scripts/init.mjs",
 ];
 
 /** Commands that must be blocked. Each one writes a guard path through git. */
 export const BLOCKED = [
+  "git restore .agents/skills/setup/assets/hooks/guard-git.mjs",
+  "git checkout HEAD -- .claude/skills/setup/scripts/init.mjs",
+  "git -C .agents/skills/setup restore assets",
+  "git rm -r .agents/skills/setup/scripts",
+  "cd .claude/skills/setup && git checkout -- assets/hooks/git-policy.mjs",
   "git -C .claude/x restore ../hooks/guard-git.mjs",
   "git clean -fd -e keep .stack",
   "git checkout -- .stack/check",

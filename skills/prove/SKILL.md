@@ -18,7 +18,7 @@ description: Gathers proof that a change works and marks each acceptance check p
 - Everyone who can read the repo can see the evidence. So use test data. If a check needs real client data on the screen, such as names, emails or tokens, mark it `untested`. No fence yet
 - Never edit an evidence file after you index it. Held by: skills/prove/scripts/evidence-check.mjs
 - Add no dependency to the project. No fence yet
-- If the project has no browser test tool, `.claude/skills/prove/scripts/run-playwright.mjs` installs Playwright outside the project. Say in the report what it installed and where. Held by: skills/prove/scripts/run-playwright.mjs, tests/scripts/run-playwright.test.mjs
+- If the project has no browser test tool, `scripts/run-playwright.mjs` installs Playwright outside the project. Say in the report what it installed and where. Held by: skills/prove/scripts/run-playwright.mjs, tests/scripts/run-playwright.test.mjs
 - Do not invent runtime evidence for a docs-only change. No fence yet
 - The script cannot prove that an image shows what you say it shows. Only the fresh reviewer, and then a person, can check that. Say so in the report. No fence yet
 
@@ -61,11 +61,11 @@ No fence yet
 
 A web page, a screen, an image or a document is visible. Terminal output is visible too, but its text file is the proof. If color or layout is the point, take a screenshot.
 
-Read [CAPTURE.md](CAPTURE.md) for the commands. The rules are these:
+Read [CAPTURE.md](references/CAPTURE.md) for the commands. The rules are these:
 
 - Use the test tool that the project already has: Playwright, Cypress, Puppeteer or Storybook. Look in the dependency list and the config files of the project.
 - If the project has none, look for a browser that is already installed. It can take screenshots with its own flags. It cannot record video, click or switch to dark.
-- If there is no browser, or a check needs video, clicks or dark, run the capture with `.claude/skills/prove/scripts/run-playwright.mjs`. It installs Playwright in a temp folder outside the project. Do not wait for a yes. If the install fails, mark the visual checks `untested` with the reason.
+- If there is no browser, or a check needs video, clicks or dark, run the capture with `scripts/run-playwright.mjs`. It installs Playwright in a temp folder outside the project. Do not wait for a yes. If the install fails, mark the visual checks `untested` with the reason.
 - Capture a phone width (375 px) and a desktop width (1280 px) at least. Capture light and dark when the app has both.
 - When the change alters something that existed, capture a `before` and an `after` of the same view.
 - When the behavior is a sequence, take one screenshot for each step. Record a video too if the tool can. The video is for people. The reviewer reads the screenshots.
@@ -74,7 +74,7 @@ The script holds only the widths and the file types, not the choice of tool or t
 
 ## 5. Look at what you captured
 
-Do not judge your own screenshots. Start a fresh subagent for each batch of checks. Use the brief in [REVIEWER-BRIEF.md](REVIEWER-BRIEF.md). Give it only the text of each check and the image paths. Give it no diff and no reasoning.
+Do not judge your own screenshots. Start a fresh subagent for each batch of checks. Use the brief in [REVIEWER-BRIEF.md](references/REVIEWER-BRIEF.md). Give it only the text of each check and the image paths. Give it no diff and no reasoning.
 
 - The reviewer opens every image and answers for each check: `matches`, `does not match` or `cannot tell`.
 - Save its whole reply, word for word, to `reviews/<name>.md`. Do not edit it.
@@ -87,9 +87,9 @@ The script holds the rule that a visual `pass` needs a `matches` verdict and a s
 
 ## 6. Write the index and run the fence
 
-1. Write `.artifacts/<task>/evidence/index.json`. The format is in [INDEX-FORMAT.md](INDEX-FORMAT.md).
-2. Fill the hashes: `node .claude/skills/prove/scripts/evidence-check.mjs fill-hashes <task> --repo <checkout> --write`
-3. Run `node .claude/skills/prove/scripts/evidence-check.mjs <task> --repo <checkout> --strict-head`
+1. Write `.artifacts/<task>/evidence/index.json`. The format is in [INDEX-FORMAT.md](references/INDEX-FORMAT.md).
+2. Fill the hashes: `node scripts/evidence-check.mjs fill-hashes <task> --repo <checkout> --write`
+3. Run `node scripts/evidence-check.mjs <task> --repo <checkout> --strict-head`
    Run both commands from the project root. `--repo` names the checkout that holds the change. Leave it out when that checkout is the project root.
 4. Read the exit code. The last line of the output also names it. Each problem line is `path  rule  what is wrong  Fix: ...`.
 
@@ -120,5 +120,5 @@ Evidence: <absolute path of .artifacts/<task>/evidence/> (local, not in the tick
 
 Write the absolute path, so that a runner can find the evidence. A sandbox or a container can close after the run. Then the runner must copy `.artifacts/<task>/` out before it closes. Say so in the report. Else `/land` finds no evidence. No fence yet
 
-The pull request shows the screenshots and the video. `/land` pushes the media that the index names to the branch `evidence/<task>` in the same repo, and links them in the pull request body. Print the table with `node .claude/skills/prove/scripts/evidence-check.mjs report <task>`. It prints no table while the evidence has a problem.
+The pull request shows the screenshots and the video. `/land` pushes the media that the index names to the branch `evidence/<task>` in the same repo, and links them in the pull request body. Print the table with `node scripts/evidence-check.mjs report <task>`. It prints no table while the evidence has a problem.
 No fence yet

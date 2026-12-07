@@ -43,7 +43,7 @@ Classify first. A mechanical mistake gets one of four fixes: a lint rule, a test
 
 A check must not guess. If a script must guess what the code means, class the mistake as Judgment. An example is a rule that looks for two words in one function body.
 
-When you choose the file for a rule, or create `docs/agents/enforcement.md`, read [REFERENCE.md](REFERENCE.md). It says why the reviewer owns the standards, which file holds what, and the format of the list. If a step fails, read the Troubleshooting table in the same file.
+When you choose the file for a rule, or create `docs/agents/enforcement.md`, read [REFERENCE.md](references/REFERENCE.md). It says why the reviewer owns the standards, which file holds what, and the format of the list. If a step fails, read the Troubleshooting table in the same file.
 
 ## Proposal format
 
@@ -93,7 +93,7 @@ Add one line to the reviewer standards: CODING_STANDARDS.md at the repo root, or
 
 ## Updating the enforcement list
 
-Add or change one row in `docs/agents/enforcement.md` for every rule that this retro touched. The row says what holds the rule now. Keep the format of the file. If the file does not exist, create it, and `docs/agents/` too, with the format in [REFERENCE.md](REFERENCE.md). The agent can write this file.
+Add or change one row in `docs/agents/enforcement.md` for every rule that this retro touched. The row says what holds the rule now. Keep the format of the file. If the file does not exist, create it, and `docs/agents/` too, with the format in [REFERENCE.md](references/REFERENCE.md). The agent can write this file.
 
 The settings template denies agent edits under `.stack/`, `.githooks/`, `.claude/hooks/` and to the `.claude/` settings files. This stops an agent from weakening its own fences. Held by: templates/claude-settings.json (Edit deny rules), hooks/guard-git.mjs (shell writes)
 

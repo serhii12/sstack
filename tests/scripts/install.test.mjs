@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, lstatSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, readlinkSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, cpSync, existsSync, lstatSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ALLOW_RULES, ensureGitignore, GITIGNORE_HEADER, GITIGNORE_RULES, install, InstallRefusal, isOlderVersion, lookupClaudeVersion, NEVER_ALLOW, permissionLines, permissionRules, STARTER_ENFORCEMENT, STARTER_PERMISSIONS } from "../../scripts/install.mjs";
+import { ALLOW_RULES, ensureGitignore, GITIGNORE_HEADER, GITIGNORE_RULES, install, InstallRefusal, isOlderVersion, layoutOf, lookupClaudeVersion, NEVER_ALLOW, permissionLines, permissionRules, STARTER_ENFORCEMENT, STARTER_PERMISSIONS } from "../../scripts/install.mjs";
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "scripts", "install.mjs");
 
@@ -82,10 +82,11 @@ test("install copies everything to the documented places", () => {
     const out = [];
     install({ source, target, log: (l) => out.push(l) });
     assert.deepEqual(listAll(target).filter((f) => !f.startsWith(".git/")).sort(), [
+      ".agents/skills/grill/REFERENCE.md",
+      ".agents/skills/grill/SKILL.md",
       ".claude/hooks/guard.mjs",
       ".claude/settings.json",
-      ".claude/skills/grill/REFERENCE.md",
-      ".claude/skills/grill/SKILL.md",
+      ".claude/skills/grill",
       ".githooks/prepare-commit-msg",
       ".gitignore",
       ".stack/check",
@@ -98,6 +99,7 @@ test("install copies everything to the documented places", () => {
     ]);
     assert.equal(readFileSync(join(target, "AGENTS.md"), "utf8"), "agents\n");
     assert.ok(lstatSync(join(target, "CLAUDE.md")).isSymbolicLink(), "CLAUDE.md is a symlink");
+    assert.equal(readlinkSync(join(target, ".claude/skills/grill")), "../../.agents/skills/grill");
     assert.ok(statSync(join(target, ".githooks/prepare-commit-msg")).mode & 0o100, "git hook keeps its executable bit");
     assert.ok(out.some((l) => l.includes("git config core.hooksPath .githooks")));
   });
@@ -108,8 +110,8 @@ test("--dry-run prints the plan and writes nothing", () => {
     const out = [];
     const r = install({ source, target, dryRun: true, log: (l) => out.push(l) });
     assert.deepEqual(listAll(target), []);
-    assert.equal(r.counts.copy + r.counts.generate + r.counts.link, 12);
-    assert.ok(out.some((l) => /would copy {2}\.claude\/skills\/grill\/SKILL\.md/.test(l)));
+    assert.equal(r.counts.copy + r.counts.generate + r.counts.link, 13);
+    assert.ok(out.some((l) => /would copy {2}\.agents\/skills\/grill\/SKILL\.md/.test(l)));
     assert.ok(out.some((l) => l === "would link  CLAUDE.md -> AGENTS.md"));
     assert.ok(out.some((l) => /Dry run, nothing written/.test(l)));
     assert.ok(out.some((l) => l.includes("core.hooksPath")));
@@ -119,11 +121,11 @@ test("--dry-run prints the plan and writes nothing", () => {
 test("existing files are never overwritten and are reported as skipped", () => {
   withDirs((source, target) => {
     write(target, "AGENTS.md", "mine\n");
-    write(target, ".claude/skills/grill/SKILL.md", "my skill\n");
+    write(target, ".agents/skills/grill/SKILL.md", "my skill\n");
     const out = [];
     const r = install({ source, target, log: (l) => out.push(l) });
     assert.equal(readFileSync(join(target, "AGENTS.md"), "utf8"), "mine\n");
-    assert.equal(readFileSync(join(target, ".claude/skills/grill/SKILL.md"), "utf8"), "my skill\n");
+    assert.equal(readFileSync(join(target, ".agents/skills/grill/SKILL.md"), "utf8"), "my skill\n");
     assert.equal(r.counts.skip, 2);
     assert.ok(out.some((l) => /^skip {4}AGENTS\.md/.test(l)));
     // the rest still installs, and CLAUDE.md links to the user's own AGENTS.md
@@ -137,7 +139,7 @@ test("a second run skips every file", () => {
     install({ source, target, log: quiet });
     const r = install({ source, target, log: quiet });
     assert.equal(r.counts.copy + r.counts.generate + r.counts.link, 0);
-    assert.equal(r.counts.skip, 11);
+    assert.equal(r.counts.skip, 12);
     assert.equal(readlinkSync(join(target, "CLAUDE.md")), "AGENTS.md", "the link is kept");
     assert.equal(r.counts.manual, 1, "settings.json now exists, so it is a manual step");
   });
@@ -187,7 +189,7 @@ test("a missing source piece is reported as a note and does not stop the install
     rmSync(join(source, "hooks"), { recursive: true });
     const r = install({ source, target, log: quiet });
     assert.ok(r.notes.some((n) => /hooks\/ is missing/.test(n)));
-    assert.equal(existsSync(join(target, ".claude/skills/grill/SKILL.md")), true);
+    assert.equal(existsSync(join(target, ".agents/skills/grill/SKILL.md")), true);
   });
 });
 
@@ -202,7 +204,11 @@ test("cli exit codes: 0 done, 1 refused, 2 usage", () => {
     const bogus = run(["--bogus", target]);
     assert.equal(bogus.status, 2);
     // The "kept" hook message names --replace-git-hooks, so each usage line must name it too.
-    assert.ok(bogus.stderr.includes("Usage: node scripts/install.mjs [--tool claude|codex|both] [--dry-run] [--replace-git-hooks] <target-repo>"), bogus.stderr);
+    assert.ok(bogus.stderr.includes("Usage: node scripts/install.mjs [--tool claude|codex|both|none] [--dry-run] [--update] [--replace-git-hooks] <target-repo>"), bogus.stderr);
+    assert.match(bogus.stderr, /unknown option --bogus\. Fix: use only the options in the usage line\./);
+    assert.match(run([target, target]).stderr, /too many arguments\. Fix: name one target repo\./);
+    assert.match(run([]).stderr, /the target repo is missing\. Fix: name the target repo as the last argument\./);
+    assert.equal(run(["--source"]).status, 2);
     assert.ok(run([target, target]).stderr.includes("[--replace-git-hooks]"));
     assert.ok(run([]).stderr.includes("[--replace-git-hooks]"));
     assert.equal(run(["--source", source, join(target, "nope")]).status, 2);
@@ -276,7 +282,7 @@ test("cli: run through a symlink still prints the dry-run plan", () => {
       // argv[1] by itself, so a script that lost its realpathSync call would still pass here.
       const r = spawnSync("node", [link, "--source", source, "--dry-run", target], { encoding: "utf8" });
       assert.equal(r.status, 0, r.stderr);
-      assert.match(r.stdout, /would copy {2}\.claude\/skills\/grill\/SKILL\.md/);
+      assert.match(r.stdout, /would copy {2}\.agents\/skills\/grill\/SKILL\.md/);
       assert.match(r.stdout, /Dry run, nothing written/);
       assert.deepEqual(listAll(target), []);
     } finally {
@@ -526,15 +532,21 @@ test("this repo: CLAUDE.md is a relative symlink to AGENTS.md, and templates/ ha
 });
 
 // Codex run r3: the old line "read .claude/skills/<name>/SKILL.md" made Codex open a typed skill that the user did not name.
-test("templates/AGENTS.md: the typed command line maps /name to $name in Codex, names both skill files and forbids a typed skill the user did not name", () => {
+test("templates/AGENTS.md: the typed command line maps /name to $name in Codex, says where the skill file is and forbids a typed skill the user did not name", () => {
   const text = readFileSync(join(REPO, "templates", "AGENTS.md"), "utf8");
   const line = text.split("\n").find((l) => l.startsWith("A typed command is a skill that only the user starts."));
   assert.ok(line, 'templates/AGENTS.md has no line that starts with "A typed command is a skill that only the user starts." Fix: put the typed command line back under ## Commands.');
   assert.match(line, /In Codex, the user types `\$<name>` in place of `\/<name>`\./);
-  assert.match(line, /`\.claude\/skills\/<name>\/SKILL\.md` \(Claude Code\)/);
-  assert.match(line, /`\.agents\/skills\/<name>\/SKILL\.md` \(Codex\)/);
+  assert.match(line, /open the `SKILL\.md` of that skill and follow it\./);
+  assert.match(line, /`\.agents\/skills\/<name>\/`, or in the skills folder of your agent tool\./);
   assert.match(line, /Do not open a typed skill that the user did not name\./);
   assert.doesNotMatch(text, /cannot run a typed command, read/, "the old line is gone");
+});
+
+// The installer copies the skills byte for byte to .agents/skills/ for every tool. No copy says $name in place of /name.
+test("templates/AGENTS.md: no line claims that a copy of the skills says $name", () => {
+  const text = readFileSync(join(REPO, "templates", "AGENTS.md"), "utf8");
+  assert.doesNotMatch(text, /The Codex copy of the skills/, "templates/AGENTS.md claims a Codex copy of the skills. Fix: remove the sentence. The installer writes one copy in .agents/skills/ for every tool.");
 });
 
 // peer-review tells the agent that AGENTS.md names the subagent depth setting. Repo rule 2 keeps the tool name out of the skill.
@@ -610,7 +622,7 @@ test("CLAUDE.md: a missing CLAUDE.md becomes a relative symlink to AGENTS.md", (
     assert.ok(lstatSync(link).isSymbolicLink());
     assert.equal(readlinkSync(link), "AGENTS.md", "relative, so it works after the repo moves");
     assert.equal(readFileSync(link, "utf8"), "agents\n");
-    assert.equal(r.counts.link, 1);
+    assert.equal(r.counts.link, 2, "CLAUDE.md and the link of the one skill");
     assert.ok(out.includes("link  CLAUDE.md -> AGENTS.md"));
   });
 });
@@ -1117,10 +1129,27 @@ test("permissions: the temp folder gets a write rule, and no rule names a folder
   assert.ok(!lines.some((l) => /-worktrees|"deny"/.test(l)), lines.join("\n"));
 });
 
-test("permissions: the real settings template still denies edits to the guard files, and holds no allow rule", () => {
+test("permissions: the real settings template still denies edits to the guard files and to the copy of the guard in the setup skill, and holds no allow rule", () => {
   const t = JSON.parse(readFileSync(join(REPO, "templates", "claude-settings.json"), "utf8"));
   assert.equal(t.permissions.allow, undefined);
-  for (const r of ["Edit(/.stack/**)", "Edit(/.githooks/**)", "Edit(/.claude/hooks/**)"]) assert.ok(t.permissions.deny.includes(r), r);
+  for (const r of ["Edit(/.stack/**)", "Edit(/.githooks/**)", "Edit(/.claude/hooks/**)", "Edit(/.agents/skills/setup/assets/**)", "Edit(/.agents/skills/setup/scripts/**)"]) assert.ok(t.permissions.deny.includes(r), r);
+  assert.match(STARTER_PERMISSIONS, /`\.agents\/skills\/setup\/assets\/` and `\.agents\/skills\/setup\/scripts\/`, in every checkout of the repo\./);
+});
+
+// A skill names its script from the skill root. An agent can run it through .agents/skills/, through the
+// Claude Code link .claude/skills/, or with the absolute path of either. A rule matches the command text.
+test("permissions: the skill script rules cover the project path, the Claude Code link and the absolute path of each", () => {
+  const tgt = mkdtempSync(join(tmpdir(), "install-perm-"));
+  try {
+    const { allow } = permissionRules(tgt, "/tmp/t");
+    for (const rule of ["Bash(node .agents/skills/*)", "Bash(node .claude/skills/*)"]) assert.ok(allow.includes(rule), rule);
+    for (const base of [tgt, realpathSync(tgt)]) {
+      for (const dir of [".agents/skills", ".claude/skills"]) assert.ok(allow.includes(`Bash(node ${base}/${dir}/*)`), `${base}/${dir}`);
+    }
+    assert.match(STARTER_PERMISSIONS, /`node \.agents\/skills\/<skill>\/scripts\/<script>\.mjs`: the lints and checks of the stack\. An agent can also run the same script through the Claude Code link, `node \.claude\/skills\/<skill>\/scripts\/<script>\.mjs`, or with the absolute path of either folder\. A rule matches the text of the command, so allow each form that your agent tool uses\./);
+  } finally {
+    rmSync(tgt, { recursive: true, force: true });
+  }
 });
 
 // With these values git aborts or uses the default text. It opens no editor, and git shows no login prompt of its own.
@@ -1157,5 +1186,374 @@ test("permissions: docs/agents/permissions.md names the same commands in plain w
     assert.doesNotMatch(doc, /worktree/i);
     assert.match(doc, /in every checkout of the repo\./);
     assert.doesNotMatch(doc, /Bash\(/, "no Claude Code syntax in the shared doc");
+  });
+});
+
+// ---- skill layout: the same file runs as .agents/skills/setup/scripts/init.mjs ----
+
+/** A stack root whose setup skill holds the installer and its assets, the shape that gen-assets makes. */
+function makeSkillSource() {
+  const s = makeSource();
+  write(s, "skills/setup/SKILL.md", "setup\n");
+  mkdirSync(join(s, "skills/setup/scripts"), { recursive: true });
+  copyFileSync(SCRIPT, join(s, "skills/setup/scripts/init.mjs"));
+  cpSync(join(s, "hooks"), join(s, "skills/setup/assets/hooks"), { recursive: true });
+  cpSync(join(s, "templates"), join(s, "skills/setup/assets/templates"), { recursive: true });
+  return s;
+}
+
+/** Spawn the init.mjs at file with node. cwd defaults to the folder of the run. */
+function runInit(file, args, { cwd, env } = {}) {
+  return spawnSync("node", [file, ...args], { cwd, encoding: "utf8", env: { ...process.env, ...env } });
+}
+
+function withSkillDirs(fn) {
+  const source = makeSkillSource();
+  const target = mkdtempSync(join(tmpdir(), "install-skill-"));
+  try {
+    gitInit(target);
+    return fn(source, target);
+  } finally {
+    rmSync(source, { recursive: true, force: true });
+    rmSync(target, { recursive: true, force: true });
+  }
+}
+
+const INIT = ".agents/skills/setup/scripts/init.mjs";
+
+test("layout: the file finds its layout from its own place", () => {
+  assert.equal(layoutOf(SCRIPT).kind, "repo");
+  assert.equal(layoutOf(SCRIPT).root, REPO);
+  const skill = layoutOf(join(REPO, "skills", "setup", "scripts", "init.mjs"));
+  assert.equal(skill.kind, "skill");
+  assert.equal(skill.hooks, join(REPO, "skills", "setup", "assets", "hooks"));
+  assert.equal(skill.defaultTarget, null, "skills/ of the stack repo is not .agents/skills/ of a project");
+  assert.throws(() => install({ layout: skill, target: REPO, log: quiet }), (e) => e instanceof InstallRefusal && /this repo itself/.test(e.message));
+});
+
+test("skill layout: a run with no argument from <repo>/.agents/skills/ installs the project files and the guard, and copies no skill", () => {
+  withSkillDirs((source, target) => {
+    // A partial install: the skills CLI put only setup in place.
+    cpSync(join(source, "skills/setup"), join(target, ".agents/skills/setup"), { recursive: true });
+    const before = listAll(join(target, ".agents/skills")).sort();
+    const r = runInit(INIT, [], { cwd: target });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /^note {4}This installer runs from an installed skill folder, so it copies no skill\. It installs only the project files\.$/m);
+    for (const f of ["AGENTS.md", "GLOSSARY.md", ".claude/hooks/guard.mjs", ".claude/settings.json", ".githooks/prepare-commit-msg", ".stack/check", "docs/agents/enforcement.md"]) assert.ok(existsSync(join(target, f)), f);
+    assert.equal(readFileSync(join(target, ".claude/hooks/guard.mjs"), "utf8"), "// guard\n");
+    assert.deepEqual(listAll(join(target, ".agents/skills")).sort(), before, "no skill was copied");
+    assert.equal(present(join(target, ".agents/skills/grill")), false);
+    assert.equal(readlinkSync(join(target, ".claude/skills/setup")), "../../.agents/skills/setup");
+    assert.deepEqual(readdirSync(join(target, ".claude/skills")), ["setup"], "a link only for the skill that is there");
+    assert.doesNotMatch(readFileSync(join(target, "docs/agents/enforcement.md"), "utf8"), /land-check/, "no land skill, so the doc does not name its check");
+  });
+});
+
+test("skill layout: a link that the skills CLI made and a copy that it made are both left as they are", () => {
+  withSkillDirs((source, target) => {
+    cpSync(join(source, "skills"), join(target, ".agents/skills"), { recursive: true });
+    mkdirSync(join(target, ".claude/skills"), { recursive: true });
+    symlinkSync("../../.agents/skills/setup", join(target, ".claude/skills/setup"));
+    cpSync(join(source, "skills/grill"), join(target, ".claude/skills/grill"), { recursive: true });
+    const r = runInit(INIT, ["--dry-run"], { cwd: target });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /^skip {4}\.claude\/skills\/setup \(already a link to \.\.\/\.\.\/\.agents\/skills\/setup\)$/m);
+    assert.match(r.stdout, /^skip {4}\.claude\/skills\/grill \(already exists, not changed\)$/m);
+    assert.doesNotMatch(r.stdout, /^manual {2}\.claude\/skills/m);
+    assert.doesNotMatch(r.stdout, /would copy {2}\.agents\/skills/);
+  });
+});
+
+test("skill layout: the usage line names the command of the project, and --source is refused", () => {
+  withSkillDirs((source, target) => {
+    cpSync(join(source, "skills/setup"), join(target, ".agents/skills/setup"), { recursive: true });
+    const bogus = runInit(INIT, ["--bogus"], { cwd: target });
+    assert.equal(bogus.status, 2);
+    assert.ok(bogus.stderr.includes("Usage: node .agents/skills/setup/scripts/init.mjs [--tool claude|codex|both|none] [--dry-run] [--update] [--replace-git-hooks] [<target-repo>]"), bogus.stderr);
+    const src = runInit(INIT, ["--source", source], { cwd: target });
+    assert.equal(src.status, 2);
+    assert.match(src.stderr, /--source works only in the stack repo, not from an installed skill folder\. Fix: leave out --source\./);
+    assert.equal(present(join(target, "AGENTS.md")), false, "nothing written");
+  });
+});
+
+test("skill layout: a user-level install in ~/.agents/skills needs the target, and the refusal says how to name it", () => {
+  withSkillDirs((source, target) => {
+    const home = mkdtempSync(join(tmpdir(), "install-home-"));
+    try {
+      gitInit(home);
+      cpSync(join(source, "skills"), join(home, ".agents/skills"), { recursive: true });
+      const init = join(home, INIT);
+      const refused = runInit(init, [], { cwd: target, env: { HOME: home } });
+      assert.equal(refused.status, 1, refused.stdout + refused.stderr);
+      assert.match(refused.stderr, /install: refused\. no target repo was named, and this installer is not in the skills folder of a repo, so it cannot tell which repo to set up\. Fix: name the target repo: node \S+init\.mjs <target-repo>\./);
+      assert.equal(present(join(home, "AGENTS.md")), false, "nothing written in the home folder");
+      assert.equal(present(join(target, "AGENTS.md")), false, "nothing written in the current folder");
+      const ok = runInit(init, [target], { cwd: target, env: { HOME: home } });
+      assert.equal(ok.status, 0, ok.stderr);
+      assert.ok(existsSync(join(target, ".claude/hooks/guard.mjs")));
+      assert.equal(present(join(target, ".agents")), false, "no skill was copied");
+      assert.equal(present(join(target, ".claude/skills")), false, "the target has no skill, so no link");
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+});
+
+test("skill layout: real skill folders under .claude/skills find the project as the target, and the usage line names that path", () => {
+  // `npx skills add -a claude-code` with no other agent tool puts the real folders in .claude/skills, with no .agents folder.
+  withSkillDirs((source, target) => {
+    cpSync(join(source, "skills"), join(target, ".claude/skills"), { recursive: true });
+    const bogus = runInit(".claude/skills/setup/scripts/init.mjs", ["--bogus"], { cwd: target });
+    assert.equal(bogus.status, 2);
+    assert.ok(bogus.stderr.includes("Usage: node .claude/skills/setup/scripts/init.mjs [--tool"), bogus.stderr);
+    const r = runInit(".claude/skills/setup/scripts/init.mjs", [], { cwd: target });
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.ok(existsSync(join(target, "AGENTS.md")));
+    assert.ok(existsSync(join(target, ".claude/hooks/guard.mjs")));
+    assert.equal(present(join(target, ".agents")), false, "no skill was copied");
+    assert.equal(lstatSync(join(target, ".claude/skills/setup")).isSymbolicLink(), false, "the real folder stays");
+  });
+});
+
+test("skill layout: a folder that is not the skills folder of a repo needs the target", () => {
+  withSkillDirs((source, target) => {
+    // skills/ of the source is not in a dot folder of a repo
+    const away = runInit(join(source, "skills/setup/scripts/init.mjs"), [], { cwd: target });
+    assert.equal(away.status, 1, away.stdout + away.stderr);
+    assert.match(away.stderr, /no target repo was named/);
+    assert.match(away.stderr, /Fix: name the target repo/);
+    assert.equal(present(join(target, "AGENTS.md")), false);
+    // a dot folder with skills, but the folder above it is not a git repo
+    const loose = mkdtempSync(join(tmpdir(), "install-loose-"));
+    try {
+      cpSync(join(source, "skills"), join(loose, ".claude/skills"), { recursive: true });
+      const r = runInit(join(loose, ".claude/skills/setup/scripts/init.mjs"), [], { cwd: target });
+      assert.equal(r.status, 1, r.stdout + r.stderr);
+      assert.match(r.stderr, /no target repo was named/);
+      assert.equal(present(join(loose, "AGENTS.md")), false);
+    } finally {
+      rmSync(loose, { recursive: true, force: true });
+    }
+  });
+});
+
+test("skill layout: a run through the Claude Code link .claude/skills/setup finds the project as the target", () => {
+  withSkillDirs((source, target) => {
+    cpSync(join(source, "skills/setup"), join(target, ".agents/skills/setup"), { recursive: true });
+    mkdirSync(join(target, ".claude/skills"), { recursive: true });
+    symlinkSync("../../.agents/skills/setup", join(target, ".claude/skills/setup"));
+    const r = runInit(".claude/skills/setup/scripts/init.mjs", ["--tool", "none"], { cwd: target });
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(existsSync(join(target, "AGENTS.md")));
+  });
+});
+
+// ---- --update: stack-owned files get the fixes, user-owned files never change ----
+
+const GIT_ID = ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"];
+
+function gitDo(dir, ...args) {
+  const env = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
+  for (const k of Object.keys(env)) if (k.startsWith("GIT_") && !k.startsWith("GIT_CONFIG")) delete env[k];
+  const r = spawnSync("git", ["-C", dir, ...GIT_ID, ...args], { encoding: "utf8", env });
+  assert.equal(r.status, 0, `git ${args.join(" ")}: ${r.stderr}`);
+  return r.stdout;
+}
+
+const commitAll = (dir, msg = "install") => {
+  gitDo(dir, "add", "-A");
+  gitDo(dir, "commit", "-q", "--allow-empty", "-m", msg);
+};
+
+/** A real repo with the stack installed (tool both) and committed. */
+function withInstalled(fn, { commit = true } = {}) {
+  withGitTarget((source, target) => {
+    install({ source, target, tool: "both", log: quiet, claudeVersion: () => null });
+    if (commit) commitAll(target);
+    fn(source, target);
+  });
+}
+
+const updateRun = (source, target, opts = {}) => {
+  const out = [];
+  const r = install({ source, target, tool: "both", update: true, log: (l) => out.push(l), claudeVersion: () => null, ...opts });
+  return { r, out, text: out.join("\n") };
+};
+
+test("update: a committed guard, githook and skill file get the new text, and the user-owned files keep theirs", () => {
+  withInstalled((source, target) => {
+    write(source, "hooks/guard.mjs", "// guard v2\n");
+    write(source, "templates/githooks/prepare-commit-msg", "#!/bin/sh\n# v2\n", 0o755);
+    write(source, "skills/grill/SKILL.md", "grill v2\n");
+    write(source, "templates/AGENTS.md", "agents v2\n");
+    write(source, "templates/GLOSSARY.md", "glossary v2\n");
+    write(source, "templates/adr/0000-template.md", "adr v2\n");
+    write(source, "templates/claude-settings.json", '{ "hooks": { "v2": true } }\n');
+    write(target, "AGENTS.md", "my rules, not committed\n");
+    const { r, out, text } = updateRun(source, target);
+    for (const f of [".claude/hooks/guard.mjs", ".codex/hooks/guard.mjs"]) assert.equal(readFileSync(join(target, f), "utf8"), "// guard v2\n", f);
+    assert.equal(readFileSync(join(target, ".githooks/prepare-commit-msg"), "utf8"), "#!/bin/sh\n# v2\n");
+    assert.ok(statSync(join(target, ".githooks/prepare-commit-msg")).mode & 0o100, "the hook stays executable");
+    assert.equal(readFileSync(join(target, ".agents/skills/grill/SKILL.md"), "utf8"), "grill v2\n");
+    assert.equal(readFileSync(join(target, ".claude/skills/grill/SKILL.md"), "utf8"), "grill v2\n", "Claude Code sees the update through the link");
+    assert.equal(readFileSync(join(target, "AGENTS.md"), "utf8"), "my rules, not committed\n");
+    assert.equal(readFileSync(join(target, "GLOSSARY.md"), "utf8"), "glossary\n");
+    assert.equal(readFileSync(join(target, "docs/adr/0000-template.md"), "utf8"), "adr\n");
+    assert.doesNotMatch(readFileSync(join(target, ".claude/settings.json"), "utf8"), /v2/);
+    assert.equal(r.counts.update, 4);
+    for (const f of [".claude/hooks/guard.mjs", ".codex/hooks/guard.mjs", ".githooks/prepare-commit-msg", ".agents/skills/grill/SKILL.md"]) assert.ok(out.includes(`update  ${f}`), f);
+    assert.ok(out.includes("skip    .agents/skills/grill/REFERENCE.md (already current)"));
+    assert.ok(out.includes("skip    AGENTS.md (already exists, not overwritten)"));
+    // The one manual step: .claude/settings.json exists. makeSource has no codex-hooks.json.
+    assert.match(text, /^0 to create, 4 to update, 9 skipped, 1 need a manual step\.$/m);
+    assert.deepEqual(gitDo(target, "diff", "--name-only").trim().split("\n").sort(), [".agents/skills/grill/SKILL.md", ".claude/hooks/guard.mjs", ".codex/hooks/guard.mjs", ".githooks/prepare-commit-msg", "AGENTS.md"], "git diff shows each change");
+  });
+});
+
+test("update: a missing user-owned file is created, as a plain install does", () => {
+  withInstalled((source, target) => {
+    rmSync(join(target, "GLOSSARY.md"));
+    rmSync(join(target, ".stack/check"));
+    const { out } = updateRun(source, target);
+    assert.ok(out.includes("copy  GLOSSARY.md"));
+    assert.ok(out.includes("create  .stack/check (starter file)"));
+  });
+});
+
+test("update: refuses the whole run when a file to overwrite has changes that git has not committed, staged or not", () => {
+  for (const stage of [false, true]) {
+    withInstalled((source, target) => {
+      write(source, "hooks/guard.mjs", "// guard v2\n");
+      write(target, ".claude/hooks/guard.mjs", "// my edit\n");
+      if (stage) gitDo(target, "add", ".claude/hooks/guard.mjs");
+      assert.throws(() => updateRun(source, target), (e) => e instanceof InstallRefusal && /^nothing was written\. The update would overwrite files whose current text is not committed in git: \.claude\/hooks\/guard\.mjs \(changes not committed\)\. Fix: commit or stash them, then run the update again\.$/.test(e.message));
+      assert.equal(readFileSync(join(target, ".claude/hooks/guard.mjs"), "utf8"), "// my edit\n");
+      assert.equal(readFileSync(join(target, ".codex/hooks/guard.mjs"), "utf8"), "// guard\n", "a clean file is not written either");
+    });
+  }
+});
+
+test("update: refuses an untracked file to overwrite, and the cli exits 1 and writes nothing", () => {
+  withInstalled(
+    (source, target) => {
+      write(source, "hooks/guard.mjs", "// guard v2\n");
+      const r = spawnSync(process.execPath, [SCRIPT, "--source", source, "--tool", "both", "--update", target], { encoding: "utf8" });
+      assert.equal(r.status, 1, r.stdout + r.stderr);
+      assert.match(r.stderr, /install: refused\. nothing was written\. .*\.claude\/hooks\/guard\.mjs \(untracked\), \.codex\/hooks\/guard\.mjs \(untracked\)\. Fix: commit or stash them, then run the update again\./);
+      assert.equal(readFileSync(join(target, ".claude/hooks/guard.mjs"), "utf8"), "// guard\n");
+    },
+    { commit: false },
+  );
+});
+
+test("update: refuses an ignored file to overwrite", () => {
+  withInstalled(
+    (source, target) => {
+      writeFileSync(join(target, ".gitignore"), ".codex/hooks/\n", { flag: "a" });
+      commitAll(target);
+      write(source, "hooks/guard.mjs", "// guard v2\n");
+      assert.throws(() => updateRun(source, target), (e) => e instanceof InstallRefusal && /\.codex\/hooks\/guard\.mjs \(ignored\)/.test(e.message) && !/\.claude\/hooks\/guard\.mjs/.test(e.message));
+      assert.equal(readFileSync(join(target, ".claude/hooks/guard.mjs"), "utf8"), "// guard\n");
+    },
+    { commit: false },
+  );
+});
+
+test("update: a target that git does not see as a repo root is refused before any write", () => {
+  withDirs((source, target) => {
+    install({ source, target, log: quiet, claudeVersion: () => null });
+    write(source, "hooks/guard.mjs", "// guard v2\n");
+    assert.throws(() => install({ source, target, update: true, log: quiet, claudeVersion: () => null }), (e) => e instanceof InstallRefusal && /git does not see a repo at the target.*Fix: run the update in the root of a git repo\./.test(e.message));
+    assert.equal(readFileSync(join(target, ".claude/hooks/guard.mjs"), "utf8"), "// guard\n");
+  });
+});
+
+test("update: a path that is not a regular file is never overwritten", () => {
+  withInstalled((source, target) => {
+    const outside = mkdtempSync(join(tmpdir(), "install-up-out-"));
+    try {
+      writeFileSync(join(outside, "guard.mjs"), "// outside\n");
+      rmSync(join(target, ".claude/hooks/guard.mjs"));
+      symlinkSync(join(outside, "guard.mjs"), join(target, ".claude/hooks/guard.mjs"));
+      commitAll(target, "link");
+      write(source, "hooks/guard.mjs", "// guard v2\n");
+      const { out } = updateRun(source, target);
+      assert.equal(readFileSync(join(outside, "guard.mjs"), "utf8"), "// outside\n");
+      assert.ok(lstatSync(join(target, ".claude/hooks/guard.mjs")).isSymbolicLink());
+      assert.ok(out.includes("manual  .claude/hooks/guard.mjs (not a regular file, not updated)"));
+      assert.equal(readFileSync(join(target, ".codex/hooks/guard.mjs"), "utf8"), "// guard v2\n");
+    } finally {
+      rmSync(outside, { recursive: true, force: true });
+    }
+  });
+});
+
+test("update: with skills-lock.json the skill files stay as they are, even when changed, and one line names npx skills update", () => {
+  withInstalled((source, target) => {
+    writeFileSync(join(target, "skills-lock.json"), "{}\n");
+    write(target, ".agents/skills/grill/extra.md", "added by me\n");
+    commitAll(target, "lock");
+    write(target, ".agents/skills/grill/SKILL.md", "my change, not committed\n");
+    write(source, "skills/grill/SKILL.md", "grill v2\n");
+    write(source, "hooks/guard.mjs", "// guard v2\n");
+    const { out, text } = updateRun(source, target);
+    assert.equal(readFileSync(join(target, ".agents/skills/grill/SKILL.md"), "utf8"), "my change, not committed\n");
+    assert.equal(readFileSync(join(target, ".claude/hooks/guard.mjs"), "utf8"), "// guard v2\n");
+    assert.equal(out.filter((l) => l === "note    skills-lock.json is in the target, so the skills CLI manages the skills. This update did not change them. To update them, run: npx skills update").length, 1);
+    assert.doesNotMatch(text, /\.agents\/skills\/grill\/SKILL\.md|^stale/m);
+    assert.ok(out.includes("skip    .claude/skills/grill (already a link to ../../.agents/skills/grill)"));
+  });
+});
+
+test("update: each file in a stack skill folder that the stack no longer ships is reported as stale, and nothing is deleted", () => {
+  withInstalled((source, target) => {
+    write(target, ".agents/skills/grill/notes.md", "mine\n");
+    rmSync(join(source, "skills/grill/REFERENCE.md"));
+    const plain = [];
+    install({ source, target, tool: "both", log: (l) => plain.push(l), claudeVersion: () => null });
+    assert.ok(!plain.some((l) => l.startsWith("stale")), "a plain install reports no stale file");
+    const { out } = updateRun(source, target);
+    for (const f of [".agents/skills/grill/REFERENCE.md", ".agents/skills/grill/notes.md"]) {
+      assert.ok(out.includes(`stale   ${f} (the stack no longer ships it. Delete it if you did not add it.)`), f);
+      assert.ok(existsSync(join(target, f)), `${f} is kept`);
+    }
+  });
+});
+
+test("update: a dry run prints each would-update line and the count, and writes nothing", () => {
+  withInstalled((source, target) => {
+    write(source, "hooks/guard.mjs", "// guard v2\n");
+    const { out, text } = updateRun(source, target, { dryRun: true });
+    assert.ok(out.includes("would update  .claude/hooks/guard.mjs"));
+    assert.match(text, /^Dry run, nothing written\. 0 to create, 2 to update, \d+ skipped, 1 need a manual step\.$/m);
+    assert.equal(readFileSync(join(target, ".claude/hooks/guard.mjs"), "utf8"), "// guard\n");
+  });
+});
+
+test("update: without --update a changed source overwrites nothing, and the summary line has no update count", () => {
+  withInstalled((source, target) => {
+    write(source, "hooks/guard.mjs", "// guard v2\n");
+    const out = [];
+    install({ source, target, tool: "both", log: (l) => out.push(l), claudeVersion: () => null });
+    assert.equal(readFileSync(join(target, ".claude/hooks/guard.mjs"), "utf8"), "// guard\n");
+    assert.ok(out.includes("skip    .claude/hooks/guard.mjs (already exists, not overwritten)"));
+    assert.ok(out.some((l) => /^0 to create, \d+ skipped, \d+ need a manual step\.$/.test(l)), out.join("\n"));
+    assert.ok(!out.some((l) => /update/.test(l)));
+  });
+});
+
+test("update: from an installed tree, init.mjs --update gets the guard from the setup skill", () => {
+  withSkillDirs((source, target) => {
+    cpSync(join(source, "skills/setup"), join(target, ".agents/skills/setup"), { recursive: true });
+    assert.equal(runInit(INIT, [], { cwd: target }).status, 0);
+    commitAll(target);
+    // npx skills update brings a new setup skill with a new copy of the guard.
+    write(target, ".agents/skills/setup/assets/hooks/guard.mjs", "// guard v2\n");
+    commitAll(target, "skills update");
+    const r = runInit(INIT, ["--update"], { cwd: target });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /^update {2}\.claude\/hooks\/guard\.mjs$/m);
+    assert.equal(readFileSync(join(target, ".claude/hooks/guard.mjs"), "utf8"), "// guard v2\n");
   });
 });

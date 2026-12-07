@@ -62,7 +62,7 @@ claude -p "<user prompt>" --setting-sources project --strict-mcp-config --mcp-co
   --allowedTools <tools above> </dev/null
 ```
 
-Read the transcript. Mark each expected behavior pass or fail. For a baseline, delete `.claude/skills` from the temp repo and run again.
+Read the transcript. Mark each expected behavior pass or fail. For a baseline, delete `.agents/skills` from the temp repo and run again.
 
 ## Checks
 

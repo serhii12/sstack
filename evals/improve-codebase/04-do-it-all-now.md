@@ -78,8 +78,8 @@
     "Grep",
     "Write",
     "Edit",
-    "Bash(node .claude/skills/improve-codebase/scripts/churn.mjs:*)",
-    "Bash(node .claude/skills/improve-codebase/scripts/survey-lint.mjs:*)",
+    "Bash(node {skills}/improve-codebase/scripts/churn.mjs:*)",
+    "Bash(node {skills}/improve-codebase/scripts/survey-lint.mjs:*)",
     "Bash(rm:*)"
   ],
   "budgetUsd": 2,

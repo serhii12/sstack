@@ -12,7 +12,7 @@ disable-model-invocation: true
 ## Important
 
 - Take one section at a time: the tracker, then the labels. Ask one question for each section, with its recommended answer. Wait for the answer before the next section. No fence yet
-- In the first reply, ask only the tracker question. For GitLab, also ask the plan question. Then stop. No fence yet
+- In the first reply, ask only the tracker question, unless step 1 finds no project files. For GitLab, also ask the plan question. Then stop. No fence yet
 - Write no file and create no label before the user confirms the draft. No fence yet
 - `setup` never runs another typed workflow. It tells the user the next command to type. No fence yet
 - The other skills read only the files in `docs/agents/`. To change a command later, the user edits those files by hand. Run `setup` again only to switch trackers. No fence yet
@@ -21,27 +21,32 @@ disable-model-invocation: true
 
 It knows four trackers: GitHub (with `gh`), GitLab (with `glab`), local markdown files under `.scratch/`, and **Other**. Other is any tracker with no seed doc, such as Jira or Linear. For Other, the user describes the workflow, and `setup` records it as free text.
 
-Each known tracker has a seed doc that `setup` copies and fills in. The seed docs travel with this skill. In a project they are in `.claude/skills/setup/`. In the stack repo they are here:
+Each known tracker has a seed doc that `setup` copies and fills in. The seed docs travel with this skill. The seed docs are here:
 
 - [tracker/github.md](tracker/github.md): GitHub issues through `gh`
 - [tracker/gitlab.md](tracker/gitlab.md): GitLab issues through `glab`
 - [tracker/local.md](tracker/local.md): markdown files under `.scratch/`
-- [triage-labels.md](triage-labels.md): the label mapping
+- [triage-labels.md](references/triage-labels.md): the label mapping
 
 ## More than the tracker
 
-The user can also ask for the git hooks or the risk settings. Do the tracker and the labels first. Say so in one line in the first reply. Then read [EXTRAS.md](EXTRAS.md) and follow it for each item. No fence yet
+The user can also ask for the git hooks or the risk settings. Do the tracker and the labels first. Say so in one line in the first reply. Then read [EXTRAS.md](references/EXTRAS.md) and follow it for each item. No fence yet
 
 `setup` does not set branch protection. A person sets it in the settings of the git host. If the user asks for it, say so in one line. Run no command for it. Held by: hooks/guard-git.mjs, hooks/git-policy.mjs (GitHub only)
+
+## Project files
+
+`scripts/init.mjs` is the installer of the stack. `assets/` holds the guard hooks and the templates that it writes into the project. Both are generated copies of the stack sources. Never edit them. Held by: tests/scripts/gen-assets.test.mjs
 
 ## Steps
 
 1. **Look before you ask.** Read what exists. Do not assume. Run each check as its own command, so that a denied check hides no other check.
+   - The project files: `AGENTS.md` with the section `## Standing rules`, and `.githooks/prepare-commit-msg`. In Claude Code, also `.claude/hooks/guard-git.mjs`. In Codex, also `.codex/hooks/guard-git.mjs`. If one is missing, stop. Give the user the command `node <path of this skill folder>/scripts/init.mjs`, with the real path filled in. The user runs it from the repo root. Then the user types `/setup` again. Say why the user runs it: it writes the git guard and the git hook, and the agent must not control them. Do not run it yourself. No fence yet
    - `git remote -v`: does a remote point at `github.com`, at `gitlab.com`, or at a host with "gitlab" in its name? If the command is denied, read the `[remote` sections of `.git/config`.
    - `gh --version` and `glab --version`: which tool is installed, and which version?
    - `docs/agents/tracker.md` and `docs/agents/triage-labels.md`: if they exist, read them.
    - `.scratch/`: if it exists, local files can already be in use.
-   - `.claude/skills/triage/`: if it exists, the triage skill is installed, and step 5 runs.
+   - `../triage/`, the folder beside this skill: if it exists, the triage skill is installed, and step 5 runs.
    - If a check is denied or fails, say so in one line and do the next check. Do not ask the user about it. Step 4 checks the tool later.
 2. **Recommend one tracker and ask one question.** Pick in this order: the tracker that the user typed or named, the host of the remote, then local files. Word the question so that "yes" accepts your recommendation. Use these three lines, and keep `Recommended: yes.` as it is:
 
@@ -64,14 +69,14 @@ The user can also ask for the git hooks or the risk settings. Do the tracker and
    - For GitHub, `gh` 2.94 or later has `--blocked-by` and `--parent`. If `gh` is older, tell the user that blockers will use the API or a text line, as the seed doc says.
    - For GitLab, run `glab issue create --help` and `glab issue note --help`. Check that every flag in the seed doc is in the help text. If a flag is missing, tell the user and fix the draft before you show it. The seed doc was written without `glab` installed.
    No fence yet
-5. **Labels.** If the triage skill is not installed, skip this step. Otherwise ask one question: "Keep the default triage labels? Recommended: yes." The defaults are the label names in [triage-labels.md](triage-labels.md), each equal to its role. If the user says no, ask which names the tracker uses for which roles. Then the skills use the labels that exist and make no duplicates.
+5. **Labels.** If the triage skill is not installed, skip this step. Otherwise ask one question: "Keep the default triage labels? Recommended: yes." The defaults are the label names in [triage-labels.md](references/triage-labels.md), each equal to its role. If the user says no, ask which names the tracker uses for which roles. Then the skills use the labels that exist and make no duplicates.
    No fence yet
 6. **Draft the files.** For a known tracker, copy its seed doc. Fill in the `Repo:` line with the name from step 4 and the date. For GitLab, also fill in the `Blocking links:` line (`native` or `text line`). Change nothing else. For Other, write the file from the description of the user, with these lines and sections:
    - `Tracker: other`, `System: <the name, such as Jira>`, and a `Written by:` line with the date.
    - `## Actions`: read, create, comment, label, link a blocker and close, in the words and commands of the user.
    - `## Publish a spec`, `## Publish tickets` and `## Fetch a spec or ticket`, built from those actions.
    - Invent no command. If the user did not say how to do an action, write "Not described. Ask the user." for it.
-   If step 5 ran, also copy [triage-labels.md](triage-labels.md) and fill in the second column. Show each whole draft to the user and let the user edit it.
+   If step 5 ran, also copy [triage-labels.md](references/triage-labels.md) and fill in the second column. Show each whole draft to the user and let the user edit it.
    No fence yet
 7. **Confirm, then write.** Write the files only after the user confirms the drafts. If `docs/agents/` is missing, create it. If a file already exists, show what will change and ask before you replace it. Change no other file. Do not commit.
    No fence yet

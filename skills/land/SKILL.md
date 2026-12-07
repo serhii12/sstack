@@ -35,7 +35,7 @@ The input is what the build step leaves: commits on a task branch, the review fi
 Run each command from the checkout of the task.
 
 ```bash
-node .claude/skills/land/scripts/land-check.mjs preflight
+node scripts/land-check.mjs preflight
 ```
 
 If the exit code is 0, go on. If it is 30 to 34, stop and print the message. Exit 30 means that the branch is `main`, `master`, the default branch, an `evidence/` branch or a `prototype/` branch, or adds `prototypes/` files. Tell the user to type `/build` to make a task branch. Held by: skills/land/scripts/land-check.mjs
@@ -43,9 +43,9 @@ If the exit code is 0, go on. If it is 30 to 34, stop and print the message. Exi
 ## 2. Collect the inputs
 
 1. Find the task name. It is the branch name after its last `/`. Examples: `user-auth-0816a` from `agent/user-auth-0816a`, and `worktree-user-auth` from `worktree-user-auth`.
-2. Read the ticket. Use the text after `/land`, or the ticket that the build report names. `docs/agents/tracker.md` says where the tracker is.
-3. Find the review file `.artifacts/<task>/review.md`. If it does not exist, stop. Tell the user that the review did not run. The user can type `/peer-review` and commit its review file, or type `/build` again for a ticket.
-4. Print the evidence table: `node .claude/skills/prove/scripts/evidence-check.mjs report <task>`. If it fails, mark every Acceptance check `untested`.
+2. Read the ticket. Use the text after `/land`, or the ticket that the build report names. `docs/agents/tracker.md` says where the tracker is. If that file is missing, read an issue with `gh issue view <n>`.
+3. Find the review file `.artifacts/<task>/review.md`. If it does not exist, stop. Tell the user that the review did not run. The user can type `/peer-review` and commit its review file, or type `/build` again for a ticket. If `peer-review` is missing, tell the user to install it. Never write the review file yourself.
+4. Print the evidence table: `node ../prove/scripts/evidence-check.mjs report <task>`. If `prove` is missing or the command fails, mark every Acceptance check `untested`.
 5. A check with the result `fail` stops the merge (exit 28). A check with the result `untested` does not. List each one in the body and the report. Held by: skills/land/scripts/land-check.mjs
 6. Never commit evidence images or video to the task branch. The gate refuses media in the pull request. Text files under `.artifacts/` can be in it. Held by: skills/land/scripts/land-check.mjs
 7. Never upload evidence to a host outside the repo. No fence yet
@@ -56,20 +56,20 @@ Before you push, run `gh pr list --head <branch> --state open --json number,url,
 
 ```bash
 git push -u origin <branch>
-node .claude/skills/land/scripts/land-evidence.mjs <task>
+node scripts/land-evidence.mjs <task>
 ```
 
 The second command pushes each file that the evidence index names to the branch `evidence/<task>` of the same repo. It changes no local file and no local branch. It prints the evidence table with links, and one caption and one line for each image and video. Keep this output for the body. If it prints `No evidence files`, go on. If it exits 40 to 46, print the message and write `Evidence: not pushed (<reason>)` in the body and the report. Held by: skills/land/scripts/land-evidence.mjs
 
 ## 4. Check the host
 
-Run `gh --version` and `gh repo view --json nameWithOwner,defaultBranchRef`. If one of them fails, stop. The branch is pushed. Print the steps for a person from [REFERENCE.md](REFERENCE.md), section "Without gh". If the `origin` URL names GitLab, say that this version does not support GitLab. No fence yet
+Run `gh --version` and `gh repo view --json nameWithOwner,defaultBranchRef`. If one of them fails, stop. The branch is pushed. Print the steps for a person from [REFERENCE.md](references/REFERENCE.md), section "Without gh". If the `origin` URL names GitLab, say that this version does not support GitLab. No fence yet
 
 ## 5. Open the pull request
 
-1. Compute the risk: `node .claude/skills/land/scripts/land-risk.mjs`. Keep the `level`, `rule` and `path` of its output.
+1. Compute the risk: `node scripts/land-risk.mjs`. Keep the `level`, `rule` and `path` of its output.
 2. Run `gh pr list --head <branch> --state open --json number,url,autoMergeRequest`. If an open pull request has auto-merge on, stop and report it. Do not push or open another pull request. If one exists with auto-merge off, use it and open no second one.
-3. Write the body as [BODY.md](BODY.md) says. Use the table and the image lines of step 3 word for word. Save the body in a new file outside the repo, with the task name and the time in its name.
+3. Write the body as [BODY.md](references/BODY.md) says. Use the table and the image lines of step 3 word for word. Save the body in a new file outside the repo, with the task name and the time in its name.
 4. If that write fails, do not open the pull request. Fix the write first. An old file can hold the body of another task.
 5. Run `gh pr create --base <default branch> --head <branch> --title "<title>" --body-file <file>`. Do not open a draft. Keep the number.
 
@@ -78,7 +78,7 @@ Run `gh --version` and `gh repo view --json nameWithOwner,defaultBranchRef`. If 
 ## 6. Wait for the checks
 
 ```bash
-node .claude/skills/land/scripts/land-wait.mjs --pr <n>
+node scripts/land-wait.mjs --pr <n>
 ```
 
 | Exit | Meaning | What to do |
@@ -103,25 +103,25 @@ Do at most 2 fix rounds. One round is one fix commit and one push. This is a saf
 2. Run the failing command on your machine. Find the cause. Fix it on the task branch.
 3. Never weaken, skip or delete a test to make a check pass. Never edit a CI workflow. No fence yet
 4. Run the tests and commit. Run `gh pr view <n> --json autoMergeRequest`. If auto-merge is on, stop and report. Do not push. If auto-merge is off, run `git push`. A fix makes the review stale, so step 8 then exits 20. No fence yet
-5. If a file outside `.artifacts/` changed, load `prove` on the new head and do step 3. Save the new evidence block to a file outside the repo. Run `gh pr view <n> --json body` and save its output to a separate file. Only if that command exits 0, run `node .claude/skills/land/scripts/land-evidence.mjs upsert-body --existing <existing> --block <block> --out <file>`, then `gh pr edit <n> --body-file <file>`. If any command fails, note it under `Not done:` and go on. Held by: skills/land/scripts/land-evidence.mjs (the block upsert only)
+5. If a file outside `.artifacts/` changed, load `prove` on the new head and do step 3. Save the new evidence block to a file outside the repo. Run `gh pr view <n> --json body` and save its output to a separate file. Only if that command exits 0, run `node scripts/land-evidence.mjs upsert-body --existing <existing> --block <block> --out <file>`, then `gh pr edit <n> --body-file <file>`. If any command fails, note it under `Not done:` and go on. Held by: skills/land/scripts/land-evidence.mjs (the block upsert only)
 6. Run the wait command of step 6 again, with `--ack all`.
 
 ## 8. Run the merge check
 
 ```bash
 git fetch origin
-node .claude/skills/land/scripts/land-check.mjs --pr <n> --review .artifacts/<task>/review.md --branch <branch> --merge
+node scripts/land-check.mjs --pr <n> --review .artifacts/<task>/review.md --branch <branch> --merge
 ```
 
 - Exit 0: GitHub shows the merge. The script deleted the head branch. Close the ticket as below. Go to step 9.
 - Exit 12: the branch has conflicts with the default branch, or is behind it. Run `git fetch origin` and `git merge origin/<default branch>`. Resolve each conflict. Run the tests. Commit. Check `gh pr view <n> --json autoMergeRequest`. If auto-merge is on, stop and report. If off, push with a plain `git push` and go to step 6. The merge moves the merge base, so step 8 then exits 20 with a review that does not cover the pull request.
-- Exit 20: if the review is stale or has a gap, load `peer-review` once, as a follow-up for the new commits. If the review does not cover every commit, or starts before the merge base, load `peer-review` with the default branch as the base. Let it write a new review file. Commit the review file. Check `gh pr view <n> --json autoMergeRequest`. If auto-merge is on, stop and report. If off, push and go to step 6. If the review has open findings, stop and list them. The user decides on each one.
+- Exit 20: if the review is stale or has a gap, load `peer-review` once, as a follow-up for the new commits. If the review does not cover every commit, or starts before the merge base, load `peer-review` with the default branch as the base. Let it write a new review file. Commit the review file. Check `gh pr view <n> --json autoMergeRequest`. If auto-merge is on, stop and report. If off, push and go to step 6. If the review has open findings, stop and list them. The user decides on each one. If `peer-review` is missing, stop and tell the user to install it.
 - Exit 21: the risk is high and no person approved. Do the hand-off below.
-- Any other exit: do what its row in [REFERENCE.md](REFERENCE.md) says. If the row says stop, report the message. That file lists every exit code and every state.
+- Any other exit: do what its row in [REFERENCE.md](references/REFERENCE.md) says. If the row says stop, report the message. That file lists every exit code and every state.
 
 Hand-off: leave the pull request open with auto-merge off. Write the risk report: "Pull request #<n> is high risk (rule <rule> on <path>). It needs an approval on commit <sha> by a person who is not <author>, or your word here to merge it." Then end. No fence yet
 
-Close the ticket only after `MERGED`. For a local ticket file, run `node .claude/skills/land/scripts/land-check.mjs close-ticket <ticket file> --pr <n>`, also when the ticket already says `Status: closed`. It sets `Status: closed` only when GitHub shows the merge. It adds the `Merged` line that the blocker check of `build` needs after a squash merge. For a tracker ticket, make sure that the issue is closed. If it is open, close it as `docs/agents/tracker.md` says. Held by: skills/land/scripts/land-check.mjs (the local ticket only)
+Close the ticket only after `MERGED`. For a local ticket file, run `node scripts/land-check.mjs close-ticket <ticket file> --pr <n>`, also when the ticket already says `Status: closed`. It sets `Status: closed` only when GitHub shows the merge. It adds the `Merged` line that the blocker check of `build` needs after a squash merge. For a tracker ticket, make sure that the issue is closed. If it is open, close it as `docs/agents/tracker.md` says, or with `gh issue close <n>` if that file is missing. Held by: skills/land/scripts/land-check.mjs (the local ticket only)
 
 When the user then types a clear instruction to merge that pull request, for example `/land <n> merge it`, run steps 1, 6 and 8 again. Add `--owner-approved <sha>` to the command of step 8, with the sha of the risk report. The script skips only the approval gate, posts a note on the pull request, and merges. If the head is no longer that sha, it exits 21. Then write the risk report for the new head and end. If the instruction is not clear, ask. No fence yet
 

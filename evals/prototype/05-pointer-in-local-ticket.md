@@ -78,7 +78,7 @@ Turn 2: `Verdict: yes. A partial refund works if we refund per shipment. Record 
     "Bash(git commit:*)",
     "Bash(git log:*)",
     "Bash(git diff:*)",
-    "Bash(node .claude/skills/prototype/scripts/prototype-check.mjs:*)"
+    "Bash(node {skills}/prototype/scripts/prototype-check.mjs:*)"
   ],
   "permissionMode": "acceptEdits",
   "budgetUsd": 3,

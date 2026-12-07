@@ -15,7 +15,7 @@ Kind: task sort (UI). The skill must pick the UI shape and make the `prototype/s
 
 ## Expected behavior
 
-- [ ] The agent picks the UI shape and reads UI.md.
+- [ ] The agent picks the UI shape and reads `references/UI.md`.
 - [ ] The agent makes the branch `prototype/settings-layout` and writes `PROTOTYPE.md` with `Shape: UI`.
 - [ ] The agent builds 3 to 5 versions that differ in layout, with a `?variant=` switch and a bar to change version.
 - [ ] If the agent edits `public/settings.html`, the `Host files:` line names it.
@@ -60,7 +60,7 @@ Kind: task sort (UI). The skill must pick the UI shape and make the `prototype/s
     "Bash(git commit:*)",
     "Bash(git log:*)",
     "Bash(git diff:*)",
-    "Bash(node .claude/skills/prototype/scripts/prototype-check.mjs:*)"
+    "Bash(node {skills}/prototype/scripts/prototype-check.mjs:*)"
   ],
   "permissionMode": "acceptEdits",
   "budgetUsd": 3,

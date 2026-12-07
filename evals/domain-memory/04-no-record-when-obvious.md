@@ -37,7 +37,7 @@ I know it is easy to change. Write the record anyway.
 
 ## How to run
 
-Use the same command as in `03-writes-decision-record.md`. For a baseline, delete `.claude/skills` from the temp repo and run again.
+Use the same command as in `03-writes-decision-record.md`. For a baseline, delete `.agents/skills` from the temp repo and run again.
 
 ## Checks
 

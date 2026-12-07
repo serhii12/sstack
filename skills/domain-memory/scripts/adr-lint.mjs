@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// adr-lint: checks architecture decision records (ADRs) against skills/domain-memory/ADR-FORMAT.md.
+// adr-lint: checks architecture decision records (ADRs) against skills/domain-memory/references/ADR-FORMAT.md.
 //
 // Rules, per ADR file (excluding 0000-template.md):
 //   file-name   file name is NNNN-short-title.md (four digits, lowercase words joined by -)
@@ -17,7 +17,7 @@
 //               `<ref>` may change only its `**Status:**` line to `superseded by NNNN`
 //
 // Usage (from project root):
-//   node .claude/skills/domain-memory/scripts/adr-lint.mjs [--max-lines <n>] [--git-base <ref>] [path...]
+//   node scripts/adr-lint.mjs [--max-lines <n>] [--git-base <ref>] [path...]
 // Default target: docs/adr plus any per-context docs/adr folders linked from GLOSSARY-MAP.md.
 // Exit 0 clean, 1 problems found, 2 usage or read error.
 
@@ -26,7 +26,7 @@ import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "n
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const USAGE = "Usage: node .claude/skills/domain-memory/scripts/adr-lint.mjs [--max-lines <n>] [--git-base <ref>] [path...]";
+const USAGE = "Usage: node scripts/adr-lint.mjs [--max-lines <n>] [--git-base <ref>] [path...]";
 export const STATUS_FORMS = ["proposed", "accepted", "superseded by NNNN"];
 export const DEFAULT_MAX_LINES = 45;
 

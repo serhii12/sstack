@@ -25,7 +25,8 @@
 //     folder is followed, so `cd .git && rm -rf hooks` is blocked. A `cd` in a subshell is read as if it applies to the rest.
 //   - Writes that do not name a protected path: `find . -delete`, `rm -rf .`, `cp -a x/. .`, `rsync -a x/ .git/`,
 //     `tar -x -C .claude`, `H=.stack; rm $H/x` (an assignment of .git/hooks is blocked, of a guard path is not).
-//     `rm`, `mv` and `chmod -R` on the whole folder `.git`, `.claude` or `.codex` are blocked, but `cp -r x .claude` and `rsync --delete` are not.
+//     `rm`, `mv` and `chmod -R` on the whole folder `.git`, `.claude`, `.codex` or `.agents` are blocked, and so are they on
+//     `.agents/skills`, `.agents/skills/setup`, `.claude/skills` and `.claude/skills/setup`. `cp -r x .claude` and `rsync --delete` are not.
 //   - A guard path that an expansion builds from parts: `rm -rf .sta$(true)ck`, `rm -rf .sta$X`, `$(echo rm) -rf .stack`.
 //     A `$(...)` or backtick text is joined to its word, so `rm $(git rev-parse --show-toplevel)/.stack` is read.
 //   - A link made earlier, or by a program the policy does not know, and written later: `ln -s .stack /tmp/l` is
@@ -59,6 +60,14 @@
 //   - Pushes that do not use `git push`: `git send-pack`, `git http-push`, `git remote` with a pushurl and a hook.
 //   - A command text over 256 KB is blocked, and so is a null byte. The shell reads up to a null byte only.
 //   - The source folder `hooks/` of this repo is not protected. Only the installed copies `.claude/hooks` and `.codex/hooks` are, because `hooks/` is a common folder name.
+//     The copies of the guard and of the installer in the setup skill are protected: `.agents/skills/setup/assets` and
+//     `.agents/skills/setup/scripts`, and the same folders through the Claude Code link `.claude/skills/setup`.
+//     `init.mjs --update` installs the guard from them.
+//   - The installer of the stack is for a person only, because it writes the guard and the git hook. A run of
+//     `skills/setup/scripts/init.mjs` is blocked by each path form (`.agents/skills`, `.claude/skills`, an absolute path,
+//     or a `cd` into the folder), and so is a run of the `sstack` package through npx, bunx, npm exec, pnpm dlx or yarn dlx.
+//     Not seen: a `cd` to a variable before `node init.mjs`, a copy of init.mjs under another name, and `npx skills add`.
+//     The other skill scripts stay allowed (`node .agents/skills/<name>/scripts/<x>.mjs`).
 //   - People and scripts outside Claude Code and Codex. Branch protection on the host is the real fence.
 
 import path from "node:path";
@@ -118,19 +127,19 @@ const V = {
   protectedPath: {
     rule: "protected-path",
     reason:
-      "This command changes a file that holds the guard itself (.githooks, .stack, .git/config, .claude/settings, .claude/hooks, .codex/hooks, .codex/hooks.json, .codex/config.toml, .codex/rules).",
+      "This command changes a file that holds the guard itself (.githooks, .stack, .git/config, .claude/settings, .claude/hooks, .codex/hooks, .codex/hooks.json, .codex/config.toml, .codex/rules, .agents/skills/setup/assets, .agents/skills/setup/scripts).",
     fix: "Do not edit the guard files. Ask the owner to make the change.",
   },
   gitGuardPath: {
     rule: "protected-path",
     reason:
-      "This git command restores, removes, moves, cleans or overwrites a path that holds the guard itself (.githooks, .stack, .git/hooks, .git/config, .claude/settings, .claude/hooks, .codex/hooks, .codex/hooks.json, .codex/config.toml, .codex/rules).",
+      "This git command restores, removes, moves, cleans or overwrites a path that holds the guard itself (.githooks, .stack, .git/hooks, .git/config, .claude/settings, .claude/hooks, .codex/hooks, .codex/hooks.json, .codex/config.toml, .codex/rules, .agents/skills/setup/assets, .agents/skills/setup/scripts).",
     fix: "Do not change guard files with git. A person must make this change. Ask the owner.",
   },
   gitPathspecFile: {
     rule: "protected-path",
     reason:
-      "This git command reads its paths from a file, so the guard cannot see whether one of them is a guard file (.githooks, .stack, .git/hooks, .git/config, .claude/settings, .claude/hooks, .codex/hooks, .codex/hooks.json, .codex/config.toml, .codex/rules).",
+      "This git command reads its paths from a file, so the guard cannot see whether one of them is a guard file (.githooks, .stack, .git/hooks, .git/config, .claude/settings, .claude/hooks, .codex/hooks, .codex/hooks.json, .codex/config.toml, .codex/rules, .agents/skills/setup/assets, .agents/skills/setup/scripts).",
     fix: "Name each path on the command line. A person must change guard files.",
   },
   configInclude: {
@@ -167,7 +176,7 @@ const V = {
   mergeGate: {
     rule: "merge-gate",
     reason: "This command merges a pull or merge request outside the merge gate.",
-    fix: "Run node .claude/skills/land/scripts/land-check.mjs --merge <pr> instead.",
+    fix: "Run the merge gate of the land skill: node scripts/land-check.mjs --merge <pr>, from the folder of that skill.",
   },
   selfApprove: {
     rule: "self-approve",
@@ -177,12 +186,18 @@ const V = {
   githubProtection: {
     rule: "github-protection",
     reason: "This command changes branch protection, rulesets, auto-merge, review threads, or merges through the GitHub API.",
-    fix: "Let a person change host protection rules, and merge only through land-check.mjs --merge.",
+    fix: "Let a person change host protection rules. Merge only through the merge gate of the land skill: node scripts/land-check.mjs --merge <pr>, from the folder of that skill.",
   },
   ghListen: {
     rule: "gh-listen",
     reason: "This command runs gh event listen, which is not allowed.",
-    fix: "Use land-wait.mjs to watch pull request checks and reviews.",
+    fix: "Watch pull request checks and reviews with the land skill: node scripts/land-wait.mjs --pr <n>, from the folder of that skill.",
+  },
+  installer: {
+    rule: "stack-installer",
+    reason:
+      "This command runs the installer of the stack (init.mjs of the setup skill, or the sstack package). The installer writes the guard and the git hook, so only a person runs it.",
+    fix: "Ask the user to run the command in a terminal.",
   },
   prototypeMerge: {
     rule: "prototype-merge",
@@ -234,7 +249,7 @@ const WRITE_ALL = new Set([
 ]);
 // cp, install, ditto and rsync write only their destination: the last operand or the -t value.
 const COPY_LIKE = new Set(["cp", "ditto", "install", "rsync"]);
-// Programs that delete or move a whole folder. Their operand `.git`, `.claude` or `.codex` holds guard files.
+// Programs that delete or move a whole folder. Their operand `.git`, `.claude`, `.codex` or `.agents` holds guard files.
 const FOLDER_DESTROYERS = new Set(["mv", "rm", "rmdir", "shred", "unlink"]);
 // Programs that name an output file in an option. The value after the option is written.
 const OUTPUT_OPTIONS = new Map([
@@ -255,13 +270,17 @@ const INLINE_CODE = new Set([
 const STRING_RUNNERS = new Set(["flock", "parallel", "runuser", "script", "ssh", "su", "watch"]);
 const TAR = new Set(["bsdtar", "gtar", "tar"]);
 const GUARD_PATH =
-  /(?:^|[^\w.-])(?:\.githooks|\.stack|\.git\/config|\.git\/(?:head|packed-refs|refs\/heads\/(?:main|master))|\.claude\/(?:settings(?:\.local)?\.json|hooks)|\.codex\/(?:hooks(?:\.json)?|config\.toml|rules))(?![\w.-])/u;
+  /(?:^|[^\w.-])(?:\.githooks|\.stack|\.git\/config|\.git\/(?:head|packed-refs|refs\/heads\/(?:main|master))|\.claude\/(?:settings(?:\.local)?\.json|hooks)|\.codex\/(?:hooks(?:\.json)?|config\.toml|rules)|\.(?:agents|claude)\/skills\/setup\/(?:assets|scripts))(?![\w.-])/u;
 // Sample protected paths. A glob word that matches one of them may expand to it.
 const GUARD_SAMPLES = [
   ".githooks", ".githooks/prepare-commit-msg", ".stack", ".stack/check", ".git/config",
   ".claude/settings.json", ".claude/settings.local.json", ".claude/hooks", ".claude/hooks/guard-git.mjs",
   ".codex/hooks", ".codex/hooks/guard-git.mjs", ".codex/hooks.json", ".codex/config.toml", ".codex/rules", ".codex/rules/default.rules",
   ".git/HEAD", ".git/packed-refs", ".git/refs/heads/main", ".git/refs/heads/master",
+  ".agents/skills/setup/assets", ".agents/skills/setup/assets/hooks/guard-git.mjs", ".agents/skills/setup/assets/hooks/git-policy.mjs",
+  ".agents/skills/setup/scripts", ".agents/skills/setup/scripts/init.mjs",
+  ".claude/skills/setup/assets", ".claude/skills/setup/assets/hooks/guard-git.mjs", ".claude/skills/setup/assets/hooks/git-policy.mjs",
+  ".claude/skills/setup/scripts", ".claude/skills/setup/scripts/init.mjs",
 ];
 const HOOKS_SAMPLES = [".git/hooks", ".git/hooks/pre-commit"];
 
@@ -1199,7 +1218,7 @@ const expandBraces = (word) => {
 };
 
 // A word with too many variants is read for the names of guard paths only.
-const GUARD_FRAGMENT = /stack|githooks|\.git|claude|codex/u;
+const GUARD_FRAGMENT = /stack|githooks|\.git|claude|codex|\.agents/u;
 
 // A case-insensitive disk (macOS, Windows) opens `.STACK` as `.stack`, so the match ignores case.
 const hooksNamed = (text) =>
@@ -1267,10 +1286,14 @@ const outputTargets = (program, args) => {
   return found;
 };
 
-/** A whole folder that holds guard files: `.git`, `.claude` or `.codex`, with an optional ./ or ../ or $PWD/ in front. */
+/**
+ * A whole folder that holds guard files, with an optional ./ or ../ or $PWD/ in front: `.git`, `.claude`, `.codex`, `.agents`,
+ * and the folders of the setup skill that hold the copy of the guard: `.agents/skills`, `.agents/skills/setup`,
+ * `.claude/skills` and `.claude/skills/setup`.
+ */
 const guardFolder = (word) => {
   const clean = path.posix.normalize(word.replace(/^\$\{?PWD\}?\//u, "")).replace(/\/+$/u, "");
-  return /^(?:\.\.\/)*\.(?:git|claude|codex)$/iu.test(clean);
+  return /^(?:\.\.\/)*(?:\.(?:git|claude|codex|agents)|\.(?:agents|claude)\/skills(?:\/setup)?)$/iu.test(clean);
 };
 
 /** The operands of cp, install, ditto or rsync that get written. */
@@ -1513,6 +1536,68 @@ const joinedVerdict = (segment, state) => {
   return protectedVerdict(moved, words, assignments);
 };
 
+// ---- The installer of an installed stack: init.mjs of the setup skill, or the sstack package.
+// It writes the guard and the git hook, so a person runs it, never the agent. The other skill scripts stay allowed.
+const INSTALLER_SCRIPT = /(?:^|\/)skills\/setup\/scripts\/init\.mjs$/iu;
+// Programs that run a script file that they are given.
+const SCRIPT_RUNNERS = new Set(["node", "nodejs", "bun", "deno", "tsx", "ts-node", "vite-node"]);
+// Programs that fetch a package and run its bin, and the subcommands that do so.
+const PACKAGE_RUNNERS = new Map([
+  ["npx", null], ["bunx", null], ["pnpx", null],
+  ["npm", new Set(["exec", "x"])], ["pnpm", new Set(["dlx", "exec"])], ["yarn", new Set(["dlx", "exec"])], ["bun", new Set(["x"])],
+]);
+const PACKAGE_VALUE_OPTS = new Set(["-p", "--package", "-c", "--call", "--registry", "--cache", "--prefix", "-w", "--workspace"]);
+
+/** The name of the package that a spec names: `sstack@1`, `owner/sstack#main`, `github:owner/sstack`, `https://host/owner/sstack.git`. */
+const packageName = (spec) => {
+  const bare = spec.replace(/#.*$/u, "").replace(/\/+$/u, "").replace(/\.git$/iu, "");
+  const last = bare.split(/[/:]/u).at(-1) ?? "";
+  return last.replace(/@.*$/u, "").toLowerCase();
+};
+
+/** True when the segment runs the installer of the stack, by any path form, through a `cd`, or as a package. */
+const runsInstaller = (program, args, state) => {
+  const roots = state.dirs.filter((folder) => folder !== "" && folder !== "-" && !/[$`]/u.test(folder));
+  const named = (word) => {
+    const target = word.replace(/^--?[\w-]+=/u, "");
+    if (target === "" || target.startsWith("-")) return false;
+    let joined = ".";
+    for (const root of roots) joined = /^[/~]/u.test(root) ? root : path.posix.join(joined, root);
+    return [target, /^[/~]/u.test(target) ? target : path.posix.join(joined, target)].some((candidate) => INSTALLER_SCRIPT.test(path.posix.normalize(normalizePath(candidate))));
+  };
+
+  // The installer file run as a program, or given to a program that runs scripts.
+  if (program.includes("/") && named(program)) return true;
+  const kind = family(programName(program));
+  if (SCRIPT_RUNNERS.has(kind) && args.some(named)) return true;
+
+  // A package runner that fetches and runs the sstack bin.
+  if (!PACKAGE_RUNNERS.has(kind)) return false;
+  const subcommands = PACKAGE_RUNNERS.get(kind);
+  let at = 0;
+  if (subcommands !== null) {
+    while (at < args.length && (args[at] ?? "").startsWith("-")) at += 1;
+    if (!subcommands.has(args[at] ?? "")) return false;
+    at += 1;
+  }
+  const specs = [];
+  for (; at < args.length; at += 1) {
+    const arg = args[at] ?? "";
+    if (arg === "--") {
+      specs.push(args[at + 1] ?? "");
+      break;
+    }
+    if (/^--package=/u.test(arg)) specs.push(arg.slice("--package=".length));
+    else if (arg === "-p" || arg === "--package") specs.push(args[(at += 1)] ?? "");
+    else if (PACKAGE_VALUE_OPTS.has(arg)) at += 1;
+    else if (!arg.startsWith("-")) {
+      specs.push(arg);
+      break;
+    }
+  }
+  return specs.some((spec) => packageName(spec) === "sstack");
+};
+
 const checkSegment = (segment, state, depth) => {
   const plain = segment.filter((token) => !token.operator);
   const { assignments, words, split } = splitPrefix(plain);
@@ -1525,6 +1610,8 @@ const checkSegment = (segment, state, depth) => {
 
   const [program, ...args] = words.map((token) => token.text);
   const name = programName(program ?? "");
+
+  if (runsInstaller(program ?? "", args, state)) return V.installer;
 
   if (INLINE_CODE.has(family(name))) {
     for (const arg of args.filter((text) => CODE_WORD.test(text))) {
