@@ -644,10 +644,11 @@ export function preflight(dir = ".", baseArg) {
   const ahead = git(root, ["rev-list", "--count", `${base}..HEAD`]);
   const count = ahead.ok ? Number(ahead.out.trim()) : 0;
   if (count === 0) return { code: EXIT.noCommits, message: msg(`branch ${branch} has no commit that ${base} lacks`, "commit the work of the ticket first. Type /build to do it"), branch, base };
-  // Evidence of `prove` stays local and is never committed to the task branch. So files under
-  // `.artifacts/<task>/evidence/` that git does not track do not count as changes.
+  // The review file, the ticket copy and the evidence of `prove` stay local and are never committed.
+  // So these files that git does not track do not count as changes. This also holds in a project
+  // whose .gitignore has no `.artifacts/` rule yet.
   const st = git(root, ["status", "--porcelain=v1", "-z", "--untracked-files=all"]);
-  const dirty = st.out.split("\0").filter((l) => l !== "" && !/^\?\? \.artifacts\/[^/]+\/evidence\//.test(l));
+  const dirty = st.out.split("\0").filter((l) => l !== "" && !/^\?\? \.artifacts\/[^/]+\/(evidence\/|review\.md$|ticket\.md$)/.test(l));
   if (!st.ok || dirty.length > 0) return { code: EXIT.dirtyTree, message: msg(`the work tree of ${branch} has changes that are not committed`, "commit or remove them, then run this check again. Do not use git stash"), branch, base };
   return { code: EXIT.ok, message: `Branch ${branch} is ready to push: ${count} commit(s) ahead of ${base}, clean work tree.`, branch, base, ahead: count };
 }
