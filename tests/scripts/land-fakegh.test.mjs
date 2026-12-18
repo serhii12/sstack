@@ -19,7 +19,7 @@ const ENV = {
   GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@e.invalid", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@e.invalid", GIT_CONFIG_GLOBAL: "/dev/null",
 };
 
-function setup(scenario, { srcChange = false, ciChange = false, config = { levels: { low: ["docs/**", ".artifacts/**"], medium: ["src/**"] }, requiredChecks: [{ name: "test", app: "github-actions" }] } } = {}) {
+function setup(scenario, { srcChange = false, ciChange = false, localReview = false, config = { levels: { low: ["docs/**", ".artifacts/**"], medium: ["src/**"] }, requiredChecks: [{ name: "test", app: "github-actions" }] } } = {}) {
   const root = mkdtempSync(join(tmpdir(), "land-e2e-"));
   const repo = join(root, "repo");
   const sh = (cmd, args, cwd = repo) => spawnSync(cmd, args, { cwd, encoding: "utf8", env: ENV });
@@ -47,8 +47,13 @@ function setup(scenario, { srcChange = false, ciChange = false, config = { level
   const reviewed = g("rev-parse", "HEAD").stdout.trim();
   const mergeBase = g("merge-base", "origin/main", "HEAD").stdout.trim();
   w(".artifacts/t/review.md", `# Review: t\nRange: origin/main (merge base ${mergeBase.slice(0, 7)}) to ${reviewed.slice(0, 7)}, plus the working tree\nMode: parallel subagents\n\n## Standards\nNo findings.\n\n## Spec\nNo findings.\n`);
-  g("add", "-A");
-  g("commit", "-q", "-m", "review file");
+  if (localReview) {
+    // The review file stays on disk. The checkout ignores it, as the installer makes it.
+    writeFileSync(join(repo, ".git", "info", "exclude"), ".artifacts/\n");
+  } else {
+    g("add", "-A");
+    g("commit", "-q", "-m", "review file");
+  }
   g("push", "-q", "-u", "origin", "agent/t");
   const fake = join(repo, ".git", "fake-gh");
   mkdirSync(fake);
@@ -75,6 +80,36 @@ test("fake gh: create a PR, wait green, merge once at low risk, and record every
     assert.equal(merges.length, 1);
     assert.match(merges[0], /^PUT .*merge_method=squash sha=[0-9a-f]{40}$/);
     assert.ok(!existsSync(join(t.fake, "admin-flag.log")));
+  } finally {
+    t.rm();
+  }
+});
+
+test("fake gh: a local review file that git ignores and never committed lets the gate merge", { timeout: 60000 }, () => {
+  const t = setup({ checks: [{ name: "test", app: "github-actions", conclusion: "success" }] }, { localReview: true });
+  try {
+    t.sh("gh", ["pr", "create", "--base", "main", "--head", "agent/t", "--title", "Fix", "--body", "body"]);
+    assert.equal(t.sh("git", ["ls-files", ".artifacts"]).stdout, "", "the review file is not tracked");
+    assert.equal(t.sh("git", ["status", "--porcelain"]).stdout, "", "git ignores it");
+    const pre = node(t, "land-check.mjs", ["preflight"]);
+    assert.equal(pre.status, 0, pre.stderr);
+    const check = node(t, "land-check.mjs", ["--pr", "7", "--review", ".artifacts/t/review.md", "--branch", "agent/t", "--merge"]);
+    assert.equal(check.status, 0, check.stdout + check.stderr);
+    assert.match(check.stdout, /MERGED #7/);
+  } finally {
+    t.rm();
+  }
+});
+
+test("fake gh: with no local review file the gate refuses with exit 20 and merges nothing", { timeout: 60000 }, () => {
+  const t = setup({ checks: [{ name: "test", app: "github-actions", conclusion: "success" }] }, { localReview: true });
+  try {
+    t.sh("gh", ["pr", "create", "--base", "main", "--head", "agent/t", "--title", "Fix", "--body", "body"]);
+    rmSync(join(t.repo, ".artifacts"), { recursive: true });
+    const check = node(t, "land-check.mjs", ["--pr", "7", "--review", ".artifacts/t/review.md", "--branch", "agent/t", "--merge"]);
+    assert.equal(check.status, 20, check.stdout + check.stderr);
+    assert.doesNotMatch(check.stdout + check.stderr, /MERGED/);
+    assert.ok(!existsSync(join(t.fake, "merge-calls.log")));
   } finally {
     t.rm();
   }

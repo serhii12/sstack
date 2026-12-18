@@ -24,7 +24,7 @@ Every failure prints as `FAIL <code>: <what failed>. Fix: <what to do>.` When se
 | 19 | A review thread is unresolved. | needs-person | Stop. A person resolves it. |
 | 20 | The review file is missing or stale, or its ranges have a gap or do not cover the branch. A chain that does not start at the merge base of the head and the base of the pull request does not cover it. An open finding that is not of severity low gives 20 too. | fix, needs-person (open findings) | Do what step 8 of `SKILL.md` says for exit 20. |
 | 28 | An acceptance check has the status `fail` in the evidence index. `untested` does not block. | stopped | Stop. `land` writes no new code for it. The user can type `/build` to fix the change. `prove` runs again there. |
-| 23 | Evidence images or video under `.artifacts/` are in the pull request. Text files there are allowed. | fix | Remove the media from the task branch. Run `land-evidence.mjs <task>`. |
+| 23 | Evidence images or video under `.artifacts/` are in the pull request. Text files there do not block, for a project that still tracks them. | fix | Remove the media from the task branch. Run `land-evidence.mjs <task>`. |
 | 21 | The risk is high and no person approved the head. | needs-person | Hand off. Stop. |
 | 24 | The repo does not allow the merge method of the config. | stopped | Stop. A person fixes the config. |
 | 27 | `--owner-approved` was in use and the note on the pull request did not post. Nothing merged. | stopped | Stop. Report the message. |

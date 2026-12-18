@@ -1103,6 +1103,9 @@ test("preflight: an evidence branch is refused, and evidence files that git does
     assert.equal(preflight(dir).code, 0, "evidence that git does not track stays local");
     writeFileSync(join(dir, ".artifacts/t/evidence/capture.mjs"), "x");
     assert.equal(preflight(dir).code, 0, "the capture script of prove sits in evidence/ (references/CAPTURE.md)");
+    writeFileSync(join(dir, ".artifacts/t/review.md"), "No findings.\n");
+    writeFileSync(join(dir, ".artifacts/t/ticket.md"), "x\n");
+    assert.equal(preflight(dir).code, 0, "the review file and the ticket copy stay local, also in a project whose .gitignore lacks .artifacts/");
     writeFileSync(join(dir, ".artifacts/t/notes.txt"), "x");
     assert.equal(preflight(dir).code, 33, "another file that git does not track is a change");
     rmSync(join(dir, ".artifacts/t/notes.txt"));

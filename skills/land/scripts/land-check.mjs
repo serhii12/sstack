@@ -91,9 +91,10 @@ const WRITE_ASSOCIATION = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
 const WRITE_PERMISSION = new Set(["admin", "maintain", "write"]);
 const MEDIA = /\.(png|jpe?g|gif|webp|avif|bmp|tiff?|svg|mp4|mov|webm|mkv|avi|m4v)$/i;
 const FULL_SHA = /^[0-9a-f]{40}$/;
-// Text files under `.artifacts/` can be on the task branch: `build` commits the review file and the
-// ticket copy. The evidence folder stays local, but a text file there does not block. These files can
-// change after the reviewed commit. A script cannot.
+// The review file and the rest of `.artifacts/` are local: the installer makes git ignore them, and
+// this script reads the review from the path of `--review`. An older project can still track text
+// files there. Such a file can change after the reviewed commit and does not make the review stale.
+// A script cannot.
 const ARTIFACT_TEXT = /^\.artifacts\/.+\.(md|json|txt)$/;
 export const EVIDENCE_PREFIX = "evidence/";
 // The branch and directory of the prototype skill. Prototype code is throwaway and has no tests, so it never merges.
@@ -332,7 +333,7 @@ export function simulatedGit(sim = {}) {
 // ---------------------------------------------------------------------------
 
 const ids = (list) => (list ?? []).slice(0, 20).map((id) => quoteName(id, 40)).join(", ");
-const REVIEW_AGAIN = "load peer-review on the head commit, commit the review file, push, and wait again";
+const REVIEW_AGAIN = "load peer-review on the head commit, then run this check again";
 
 /**
  * Every state that reviewEvidence() can return. Only `fresh` lets the gate pass. Each other row
@@ -343,12 +344,12 @@ export const REVIEW_STATES = {
   missing: { blocks: true, what: () => "no peer-review file was given or found", fix: REVIEW_AGAIN },
   "too-large": { blocks: true, what: () => "the review file is larger than 1 MB", fix: REVIEW_AGAIN },
   "no-range": { blocks: true, what: () => "the review file has no Range line, or a Range line with no merge base or no end commit", fix: REVIEW_AGAIN },
-  gap: { blocks: true, what: (rv) => `the review ranges do not make one chain: a range ends at ${quoteName(String(rv.gapAfter ?? "").slice(0, 12))} and the next one starts at ${quoteName(String(rv.gapBefore ?? "").slice(0, 12))}`, fix: "run one follow-up review that starts where the last review ended, add it to the review file, commit, push, and wait again" },
+  gap: { blocks: true, what: (rv) => `the review ranges do not make one chain: a range ends at ${quoteName(String(rv.gapAfter ?? "").slice(0, 12))} and the next one starts at ${quoteName(String(rv.gapBefore ?? "").slice(0, 12))}`, fix: "run one follow-up review that starts where the last review ended, add it to the local review file, then run this check again" },
   "no-result": { blocks: true, what: () => 'the review file has no finding and no "No findings." line', fix: REVIEW_AGAIN },
-  "unknown-commit": { blocks: true, what: (rv) => `the commit ${quoteName(rv.reviewed ?? "")} of ${rv.baseMissing ? "the base branch" : "the review file"} is not in the local repo`, fix: "run git fetch origin and run this check again. If the commit is still missing, load peer-review on the head commit, commit the review file, push, and wait again" },
+  "unknown-commit": { blocks: true, what: (rv) => `the commit ${quoteName(rv.reviewed ?? "")} of ${rv.baseMissing ? "the base branch" : "the review file"} is not in the local repo`, fix: "run git fetch origin and run this check again. If the commit is still missing, load peer-review on the head commit, then run this check again" },
   "not-ancestor": { blocks: true, what: (rv) => `the reviewed commit ${quoteName(rv.reviewed ?? "")} is not in the history of the head`, fix: REVIEW_AGAIN },
   stale: { blocks: true, what: (rv) => `the review is stale: ${(rv.changedAfter ?? []).length} file(s) changed after the reviewed commit ${quoteName(rv.reviewed ?? "")}`, fix: REVIEW_AGAIN },
-  partial: { blocks: true, what: (rv) => (rv.startsInPr ? `the first review range starts at a commit of the pull request (${quoteName(String(rv.startsInPr).slice(0, 12))}), so the commits before it have no review` : rv.startsBefore ? `the first review range starts at ${quoteName(String(rv.startsBefore).slice(0, 12))}, but the pull request diff starts at the merge base ${quoteName(String(rv.mergeBase).slice(0, 12))}, so a merge of the default branch has no review` : `the review range does not cover every commit of the pull request (${Number(rv.covered)} of ${Number(rv.prCommits)})`), fix: "load peer-review with the default branch as the base, and let it write a new review file in place of the old one. Commit it, push, and wait again" },
+  partial: { blocks: true, what: (rv) => (rv.startsInPr ? `the first review range starts at a commit of the pull request (${quoteName(String(rv.startsInPr).slice(0, 12))}), so the commits before it have no review` : rv.startsBefore ? `the first review range starts at ${quoteName(String(rv.startsBefore).slice(0, 12))}, but the pull request diff starts at the merge base ${quoteName(String(rv.mergeBase).slice(0, 12))}, so a merge of the default branch has no review` : `the review range does not cover every commit of the pull request (${Number(rv.covered)} of ${Number(rv.prCommits)})`), fix: "load peer-review with the default branch as the base, and let it write a new review file in place of the old one. Then run this check again" },
   "open-findings": { blocks: true, what: (rv) => `the review has open findings that are not of severity low: ${ids(rv.blocking)}`, fix: "stop and list them. The user decides on each one: fix it and set its status to fixed, or set won't fix: <reason>" },
   unknown: { blocks: true, what: () => "the review state is not known", fix: REVIEW_AGAIN },
 };
@@ -643,10 +644,11 @@ export function preflight(dir = ".", baseArg) {
   const ahead = git(root, ["rev-list", "--count", `${base}..HEAD`]);
   const count = ahead.ok ? Number(ahead.out.trim()) : 0;
   if (count === 0) return { code: EXIT.noCommits, message: msg(`branch ${branch} has no commit that ${base} lacks`, "commit the work of the ticket first. Type /build to do it"), branch, base };
-  // Evidence of `prove` stays local and is never committed to the task branch. So files under
-  // `.artifacts/<task>/evidence/` that git does not track do not count as changes.
+  // The review file, the ticket copy and the evidence of `prove` stay local and are never committed.
+  // So these files that git does not track do not count as changes. This also holds in a project
+  // whose .gitignore has no `.artifacts/` rule yet.
   const st = git(root, ["status", "--porcelain=v1", "-z", "--untracked-files=all"]);
-  const dirty = st.out.split("\0").filter((l) => l !== "" && !/^\?\? \.artifacts\/[^/]+\/evidence\//.test(l));
+  const dirty = st.out.split("\0").filter((l) => l !== "" && !/^\?\? \.artifacts\/[^/]+\/(evidence\/|review\.md$|ticket\.md$)/.test(l));
   if (!st.ok || dirty.length > 0) return { code: EXIT.dirtyTree, message: msg(`the work tree of ${branch} has changes that are not committed`, "commit or remove them, then run this check again. Do not use git stash"), branch, base };
   return { code: EXIT.ok, message: `Branch ${branch} is ready to push: ${count} commit(s) ahead of ${base}, clean work tree.`, branch, base, ahead: count };
 }
