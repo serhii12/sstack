@@ -198,6 +198,18 @@ test("happy path: the branch lands on origin with every named file, and the loca
   ]);
 });
 
+test("a repo that git-ignores all of .artifacts/ still pushes the evidence, and the review file stays out of the branch", { timeout: 120000 }, () => {
+  const fx = fixture();
+  writeFileSync(join(fx.root, ".gitignore"), ".artifacts/\n");
+  g(fx.root, "add", ".gitignore");
+  g(fx.root, "commit", "-m", "ignore artifacts");
+  writeFileSync(join(fx.root, ".artifacts", fx.task, "review.md"), "No findings.\n");
+  assert.equal(g(fx.root, "status", "--porcelain", "-uall"), "");
+  const r = go(fx);
+  assert.equal(r.code, 0, r.err.join("\n"));
+  assert.deepEqual(treeNames(fx, remoteTip(fx)), ["screenshots/a.png"]);
+});
+
 test("output for a GitHub origin: table, then images, then other media, each with a caption, pinned to the commit", { timeout: 120000 }, () => {
   const body = { "video/demo.mp4": MP4, "screenshots/b.png": PNG, "screenshots/a.png": PNG, "screenshots/c.svg": Buffer.from("<svg/>"), "output/grep.txt": Buffer.from("hit\n") };
   const ev = (...ps) => ps.map((path) => ({ path, sha256: sha(body[path]) }));
