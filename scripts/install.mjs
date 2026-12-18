@@ -301,10 +301,9 @@ The retro skill reads this list and adds a row for each rule that it changes.
 
 | Rule | Written in | Held by | Changed |
 | --- | --- | --- | --- |
-| No commits or direct pushes to main or master | AGENTS.md rule 2 | ${held()} | install |
-| No plain force push | AGENTS.md rule 3 | ${held()} | install |
-| Never skip checks | AGENTS.md rule 4 | ${held(".githooks/prepare-commit-msg")} | install |
-| Never merge a prototype/ branch | AGENTS.md rule 6 | ${held(...(land ? [LAND_CHECK] : []))} | install |
+| No plain force push | AGENTS.md rule 2 | ${held()} | install |
+| Never skip checks | AGENTS.md rule 3 | ${held(".githooks/prepare-commit-msg")} | install |
+| Never merge a prototype/ branch | AGENTS.md rule 5 | ${held(...(land ? [LAND_CHECK] : []))} | install |
 | Every commit passes the project check | .githooks/prepare-commit-msg | .githooks/prepare-commit-msg, .stack/check (placeholder, no fence yet) | install |
 `;
 }
@@ -618,7 +617,7 @@ export function nextSteps(tgt, { checkIsPlaceholder = false, agentsHasPlaceholde
   }
   if (!existsSync(join(tgt, "docs", "agents", "tracker.md"))) step("Type /setup once to choose the issue tracker. It writes docs/agents/tracker.md, which goes into the commit of the next step.");
   if (git(tgt, ["remote", "get-url", "origin"]).status === 0) {
-    step("Commit the new files. Get them into the default branch of origin with a pull request or a push by a person. /build makes each task branch from that branch, so the stack must be there first.");
+    step("Commit the new files and push them to the default branch of origin. /build makes each task branch from that branch, so the stack must be there first.");
   } else {
     step("This repo has no origin remote. /build makes each task branch from the default branch of origin. Add a remote, then commit the new files and push them to that branch.");
   }

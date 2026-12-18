@@ -3,7 +3,7 @@
 // Adapted from scripts/vcs-command-policy.js in joelhooks/rat-stack (MIT, Copyright (c) 2026 Joel Hooks).
 // The tokenizer, the prefix and wrapper skipping, the commit flag scan, the hooksPath check,
 // the .git/hooks check and the nested shell check come from that file. See NOTICE in the sstack repo.
-// New here: the decision shape, branch and push rules, alias, eval and heredoc handling,
+// New here: the decision shape, push rules, alias, eval and heredoc handling,
 // prefix-only env checks, comment and line continuation handling, $'..' quoting, protected paths.
 //
 // What this policy cannot see, because it only reads the command text:
@@ -17,7 +17,7 @@
 //     `curl ... | sh`, `echo 'import os...' | python3`. Only `echo` or `printf` text piped into a bare shell is read.
 //     A heredoc that feeds an interpreter (`python3 <<EOF`) is read as code.
 //   - Config files it cannot read: ~/.gitconfig, include.path in a file, GIT_CONFIG_GLOBAL, push.default and
-//     remote.<name>.push set in an earlier command, or a branch whose upstream is main. Setting include.path
+//     remote.<name>.push set in an earlier command. Setting include.path
 //     or includeIf is blocked. `git config --edit` opens an editor, and that is not checked.
 //   - Other tools that skip checks with their own variable: SKIP for the pre-commit tool, and any name the project hook reads.
 //     Only LEFTHOOK, LEFTHOOK_EXCLUDE, HUSKY and HUSKY_SKIP_HOOKS are read.
@@ -53,10 +53,11 @@
 //     A quoted string in the code that holds a git command is read too (`os.system('git commit -n')`, `['git','push']`).
 //     This blocks code that only prints such a string. A command built from pieces ('git commit --no-' + 'verify') is not read.
 //     Code that builds a path from pieces (`chr(46) + 'stack'`) is not read. `sed 's/a/b/wfile'` with no space is not read.
-//   - Merges and pulls on main are allowed (they sync with upstream). The push rule stops them leaving.
-//   - Moves of main that are not a commit and not a push: `git reset --hard` on main, `git fetch . x:main`,
-//     `git fetch origin x:main`, `git branch -d main`, and `git branch -m main old` (main renamed away).
-//     Blocked: `update-ref`, `branch -f main`, `branch -M main`, `symbolic-ref HEAD main` then a commit, and a work tree for main.
+//   - Commits and pushes on main or master are allowed. The policy has no rule for the branch name. Moves of main
+//     (`git update-ref`, `git branch -f main`, `git fetch . x:main`, `git reset --hard`) are allowed too.
+//     These pushes stay blocked as force-push: a plain force push, `git push --mirror`, deleting main on the remote
+//     (`git push origin :main`, `--delete main`, `-d master`), and `--force-with-lease` to main or master. A lease
+//     with no refspec counts when the current branch is main. `--force-with-lease` on other branches is allowed.
 //   - Pushes that do not use `git push`: `git send-pack`, `git http-push`, `git remote` with a pushurl and a hook.
 //   - A command text over 256 KB is blocked, and so is a null byte. The shell reads up to a null byte only.
 //   - The source folder `hooks/` of this repo is not protected. Only the installed copies `.claude/hooks` and `.codex/hooks` are, because `hooks/` is a common folder name.
@@ -157,21 +158,10 @@ const V = {
     reason: "git commit-tree makes a commit without running any git hook, so the project check never runs.",
     fix: "Use git commit on a feature branch so the hooks run.",
   },
-  commitOnMain: {
-    rule: "commit-on-protected-branch",
-    reason:
-      "This command commits (commit, cherry-pick, revert, am, update-ref) while the current branch is main or master. It can also move main or master (update-ref, branch -f, branch -M).",
-    fix: "Create a branch first (git switch -c <name>), commit there and open a pull request.",
-  },
   forcePush: {
     rule: "force-push",
     reason: "This command force pushes, which can overwrite other people's commits.",
     fix: "Use git push --force-with-lease on your own branch. Never force push main or master.",
-  },
-  pushProtected: {
-    rule: "push-protected-branch",
-    reason: "This command pushes straight to main or master.",
-    fix: "Push a feature branch and merge it with a pull request.",
   },
   mergeGate: {
     rule: "merge-gate",
@@ -300,9 +290,6 @@ const CONFIG_READS = new Set(["--get", "--get-all", "--get-regexp", "--list", "-
 // Unsetting core.hooksPath or dropping the [core] section moves hooks back to .git/hooks, away from .githooks.
 const CONFIG_UNSETS = new Set(["--unset", "--unset-all", "unset"]);
 const CONFIG_SECTION_EDITS = new Set(["--remove-section", "--rename-section", "remove-section", "rename-section"]);
-// Commands that write a new commit on the current branch, and the flags that make them not commit.
-const COMMIT_MAKERS = new Set(["am", "cherry-pick", "revert"]);
-const NO_NEW_COMMIT = new Set(["--abort", "--quit", "--skip", "--show-current-patch", "-n", "--no-commit"]);
 
 const NO_VERIFY = "--no-verify";
 const TEXT_COMMANDS = new Set([
@@ -777,14 +764,9 @@ const pushRefspecSetting = (key, value) => (/^remote\..+\.push$/iu.test(key) ? v
 
 const isProtectedBranch = (name) => PROTECTED_BRANCH.test(name ?? "");
 
-/** Branch a push or commit lands on: an override from a checkout earlier in the command, else the lookup. */
+/** The current branch: an override from a checkout earlier in the command, else the lookup. The prototype check and a bare leased push read it. */
 const currentBranch = (state, localDirs) => {
   if (localDirs.length === 0 && state.branch !== null) return state.branch;
-  // A work tree that this command made for main: the folder does not exist yet when the hook runs.
-  if (state.mainTrees.length > 0) {
-    const folders = [...state.dirs, ...localDirs].map((dir) => path.posix.normalize(dir));
-    if (state.mainTrees.some((tree) => folders.includes(tree))) return "main";
-  }
   if (typeof state.ctx.branchOf !== "function") return null;
 
   return state.ctx.branchOf([...state.dirs, ...localDirs]) ?? null;
@@ -798,16 +780,8 @@ const refDestination = (spec) => {
   return dest.replace(/^(?:refs\/)?heads\//u, "");
 };
 
-/** Why a push refspec is blocked: force (+), a protected target, or a pattern that can cover main. */
-const refspecViolation = (spec, branch) => {
-  if (spec.startsWith("+")) return V.forcePush;
-  const dest = refDestination(spec);
-  if (isProtectedBranch(dest) || dest.includes("*")) return V.pushProtected;
-  if (isProtectedBranch(branch) && (dest === "HEAD" || dest === "@" || dest === "" || /[$`]/u.test(spec))) {
-    return V.pushProtected;
-  }
-  return null;
-};
+/** Why a push refspec is blocked: force (+). */
+const refspecViolation = (spec) => (spec.startsWith("+") ? V.forcePush : null);
 
 const isDryRun = (arg) => arg.length >= 4 && "--dry-run".startsWith(arg);
 // --no-dry-run turns a dry run off again. The last flag wins.
@@ -816,8 +790,9 @@ const isNoDryRun = (arg) => arg.length >= 8 && "--no-dry-run".startsWith(arg);
 const pushViolation = (args, state, localDirs) => {
   const positional = [];
   let force = false;
-  let pushesAll = false;
-  let tagsOnly = false;
+  let mirror = false;
+  let lease = false;
+  let deleting = false;
   let hasRepoOption = false;
   let rest = false;
   let dryRun = false;
@@ -834,8 +809,9 @@ const pushViolation = (args, state, localDirs) => {
       index += 1;
     } else if (arg.startsWith("--")) {
       if (arg === "--force") force = true;
-      if (arg === "--all" || arg === "--mirror") pushesAll = true;
-      if (arg === "--tags") tagsOnly = true;
+      if (arg === "--mirror") mirror = true;
+      if (arg === "--delete") deleting = true;
+      if (arg.startsWith("--force-with-lease")) lease = true;
       if (arg.startsWith("--repo=")) hasRepoOption = true;
       if (isDryRun(arg)) dryRun = true;
       if (isNoDryRun(arg)) dryRun = false;
@@ -844,26 +820,26 @@ const pushViolation = (args, state, localDirs) => {
       const flags = arg.slice(1).replace(/o.*$/u, "");
       if (flags.includes("f")) force = true;
       if (flags.includes("n")) dryRun = true;
+      if (flags.includes("d")) deleting = true;
     }
   }
 
-  // A dry run sends nothing, so the force and main rules do not apply.
+  // A dry run sends nothing, so the force rule does not apply.
   if (dryRun) return null;
 
   const refspecs = positional.slice(hasRepoOption ? 0 : 1);
 
-  if (force || refspecs.some((spec) => spec.startsWith("+"))) return V.forcePush;
-  if (pushesAll) return V.pushProtected;
+  // --mirror overwrites remote refs, so it counts as a force push.
+  if (force || mirror || refspecs.some((spec) => spec.startsWith("+"))) return V.forcePush;
 
-  const branch = currentBranch(state, localDirs);
+  // Deleting main or master on the remote: `:main`, `--delete main`, `-d main`.
+  const removes = (spec) => (deleting || spec.startsWith(":")) && isProtectedBranch(refDestination(spec));
+  if (refspecs.some(removes)) return V.forcePush;
 
-  if (refspecs.length === 0) {
-    return !tagsOnly && isProtectedBranch(branch) ? V.pushProtected : null;
-  }
-
-  for (const spec of refspecs) {
-    const found = refspecViolation(spec, branch);
-    if (found !== null) return found;
+  // A leased force push to main or master. Without a refspec the target is the current branch.
+  if (lease) {
+    if (refspecs.length === 0) return isProtectedBranch(currentBranch(state, localDirs)) ? V.forcePush : null;
+    if (refspecs.some((spec) => isProtectedBranch(refDestination(spec)))) return V.forcePush;
   }
 
   return null;
@@ -1030,7 +1006,7 @@ const checkSubcommand = (subcommand, rest, state, frame, depth) => {
 
   if (subcommand === "commit") {
     if (commitSkipsHooks(rest)) return V.noVerify;
-    return isProtectedBranch(currentBranch(state, frame.localDirs)) ? V.commitOnMain : null;
+    return null;
   }
 
   // These commands search or show text, so a word like --no-verify in them is data.
@@ -1041,42 +1017,9 @@ const checkSubcommand = (subcommand, rest, state, frame, depth) => {
 
   if (subcommand === "commit-tree") return V.commitTree;
 
-  if (subcommand === "update-ref") {
-    // --stdin reads the ref names from a pipe, so they cannot be checked.
-    if (rest.some((arg) => /^refs\/heads\/(?:main|master)$/iu.test(arg) || arg === "--stdin")) return V.commitOnMain;
-    if (rest.includes("HEAD") && isProtectedBranch(currentBranch(state, frame.localDirs))) return V.commitOnMain;
-  }
-
-  if (subcommand === "branch") {
-    const names = rest.filter((arg) => !arg.startsWith("-"));
-    const moves = rest.some((arg) => /^(?:--move|--copy|-[A-Za-z]*[MmCc][A-Za-z]*)$/u.test(arg));
-    const forced = rest.some((arg) => arg === "--force" || /^-[A-Za-z]*f[A-Za-z]*$/u.test(arg));
-    // `branch -m x main` and `branch -M main` write main. `branch -f main <start>` moves it.
-    // Renaming main away is not checked. A start point named main (`branch -f feature main`) is fine.
-    if (moves && names.slice(-1).some(isProtectedBranch)) return V.commitOnMain;
-    if (!moves && forced && names.slice(0, 1).some(isProtectedBranch)) return V.commitOnMain;
-  }
-
   if (subcommand === "symbolic-ref" && frame.localDirs.length === 0) {
     const [target, value] = rest.filter((arg) => !arg.startsWith("-"));
     if (target === "HEAD" && value !== undefined) state.branch = value.replace(/^refs\/heads\//u, "");
-  }
-
-  if (subcommand === "worktree" && rest[0] === "add") {
-    const args = rest.slice(1);
-    const named = [];
-    const positional = [];
-    for (let index = 0; index < args.length; index += 1) {
-      const arg = args[index] ?? "";
-      if (arg === "-b" || arg === "-B") named.push(args[(index += 1)] ?? "");
-      else if (/^-[bB]./u.test(arg)) named.push(arg.slice(2));
-      else if (arg === "--reason") index += 1;
-      else if (!arg.startsWith("-")) positional.push(arg);
-    }
-    const [folder, commitish] = positional;
-    // The branch of the new tree is the -b or -B name, or else the commit-ish.
-    const branch = named[0] ?? commitish ?? "";
-    if (folder !== undefined && isProtectedBranch(branch)) state.mainTrees.push(path.posix.normalize(folder));
   }
 
   if (subcommand === "merge" || subcommand === "cherry-pick" || subcommand === "rebase") {
@@ -1084,10 +1027,6 @@ const checkSubcommand = (subcommand, rest, state, frame, depth) => {
     if (!rest.includes("--abort") && !rest.includes("--quit") && rest.some((arg) => !arg.startsWith("-") && isProtoRef(arg))) {
       return V.prototypeMerge;
     }
-  }
-
-  if (COMMIT_MAKERS.has(subcommand) && !rest.some((arg) => NO_NEW_COMMIT.has(arg))) {
-    return isProtectedBranch(currentBranch(state, frame.localDirs)) ? V.commitOnMain : null;
   }
 
   if (subcommand === "push") return pushViolation(rest, state, frame.localDirs);
@@ -1104,7 +1043,7 @@ const checkSubcommand = (subcommand, rest, state, frame, depth) => {
     const pushKey = rest.findIndex((arg) => pushRefspecSetting(arg, "") !== null);
     const pushValue = pushKey === -1 ? undefined : rest[pushKey + 1];
     if (pushValue !== undefined) {
-      const found = refspecViolation(pushValue, null);
+      const found = refspecViolation(pushValue);
       if (found !== null) return found;
     }
 
@@ -1817,13 +1756,14 @@ const scan = (command, state, depth) => {
  * Decide whether a Bash command may run.
  * ctx.branchOf(dirs) is optional. It gets the directory words seen so far (from `cd` and `git -C`),
  * in order, and returns the branch name there or null. The hook resolves them against its cwd.
- * Without it the branch rules cannot see the branch, and a commit or bare push is allowed.
+ * The prototype check of `gh pr create` and a leased push with no refspec read the branch.
+ * Without branchOf they see no branch, and a bare `git push --force-with-lease` on main is allowed.
  * @param {unknown} command
  * @param {{ branchOf?: (dirs: string[]) => string | null }} [ctx]
  * @returns {{ allow: boolean, rule: string | null, reason: string | null, fix: string | null }}
  */
 export const evaluateCommand = (command, ctx = {}) => {
-  const violation = scan(typeof command === "string" ? command : "", { ctx, dirs: [], branch: null, aliases: new Map(), mainTrees: [], base: ".", baseAt: 0 }, 0);
+  const violation = scan(typeof command === "string" ? command : "", { ctx, dirs: [], branch: null, aliases: new Map(), base: ".", baseAt: 0 }, 0);
 
   return violation === null
     ? { allow: true, rule: null, reason: null, fix: null }

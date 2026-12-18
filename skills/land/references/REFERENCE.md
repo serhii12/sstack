@@ -124,7 +124,7 @@ The scripts check what they can read. GitHub is the real fence. A person with ad
 7. Add no bypass actor. No app, team or person can skip the rules.
 8. Give the agent a token that can push branches and open pull requests. It must not change rulesets or approve.
 
-A private repo on the GitHub Free plan has no branch protection, no rulesets and no auto-merge. There, only these scripts and the git guard hold the rules. A push to the default branch from outside the agent, and a merge in the web page, have no fence.
+A private repo on the GitHub Free plan has no branch protection, no rulesets and no auto-merge. There, only these scripts and the git guard hold the rules. A push to the default branch, and a merge in the web page, have no fence.
 
 ## What the scripts cannot see
 
