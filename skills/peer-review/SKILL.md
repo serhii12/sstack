@@ -10,7 +10,7 @@ description: Reviews code changes in this repo on two separate axes, Standards a
 - If another agent started you to review something, you are a reviewer. Do not follow this skill. Do only what your brief says. Start no subagent and no review.
 - Never start a review from inside a review.
 - Report the Standards and Spec findings apart. Never merge or re-rank them.
-- Write the findings to `.artifacts/<task>/review.md` with a status on each.
+- Write the findings to `.artifacts/<task>/review.md` with a status on each. The file is local. Never commit it, and never post it to a pull request.
 No fence yet
 
 Review the whole change along two axes. The "Standards" axis asks whether the change follows how this repo writes code. The "Spec" axis asks whether the change does what the spec or ticket asked, at the test boundaries that the team agreed. Each axis is a separate reviewer that has not seen your reasoning. At the end, write the findings to a file. Then a later gate can check that nothing is left open.

@@ -15,7 +15,7 @@ The mark (agent) shows an agent skill. The agent can also load it on its own.
 - Once for each repo: `/setup` chooses the issue tracker.
 - A code change: `/grill` (agent), then `/spec`, then `/tickets`, then `/build` for each ticket, then `/land`.
 - A bug: `/diagnose` (agent) finds the cause and fixes it with a test. Then `/peer-review` (agent), then `/land`.
-- A change made by hand: `/peer-review` (agent), commit its review file, then `/land`.
+- A change made by hand: `/peer-review` (agent), then `/land`.
 - A request to ship: `/land`. It opens the pull request and merges only through its merge gate.
 - A report that another person filed: `/triage`.
 - A design question that talk cannot settle: `/prototype` (agent) builds throwaway code on `prototype/<name>`, then `/grill` (agent) uses the verdict.
