@@ -30,12 +30,12 @@ test("built-in rules: only the fences (CI, hook folders, .claude, .agents, .code
   for (const p of ["docs/a.md", "src/total.mjs", "docs/.github/x.md", "AGENTS.md", "package.json", "yarn.lock", ".gitmodules", ".mcp.json", ".github/dependabot.yml"]) assert.equal(builtinRule(p), null, p);
 });
 
-test("default levels: manifests, lockfiles and agent files are high, docs are low, the rest is medium", { timeout: 120000 }, () => {
+test("default levels: manifests, lockfiles and agent files are high, docs and docs/agents are low, the rest is medium", { timeout: 120000 }, () => {
   const D = readConfig(null).config;
-  const high = ["AGENTS.md", "sub/CLAUDE.md", "gemini.md", ".mcp.json", "x/.cursorrules", ".cursor/rules/a.mdc", "docs/agents/tracker.md", ".github/dependabot.yml",
+  const high = ["AGENTS.md", "sub/CLAUDE.md", "gemini.md", ".mcp.json", "x/.cursorrules", ".cursor/rules/a.mdc", ".github/dependabot.yml",
     "package.json", "web/Package-Lock.JSON", "yarn.lock", "bunfig.toml", "requirements-dev.txt", "api/go.sum", "x.gemspec", "app/App.csproj", "Cargo.lock", ".gitmodules", ".envrc", "lefthook.yml", ".pre-commit-config.yaml"];
   for (const p of high) assert.equal(levelOf(p, D).level, "high", p);
-  for (const p of ["docs/a.md", "README.md", "docs/img/x.txt", "pkg/notes.md"]) assert.equal(levelOf(p, D).level, "low", p);
+  for (const p of ["docs/a.md", "README.md", "docs/img/x.txt", "pkg/notes.md", "docs/agents/tracker.md"]) assert.equal(levelOf(p, D).level, "low", p);
   for (const p of ["src/total.mjs", "bin/x", "Makefile", "DOCS/a.txt", ".artifacts/t/evidence/index.json"]) assert.equal(levelOf(p, D).level, "medium", p);
   // Every default glob compiles and is a plain string, so the same list works as a starter file.
   for (const g of [...DEFAULT_LEVELS.high, ...DEFAULT_LEVELS.low]) assert.equal(typeof g, "string");
