@@ -110,7 +110,7 @@ You type a typed skill as a command. The agent loads an agent skill when it need
 | `skills/friction` | agent | Files a lasting problem in the repo or its tools as an issue with a priority. |
 | `skills/retro` | typed | Lists the mistakes of the agent in a session, proposes one fix for each, and waits for approval. |
 | `skills/land` | typed | Pushes a finished ticket branch and its evidence, opens the pull request with the evidence, waits for the checks, and merges through the merge gate. Only a high risk needs a person. A change in `.claude/`, `.agents/`, `.codex/`, `.stack/`, the git hooks or the CI files is always high risk. |
-| `hooks/guard-git.mjs`, `hooks/git-policy.mjs` | hook | The git guard. It blocks git commands that skip checks, commits on `main` or `master`, plain force pushes, direct pushes to `main`, and writes to guard files. It is the hook adapter for Claude Code and Codex. |
+| `hooks/guard-git.mjs`, `hooks/git-policy.mjs` | hook | The git guard. It blocks git commands that skip checks, force pushes, deletes of `main` or `master` on the remote, and writes to guard files. It is the hook adapter for Claude Code and Codex. |
 | `templates/githooks/prepare-commit-msg` | git hook | Runs `.stack/check` before every commit, also when `git commit -n` skips the other hooks. |
 | `templates/` | template | The files that the installer copies: `AGENTS.md`, `GLOSSARY.md`, the decision record template, the Claude Code settings, the Codex hook file and the git hook. |
 | `scripts/install.mjs` | script | Copies the stack into a project repo for Claude Code, Codex, both or none. With `--update`, it replaces the files of the stack that changed. For Claude Code, it prints the permission list. It writes no allow rule into a settings file. |
@@ -260,7 +260,7 @@ After the install, the installer prints the next steps. It prints only the steps
 2. If the installer did not set `core.hooksPath`, turn on the git hooks as the installer says. Until then, no commit runs `.stack/check`.
 3. Put the fast checks of your project in `.stack/check`: lint, format and typecheck. The agent cannot edit that file. Until you do, no commit runs a check, and every commit gets a warning. Each commit waits for that file, so keep its run time to a few seconds. Run the tests in CI. The merge gate blocks a pull request until its CI checks pass. On an empty repo, the first ticket adds the check commands. Put the fast ones in `.stack/check` after that ticket.
 4. Type `/setup` once to choose the issue tracker.
-5. Commit the new files. Get them into the default branch on `origin` with a pull request or a push by a person. `/build` makes each task branch from that branch. If the stack is not there, the build has no `AGENTS.md`, no skills, no git hook and no check.
+5. Commit the new files and push them to the default branch on `origin`. `/build` makes each task branch from that branch. If the stack is not there, the build has no `AGENTS.md`, no skills, no git hook and no check.
 6. Turn on branch protection for the default branch in the settings of the git host. The git guard checks only the agent, not a person or a tool with no guard. The stack does not set it.
 7. For Codex only: trust the project, then trust the hook `sstack git guard` in `/hooks`. Until then, Codex skips the guard with no warning. In Codex, type `$name` where these steps say `/name`.
 8. Type `/start` and say what you want done.
@@ -287,7 +287,7 @@ bun run lint:style
 
 ## What the git guard cannot stop
 
-The guard runs in Claude Code, and in Codex after you trust its hook. No other agent tool runs it. The guard reads the command that the agent is about to run. It cannot see a git alias in your own `~/.gitconfig`. It cannot see what a script file does. It cannot see what a person types in a terminal. Branch protection on the git host is the real barrier. The header of `hooks/git-policy.mjs` has the full list.
+The guard runs in Claude Code, and in Codex after you trust its hook. No other agent tool runs it. The guard reads the command that the agent is about to run. It cannot see a git alias in your own `~/.gitconfig`. It cannot see what a script file does. It cannot see what a person types in a terminal. The guard does not stop a commit or a push to `main` or `master`. Branch protection on the git host is the real barrier, and it is the only fence for those. The header of `hooks/git-policy.mjs` has the full list.
 
 ## Rules for changing the stack
 

@@ -270,47 +270,56 @@ describe("git-policy: unreadable input", () => {
 });
 
 describe("git-policy: commits on main or master", () => {
-  it("blocks a commit on main and master", () => {
+  it("allows a commit on main and master, and on every other branch", () => {
+    for (const branch of ["main", "master", "feature/main", "maintenance", null]) {
+      assert.equal(check("git commit -m wip", branch).allow, true, String(branch));
+    }
     for (const branch of ["main", "master"]) {
-      assert.equal(check("git commit -m wip", branch).rule, "commit-on-protected-branch");
-      assert.equal(check("git commit -am wip", branch).allow, false);
-      assert.equal(check("git commit --amend --no-edit", branch).allow, false);
-      assert.equal(check("git add . && git commit -m wip", branch).allow, false);
-      assert.equal(check("command git commit -m wip", branch).allow, false);
-      assert.equal(check("bash -c 'git commit -m wip'", branch).allow, false);
-      assert.equal(check("eval 'git commit -m wip'", branch).allow, false);
+      assert.equal(check("git commit -am wip", branch).allow, true);
+      assert.equal(check("git commit --amend --no-edit", branch).allow, true);
+      assert.equal(check("git add . && git commit -m wip", branch).allow, true);
+      assert.equal(check("command git commit -m wip", branch).allow, true);
+      assert.equal(check("bash -c 'git commit -m wip'", branch).allow, true);
+      assert.equal(check("eval 'git commit -m wip'", branch).allow, true);
+    }
+    assert.equal(evaluateCommand("git commit -m wip").allow, true);
+  });
+
+  it("allows cherry-pick, revert and am on main", () => {
+    for (const command of ["git cherry-pick abc123", "git revert --no-edit HEAD", "git am patch.mbox", "git merge feature", "git pull"]) {
+      assert.equal(check(command, "main").allow, true, command);
+      assert.equal(check(command, "master").allow, true, command);
     }
   });
 
-  it("allows a commit on other branches and when the branch is unknown", () => {
-    assert.equal(check("git commit -m wip", "feature/main").allow, true);
-    assert.equal(check("git commit -m wip", "maintenance").allow, true);
-    assert.equal(check("git commit -m wip", "mainline").allow, true);
-    assert.equal(check("git commit -m wip", null).allow, true);
-    assert.equal(evaluateCommand("git commit -m wip").allow, true);
+  it("allows the local moves of main", () => {
+    for (const command of [
+      "git update-ref refs/heads/main HEAD",
+      "git update-ref refs/heads/Main abc",
+      "git update-ref --stdin",
+      "git branch -f main HEAD~1",
+      "git branch -M main",
+      "git branch -m old main",
+      "git fetch . x:main",
+      "git reset --hard origin/main",
+      "git worktree add ../w main",
+    ]) {
+      assert.equal(check(command, "feature/x").allow, true, command);
+      assert.equal(check(command, "main").allow, true, command);
+    }
+  });
+
+  it("still blocks the other rules on main", () => {
+    assert.equal(check("git commit -n -m wip", "main").rule, "no-verify");
+    assert.equal(check("git commit --no-verify -m wip", "master").rule, "no-verify");
+    assert.equal(check("git commit-tree -m x HEAD^{tree}", "main").rule, "commit-tree");
+    assert.equal(check("git push --force origin main", "main").rule, "force-push");
   });
 
   it("allows other git commands on main", () => {
     for (const command of ["git status", "git log -n 3", "git diff", "git pull", "git switch -c feat", "git add ."]) {
       assert.equal(check(command, "main").allow, true, command);
     }
-  });
-
-  it("follows git -C and cd to the right directory", () => {
-    const seen = [];
-    const ctx = { branchOf: (dirs) => (seen.push(dirs), dirs.includes("other") ? "main" : "feature") };
-    assert.equal(evaluateCommand("git -C other commit -m x", ctx).allow, false);
-    assert.equal(evaluateCommand("git -C ok commit -m x", ctx).allow, true);
-    assert.equal(evaluateCommand("cd other && git commit -m x", ctx).allow, false);
-    assert.deepEqual(seen[0], ["other"]);
-  });
-
-  it("sees a branch switch earlier in the same command", () => {
-    assert.equal(check("git switch main && git commit -m x", "feature").allow, false);
-    assert.equal(check("git checkout master; git commit -m x", "feature").allow, false);
-    assert.equal(check("git switch -c feat && git commit -m x", "main").allow, true);
-    assert.equal(check("git checkout -b feat && git commit -m x", "main").allow, true);
-    assert.equal(check("git switch feature && git commit -m x", "main").allow, true);
   });
 });
 
@@ -348,8 +357,12 @@ describe("git-policy: pushes", () => {
     }
   });
 
-  it("blocks direct pushes to main and master", () => {
+  it("allows pushes to main and master", () => {
     for (const command of [
+      "git push",
+      "git push origin",
+      "git push origin HEAD",
+      "git push -u origin HEAD",
       "git push origin main",
       "git push origin master",
       "git push -u origin main",
@@ -359,40 +372,102 @@ describe("git-policy: pushes", () => {
       "git push origin refs/heads/main",
       "git push origin main:main",
       "git push origin feature main",
-      "git push origin :main",
-      "git push --delete origin main",
       "git push --all",
-      "git push --mirror",
-      "git push --force-with-lease origin main",
+      "git push --all origin",
+      "git push origin 'refs/heads/*:refs/heads/*'",
+      "git push origin '*:*'",
+      "git push origin main --tags",
       "git -C ../repo push origin main",
       "git -C ../repo -c user.name=x push origin master",
       "git --no-pager -C . push origin main",
       "cd repo && git push origin main",
       "git push --repo=origin main",
       "env FOO=1 git push origin main",
-      "git push origin main --tags",
+      "bash -c 'git push origin main'",
     ]) {
-      assert.equal(check(command).rule, "push-protected-branch", command);
+      assert.equal(check(command).allow, true, command);
+      assert.equal(check(command, "main").allow, true, command);
     }
-  });
-
-  it("blocks a bare push while on main", () => {
-    for (const command of ["git push", "git push origin", "git push origin HEAD", "git push -u origin HEAD", "git -C d push"]) {
-      assert.equal(check(command, "main").rule, "push-protected-branch", command);
-    }
-  });
-
-  it("allows a bare push on a feature branch and tag pushes on main", () => {
-    assert.equal(check("git push", "feature").allow, true);
-    assert.equal(check("git push origin HEAD", "feature").allow, true);
     assert.equal(check("git push --tags", "main").allow, true);
     assert.equal(check("git push origin v1.2.3", "main").allow, true);
   });
 
-  it("uses the directory of git -C for a bare push", () => {
+  it("blocks a delete of main or master on the remote as force-push", () => {
+    for (const command of [
+      "git push origin :main",
+      "git push origin :master",
+      "git push origin :refs/heads/main",
+      "git push origin :heads/main",
+      "git push --delete origin main",
+      "git push origin --delete master",
+      "git push -d origin master",
+      "git push -d origin main",
+      "git -C ../repo push origin :main",
+      "bash -c 'git push origin :main'",
+    ]) {
+      assert.equal(check(command).rule, "force-push", command);
+    }
+  });
+
+  it("allows a delete of another branch on the remote", () => {
+    for (const command of ["git push origin :feature/x", "git push --delete origin feature/x", "git push -d origin old", "git push origin :refs/heads/old"]) {
+      assert.equal(check(command, "main").allow, true, command);
+    }
+  });
+
+  it("blocks --mirror as force-push", () => {
+    for (const command of ["git push --mirror", "git push --mirror origin", "git push origin --mirror"]) {
+      assert.equal(check(command).rule, "force-push", command);
+      assert.equal(check(command, "main").rule, "force-push", command);
+    }
+    assert.equal(check("git push --mirror --dry-run origin").allow, true);
+  });
+
+  it("blocks --force-with-lease to main or master as force-push", () => {
+    for (const command of [
+      "git push --force-with-lease origin main",
+      "git push --force-with-lease origin master",
+      "git push --force-with-lease=main origin main",
+      "git push origin main --force-with-lease",
+      "git push --force-with-lease origin HEAD:main",
+      "git push --force-with-lease origin feature:refs/heads/main",
+      "git push --force-with-lease --force-if-includes origin main",
+      "git push -u --force-with-lease origin main",
+    ]) {
+      assert.equal(check(command).rule, "force-push", command);
+    }
+    assert.equal(check("git push --force-with-lease origin main", "feature/x").rule, "force-push");
+  });
+
+  it("blocks a bare --force-with-lease only while the current branch is main or master", () => {
+    for (const branch of ["main", "master"]) {
+      for (const command of ["git push --force-with-lease", "git push --force-with-lease origin", "git -C d push --force-with-lease"]) {
+        assert.equal(check(command, branch).rule, "force-push", `${command} on ${branch}`);
+      }
+    }
+    assert.equal(check("git push --force-with-lease", "feature/x").allow, true);
+    assert.equal(check("git push --force-with-lease origin HEAD", "feature/x").allow, true);
+    assert.equal(check("git push --force-with-lease", null).allow, true);
+  });
+
+  it("blocks a leased push on main in the directory of git -C or cd", () => {
     const ctx = { branchOf: (dirs) => (dirs.includes("m") ? "main" : "feature") };
-    assert.equal(evaluateCommand("git -C m push", ctx).allow, false);
-    assert.equal(evaluateCommand("git -C f push", ctx).allow, true);
+    assert.equal(evaluateCommand("git -C m push --force-with-lease", ctx).rule, "force-push");
+    assert.equal(evaluateCommand("git -C f push --force-with-lease", ctx).allow, true);
+    assert.equal(evaluateCommand("cd m && git push --force-with-lease", ctx).rule, "force-push");
+    assert.equal(evaluateCommand("git -C m push", ctx).allow, true);
+  });
+
+  it("still blocks a plain force push and +refspec on main", () => {
+    for (const command of ["git push --force origin main", "git push -f origin main", "git push origin +main", "git push origin +HEAD:main", "git push --force --all", "git push --force"]) {
+      assert.equal(check(command, "main").rule, "force-push", command);
+    }
+  });
+
+  it("allows a dry run of a blocked push, and -o still takes its value", () => {
+    assert.equal(check("git push --dry-run --mirror").allow, true);
+    assert.equal(check("git push -n origin :main").allow, true);
+    assert.equal(check("git push --dry-run --no-dry-run origin :main").rule, "force-push");
   });
 });
 
@@ -426,7 +501,7 @@ describe("git-policy: review fixes", () => {
       "=git commit -n -m x",
       "/usr/bin/gi? commit -n -m x",
       '"$(git --exec-path)/git-commit" -n -m x',
-      "/opt/homebrew/opt/git/libexec/git-core/git-push origin main",
+      "/opt/homebrew/opt/git/libexec/git-core/git-push --force origin x",
     ]);
     allows(["[ -f x ] && echo yes", "[[ -n $x ]] && git status", "git-lfs pull"]);
   });
@@ -496,31 +571,30 @@ describe("git-policy: review fixes", () => {
     blocks(["echo exit 0 > .git/hooks/pre-commit", "git show HEAD:x > .git/hooks/pre-commit"]);
   });
 
-  it("review:plumbing blocks git commit-tree and update-ref on main or master", () => {
+  it("review:plumbing blocks git commit-tree and allows update-ref", () => {
     blocks([
       "git commit-tree -m x HEAD^{tree}",
       'git update-ref refs/heads/feature "$(git commit-tree -p HEAD -m x HEAD^{tree})"',
-      "git update-ref refs/heads/main HEAD",
     ]);
-    allows(["git update-ref -d refs/heads/old", "git update-ref refs/heads/feature/x HEAD"]);
+    allows(["git update-ref -d refs/heads/old", "git update-ref refs/heads/feature/x HEAD", "git update-ref refs/heads/main HEAD"]);
   });
 
-  it("review:refspec blocks heads/main, pattern refspecs and remote.*.push to main", () => {
-    blocks([
+  it("review:refspec blocks +refspec and remote.*.push with a plus, allows main targets", () => {
+    blocks(["git push origin +feature:heads/main", "git -c remote.origin.push=+HEAD:main push", "git config remote.origin.push +HEAD:main"]);
+    allows([
       "git push origin feature:heads/main",
-      "git push origin 'refs/heads/*:refs/heads/*'",
-      "git push origin '*:*'",
+      "git push -ofoo origin feature/x",
       "git -c remote.origin.push=HEAD:main push",
       "git config remote.origin.push HEAD:main",
+      "git -c remote.origin.push=refs/heads/x:refs/heads/x push",
     ]);
-    allows(["git push -ofoo origin feature/x", "git -c remote.origin.push=refs/heads/x:refs/heads/x push"]);
-    assert.equal(check('git push origin "$(git branch --show-current)"', "main").allow, false);
+    assert.equal(check('git push origin "$(git branch --show-current)"', "main").allow, true);
     assert.equal(check('git push origin "$(git branch --show-current)"', "feature/x").allow, true);
   });
 
   it("review:dryrun allows dry-run pushes, and -o still takes its value", () => {
-    allows(["git push -n origin main", "git push --dry-run origin main", "git push --dry --force origin x", "git push -nf origin main"]);
-    blocks(["git push -o -n origin main", "git push --push-option -n origin main"]);
+    allows(["git push -n origin :main", "git push --dry-run --delete origin main", "git push --dry --force origin x", "git push -nf origin main"]);
+    blocks(["git push -o -n --force origin main", "git push --push-option -n -f origin main"]);
   });
 
   it("review:keywords looks past shell keywords and more wrappers", () => {
@@ -558,17 +632,17 @@ describe("git-policy: review fixes", () => {
     allows(["find . -name '*.mjs' -exec grep -n main {} \\;", "find . -exec echo {} \\; -exec git status \\;"]);
   });
 
-  it("review:onmain blocks cherry-pick, revert, am and checkout <file> while on main", () => {
-    blocks(["git checkout a.txt && git commit -m x", "git cherry-pick feature", "git revert --no-edit HEAD", "git am patch.mbox"], "main");
-    allows(["git switch feature && git commit -m x", "git cherry-pick --abort", "git revert --no-commit HEAD", "git am --abort"], "main");
-    allows(["git cherry-pick abc123", "git checkout -- a.txt && git commit -m x"], "feature/x");
+  it("review:onmain allows cherry-pick, revert, am and checkout <file> while on main", () => {
+    allows(["git checkout a.txt && git commit -m x", "git cherry-pick feature", "git revert --no-edit HEAD", "git am patch.mbox", "git cherry-pick --abort"], "main");
+    allows(["git switch feature && git commit -m x", "git cherry-pick abc123", "git checkout -- a.txt && git commit -m x"], "feature/x");
   });
 
   it("review:dirs follows --git-dir and expands ~ and $HOME in cd", () => {
     const seen = [];
     const ctx = { branchOf: (dirs) => (seen.push(dirs), dirs.some((d) => d.includes("other")) ? "main" : "feature") };
-    assert.equal(evaluateCommand("git --git-dir=../other/.git commit -m x", ctx).allow, false);
-    assert.equal(evaluateCommand("git --git-dir ../other/.git commit -m x", ctx).allow, false);
+    assert.equal(evaluateCommand("git --git-dir=../other/.git push --force-with-lease", ctx).rule, "force-push");
+    assert.equal(evaluateCommand("git --git-dir ../other/.git push --force-with-lease", ctx).rule, "force-push");
+    assert.equal(evaluateCommand("git --git-dir ../ok/.git push --force-with-lease", ctx).allow, true);
     assert.equal(resolveDirs("/w", ["~/repo"], "/home/u"), "/home/u/repo");
     assert.equal(resolveDirs("/w", ["$HOME/repo", "sub"], "/home/u"), "/home/u/repo/sub");
     assert.equal(resolveDirs("/w", ["~x"], "/home/u"), "/w/~x");

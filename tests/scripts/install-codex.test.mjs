@@ -125,7 +125,7 @@ test("the starter enforcement doc names only the guards that the tool got", () =
       const doc = readFileSync(join(target, "docs/agents/enforcement.md"), "utf8");
       assert.equal(doc.includes(".claude/hooks/guard-git.mjs (Claude Code)"), claude, tool);
       assert.equal(doc.includes(".codex/hooks/guard-git.mjs (Codex, after you trust it)"), codex, tool);
-      if (tool === "none") assert.match(doc, /\| No plain force push \| AGENTS\.md rule 3 \| No fence yet \(no guard hook for this agent tool\) \| install \|/);
+      if (tool === "none") assert.match(doc, /\| No plain force push \| AGENTS\.md rule 2 \| No fence yet \(no guard hook for this agent tool\) \| install \|/);
       assert.doesNotMatch(doc, /land-check\.mjs/, `${tool}: the source has no land skill, so the doc does not name its check`);
     });
   }

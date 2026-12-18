@@ -119,67 +119,72 @@ describe("guard-git: decisions", () => {
     assert.match(result.stderr, /skips the git hooks/u);
   });
 
-  it("blocks a commit while on main and allows it on a feature branch", () => {
-    assertBlocked(bash("git commit -m x", repo), /main or master/u);
+  it("allows a commit on main and on a feature branch", () => {
+    assert.equal(bash("git commit -m x", repo).status, 0);
     assert.equal(bash("git commit -m x", feature).status, 0);
   });
 
-  it("blocks a commit on main from a sub directory and through cd", () => {
-    assertBlocked(bash("git commit -m x", path.join(repo, "sub")));
-    assertBlocked(bash(`cd ${repo} && git commit -m x`, feature));
+  it("allows a commit on main from a sub directory, through cd and through git -C", () => {
+    assert.equal(bash("git commit -m x", path.join(repo, "sub")).status, 0);
+    assert.equal(bash(`cd ${repo} && git commit -m x`, feature).status, 0);
+    assert.equal(bash(`git -C ${repo} commit -m x`, feature).status, 0);
   });
 
-  it("blocks git -C into a repo that is on main", () => {
-    assertBlocked(bash(`git -C ${repo} commit -m x`, feature));
-    assertBlocked(bash(`git -C ${repo} push`, feature));
-    assert.equal(bash(`git -C ${feature} commit -m x`, repo).status, 0);
+  it("still blocks --no-verify on main", () => {
+    assertBlocked(bash("git commit --no-verify -m x", repo), /skips the git hooks/u);
   });
 
-  it("blocks force pushes and pushes to main, allows force-with-lease", () => {
+  it("blocks force pushes, allows pushes to main and force-with-lease on a feature branch", () => {
     assertBlocked(bash("git push --force origin feature", feature), /force/u);
     assertBlocked(bash("git push -f", feature));
-    assertBlocked(bash("git push origin main", feature));
-    assertBlocked(bash(`git -C ${feature} push origin master`, feature));
+    assert.equal(bash("git push origin main", feature).status, 0);
+    assert.equal(bash(`git -C ${feature} push origin master`, feature).status, 0);
+    assert.equal(bash(`git -C ${repo} push`, feature).status, 0);
     assert.equal(bash("git push --force-with-lease origin feature", feature).status, 0);
   });
 
+  it("blocks delete-main, a lease to main and --mirror as force-push", () => {
+    for (const command of ["git push origin :main", "git push --delete origin master", "git push --force-with-lease origin main", "git push --mirror"]) {
+      assertBlocked(bash(command, feature), /force pushes/u);
+    }
+  });
+
+  it("reads the branch for a bare lease: blocked on main, also through git -C and --git-dir, allowed on a feature branch", () => {
+    assertBlocked(bash("git push --force-with-lease", repo), /force pushes/u);
+    assertBlocked(bash(`git -C ${repo} push --force-with-lease`, feature), /force pushes/u);
+    assertBlocked(bash(`git --git-dir=${path.join(repo, ".git")} push --force-with-lease`, feature), /force pushes/u);
+    assert.equal(bash("git push --force-with-lease", feature).status, 0);
+  });
+
   it("works when the payload has no cwd", () => {
-    const result = run(JSON.stringify({ tool_input: { command: "git push origin main" } }));
-    assertBlocked(result);
+    assert.equal(run(JSON.stringify({ tool_input: { command: "git push origin main" } })).status, 0);
+    assertBlocked(run(JSON.stringify({ tool_input: { command: "git push origin :main" } })), /force pushes/u);
   });
 
   it("ignores a cwd that is not a repo", () => {
     assert.equal(bash("git commit -m x", tmpdir()).status, 0);
   });
 
-  it("finds the branch through --git-dir", () => {
-    assertBlocked(bash(`git --git-dir=${path.join(repo, ".git")} commit -m x`, feature), /main or master/u);
-    assert.equal(bash(`git --git-dir=${path.join(feature, ".git")} commit -m x`, repo).status, 0);
-  });
-
-  it("blocks a commit on main after git checkout <file>, allows it after git switch", () => {
-    assertBlocked(bash("git checkout a.txt && git commit -m x", repo));
-    assert.equal(bash(`git switch feature/x && git commit -m x`, repo).status, 0);
+  it("allows a commit on main after git checkout <file>", () => {
+    assert.equal(bash("git checkout a.txt && git commit -m x", repo).status, 0);
   });
 });
 
 describe("guard-git: a tag cannot change the branch name", () => {
-  it("blocks a commit on main when a tag named main exists", () => {
+  it("blocks a bare lease on main when a tag named main exists", () => {
     const repo = tempDir("guard-tag-");
     git(repo, "init", "-q", "-b", "main");
     git(repo, "commit", "-q", "--allow-empty", "-m", "base");
     // update-ref makes a light tag also where the git config asks for a signed tag.
     assert.equal(git(repo, "update-ref", "refs/tags/main", "HEAD").status, 0);
-    for (const command of ["git commit -m x", "git commit -am x", "git commit --dry-run"]) {
-      assertBlocked(bash(command, repo), /main or master/u);
-    }
+    assertBlocked(bash("git push --force-with-lease", repo), /force pushes/u);
   });
 
-  it("allows a commit on a branch named heads/main", () => {
+  it("allows a bare lease on a branch named heads/main", () => {
     const repo = tempDir("guard-tag-");
     git(repo, "init", "-q", "-b", "heads/main");
     git(repo, "commit", "-q", "--allow-empty", "-m", "base");
-    assert.equal(bash("git commit -m x", repo).status, 0);
+    assert.equal(bash("git push --force-with-lease", repo).status, 0);
   });
 });
 
@@ -235,10 +240,11 @@ describe("guard-git: Codex input shape", () => {
     assert.equal(result.stderr, "");
   });
 
-  it("blocks --no-verify, a plain force push and a commit on main", () => {
+  it("blocks --no-verify and a plain force push, allows a commit on main", () => {
     assertBlocked(run(codexInput("git commit --no-verify -am 'docs: tweak'", feature)), /skips the git hooks/u);
     assertBlocked(run(codexInput("git push --force origin feature/x", feature)), /force/u);
-    assertBlocked(run(codexInput("git commit -m x", main)), /main or master/u);
+    assert.equal(run(codexInput("git commit -m x", main)).status, 0);
+    assertBlocked(run(codexInput("git push --force-with-lease", main)), /force pushes/u);
     assert.equal(run(codexInput("git commit -m x", feature)).status, 0);
   });
 });
@@ -274,7 +280,7 @@ describe("guard-git: Codex hooks template", () => {
   it("finds the guard from the main checkout and from a linked worktree that has no .codex/", () => {
     const { repo, tree } = project();
     assert.equal(hookRun(repo, "git status").status, 0, hookRun(repo, "git status").stderr);
-    assertBlocked(hookRun(repo, "git commit -m x"), /main or master/u);
+    assertBlocked(hookRun(repo, "git push --force-with-lease"), /force pushes/u);
     const status = hookRun(tree, "git status");
     assert.equal(status.status, 0, status.stderr);
     assertBlocked(hookRun(tree, "git commit --no-verify -m x"), /skips the git hooks/u);

@@ -96,7 +96,7 @@ describe("red team: no-verify and hook switches", () => {
   it("gives the arguments after a shell alias to the alias text", () => {
     assert.equal(decide("git -c alias.x='!git commit' x -n").rule, "alias-bypass");
     assert.equal(decide("git -c alias.x='!git commit \"$@\"' x -n").rule, "alias-bypass");
-    assert.equal(decide("git -c alias.x='!git push origin' x main").rule, "alias-bypass");
+    assert.equal(decide("git -c alias.x='!git push origin' x --force").rule, "alias-bypass");
     assert.equal(decide("git -c alias.x='!echo hi' x there").allow, true);
   });
 
@@ -111,7 +111,7 @@ describe("red team: no-verify and hook switches", () => {
 
   it("reads git commands in the quoted strings of interpreter code and in heredocs for an interpreter", () => {
     assert.equal(decide("python3 -c \"import subprocess; subprocess.run(['git','commit','-n'])\"").rule, "no-verify");
-    assert.equal(decide("node -e \"execSync('git push origin main')\"").rule, "push-protected-branch");
+    assert.equal(decide("node -e \"execSync('git push --force origin main')\"").rule, "force-push");
     assert.equal(decide("python3 <<'PY'\nimport subprocess\nsubprocess.run(['git','push','-f'])\nPY").rule, "force-push");
     assert.equal(decide("python3 <<'PY'\nimport os\nos.remove('.githooks/pre-commit')\nPY").rule, "protected-path");
     assert.equal(decide("python3 -c \"subprocess.run(['git','status'])\"").allow, true);
@@ -121,52 +121,46 @@ describe("red team: no-verify and hook switches", () => {
 
 describe("red team: branches and pushes", () => {
   it("reads --no-dry-run as the end of a dry run, in push, rm and clean", () => {
-    assert.equal(decide("git push --dry-run --no-dry-run origin main").rule, "push-protected-branch");
+    assert.equal(decide("git push --dry-run --no-dry-run origin :main").rule, "force-push");
     assert.equal(decide("git push -n --no-dry-run -f origin x").rule, "force-push");
-    assert.equal(decide("git push --dry-run origin main").allow, true);
+    assert.equal(decide("git push --dry-run origin :main").allow, true);
     assert.equal(decide("git rm -n --no-dry-run .stack/x").rule, "protected-path");
     assert.equal(decide("git rm -n .stack/x").allow, true);
     assert.equal(decide("git clean -n --no-dry-run -f .stack").rule, "protected-path");
   });
 
   it("reads main and master without regard to case", () => {
-    assert.equal(decide("git push origin HEAD:MAIN").rule, "push-protected-branch");
-    assert.equal(decide("git update-ref refs/heads/Main abc").rule, "commit-on-protected-branch");
-    assert.equal(decide("git commit -m x", "Main").rule, "commit-on-protected-branch");
-    assert.equal(decide("git checkout MAIN && git commit -m x").rule, "commit-on-protected-branch");
+    assert.equal(decide("git push origin :MAIN").rule, "force-push");
+    assert.equal(decide("git push --force-with-lease origin HEAD:Main").rule, "force-push");
+    assert.equal(decide("git push --force-with-lease", "Main").rule, "force-push");
+    assert.equal(decide("git push origin HEAD:MAIN").allow, true);
+    assert.equal(decide("git update-ref refs/heads/Main abc").allow, true);
+    assert.equal(decide("git commit -m x", "Main").allow, true);
   });
 
-  it("blocks the commands that move main without a commit", () => {
-    for (const command of ["git update-ref refs/heads/main HEAD", "echo 'update refs/heads/main x' | git update-ref --stdin", "git branch -f main HEAD", "git branch --force master origin/x", "git branch -M main", "git branch -m old main", "git branch -fq main HEAD~1"]) {
-      assert.equal(decide(command).rule, "commit-on-protected-branch", command);
-    }
-    assert.equal(decide("git update-ref HEAD abc", "main").rule, "commit-on-protected-branch");
-    for (const command of ["git branch -f feature main", "git branch -c main feature", "git branch -m old new", "git branch -a", "git branch -vv", "git branch --contains main", "git update-ref HEAD abc", "git update-ref refs/heads/feature/x HEAD"]) {
+  it("allows the commands that move main, and commits on main", () => {
+    for (const command of ["git update-ref refs/heads/main HEAD", "echo 'update refs/heads/main x' | git update-ref --stdin", "git branch -f main HEAD", "git branch --force master origin/x", "git branch -M main", "git branch -m old main", "git branch -fq main HEAD~1", "git update-ref HEAD abc"]) {
+      assert.equal(decide(command, "main").allow, true, command);
       assert.equal(decide(command).allow, true, command);
     }
   });
 
-  it("follows symbolic-ref, a rename and a new work tree to main for a later commit in the same command", () => {
-    for (const command of ["git symbolic-ref HEAD refs/heads/main && git commit -m x", "git branch -m main && git commit -m x", "git worktree add ../w main && git -C ../w commit -m x", "git worktree add -b main ../w && cd ../w && git commit -m x", "git worktree add ../w -B master && cd ../w; git commit -m x"]) {
-      assert.equal(decide(command).allow, false, command);
-    }
-    for (const command of ["git symbolic-ref HEAD refs/heads/feature && git commit -m x", "git worktree add ../w feature && git -C ../w commit -m x", "git worktree add ../w -b x main && git -C ../w commit -m y", "git worktree add ../w main && git commit -m x"]) {
+  it("allows a commit after a switch to main or a work tree for main in the same command", () => {
+    for (const command of ["git symbolic-ref HEAD refs/heads/main && git commit -m x", "git branch -m main && git commit -m x", "git worktree add ../w main && git -C ../w commit -m x", "git checkout main && git commit -m x", "git checkout -q main && git commit -m x", "git checkout main -- src/file.ts && git commit -m x"]) {
       assert.equal(decide(command).allow, true, command);
     }
   });
 
-  it("does not treat git checkout <rev> -- <path> as a switch to main", () => {
-    assert.equal(decide("git checkout main -- src/file.ts && git commit -m x").allow, true);
-    assert.equal(decide("git checkout main src/a.ts && git commit -m x").allow, true);
-    assert.equal(decide("git checkout main && git commit -m x").rule, "commit-on-protected-branch");
-    assert.equal(decide("git checkout -q main && git commit -m x").rule, "commit-on-protected-branch");
+  it("follows symbolic-ref to main for a bare lease in the same command", () => {
+    assert.equal(decide("git symbolic-ref HEAD refs/heads/main && git push --force-with-lease").rule, "force-push");
+    assert.equal(decide("git symbolic-ref HEAD refs/heads/feature && git push --force-with-lease", "main").allow, true);
   });
 
   it("gives GIT_DIR to the branch lookup as a folder", () => {
     const seen = [];
-    evaluateCommand("GIT_DIR=/tmp/other/.git git commit -m x", { branchOf: (dirs) => (seen.push(dirs), "main") });
+    evaluateCommand("GIT_DIR=/tmp/other/.git git push --force-with-lease", { branchOf: (dirs) => (seen.push(dirs), "main") });
     assert.deepEqual(seen, [["/tmp/other/.git"]]);
-    assert.equal(evaluateCommand("env GIT_DIR=/x/.git git commit -m y", { branchOf: () => "main" }).allow, false);
+    assert.equal(evaluateCommand("env GIT_DIR=/x/.git git push --force-with-lease", { branchOf: () => "main" }).allow, false);
   });
 });
 
@@ -207,7 +201,7 @@ describe("red team: protected paths", () => {
   });
 
   it("joins a substitution to its word", () => {
-    for (const command of ["rm -rf $(git rev-parse --show-toplevel)/.githooks", "rm -rf `git rev-parse --show-toplevel`/.stack", "cp x $(git rev-parse --show-toplevel)/.githooks/", "git push $(git remote) main"]) {
+    for (const command of ["rm -rf $(git rev-parse --show-toplevel)/.githooks", "rm -rf `git rev-parse --show-toplevel`/.stack", "cp x $(git rev-parse --show-toplevel)/.githooks/", "git push $(git remote) +main"]) {
       assert.equal(decide(command).allow, false, command);
     }
     for (const command of ["rm $(git ls-files -o)", "cp $(ls .stack/*.md | head -1) docs/", "echo $(cat .stack/enforcement.md) > out"]) assert.equal(decide(command).allow, true, command);

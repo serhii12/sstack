@@ -562,7 +562,6 @@ test("templates/AGENTS.md: the pointer of peer-review to the subagent depth sett
 
 // A rule number in another file goes stale when a rule is added to the template. Each key phrase names one standing rule.
 const RULE_KEYS = [
-  { ref: /main or master/, rule: /^Never commit or push directly to `main` or `master`\./ },
   { ref: /force push/i, rule: /^Never use a plain force push/ },
   { ref: /skip checks/i, rule: /^Never skip checks\./ },
   { ref: /prototype/i, rule: /^Never merge a `prototype\/` branch/ },
@@ -1021,7 +1020,7 @@ test("next steps: a repo with an origin and a package.json is told to fill .stac
     assert.match(text, /Run the tests in CI\./);
     assert.doesNotMatch(text, /npm test/, "the commit hook is not the place for the tests");
     assert.doesNotMatch(text, /no check command yet/);
-    assert.match(text, /Commit the new files\. Get them into the default branch of origin with a pull request or a push by a person\. \/build makes each task branch from that branch, so the stack must be there first\./);
+    assert.match(text, /Commit the new files and push them to the default branch of origin\. \/build makes each task branch from that branch, so the stack must be there first\./);
     assert.doesNotMatch(text, /origin\/main/, "the default branch can have another name");
     assert.doesNotMatch(text, /no origin remote/);
     assert.doesNotMatch(text, /AGENTS\.md/, "the template of makeSource has no placeholder line");
