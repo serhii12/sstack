@@ -78,7 +78,7 @@ export const DEFAULT_LEVELS = {
   high: [
     // Agent instruction files, agent tool folders, and the other files under .github.
     "**/AGENTS.md", "**/CLAUDE.md", "**/GEMINI.md", "**/.mcp.json", "**/.cursorrules",
-    "**/.codex/**", "**/.gemini/**", "**/.cursor/**", "docs/agents/**", ".github/**",
+    "**/.codex/**", "**/.gemini/**", "**/.cursor/**", ".github/**",
     // Repo files that run code or pull code in.
     "**/.gitmodules", "**/.envrc", "lefthook.yml", "lefthook.yaml", ".lefthook.yml", ".lefthook.yaml", ".pre-commit-config.yaml",
     // Dependency manifests and lockfiles, in any folder.
