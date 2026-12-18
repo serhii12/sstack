@@ -450,6 +450,32 @@ describe("git-policy: pushes", () => {
     assert.equal(check("git push --force-with-lease", null).allow, true);
   });
 
+  it("reads a HEAD destination of a leased push as the current branch", () => {
+    for (const branch of ["main", "master"]) {
+      for (const command of [
+        "git push --force-with-lease origin HEAD",
+        "git push --force-with-lease origin feature:HEAD",
+        "git push -u --force-with-lease origin HEAD",
+        "git push --force-with-lease=main origin HEAD",
+        "git push origin HEAD --force-with-lease",
+        "git -C d push --force-with-lease origin HEAD",
+      ]) {
+        assert.equal(check(command, branch).rule, "force-push", `${command} on ${branch}`);
+      }
+    }
+    for (const command of ["git push --force-with-lease origin HEAD", "git push --force-with-lease origin feature:HEAD", "git push --force-with-lease origin HEAD:feature/x"]) {
+      assert.equal(check(command, "feature/x").allow, true, command);
+      assert.equal(check(command, null).allow, true, command);
+    }
+  });
+
+  it("allows a push of HEAD with no force flag on main", () => {
+    for (const command of ["git push origin HEAD", "git push -u origin HEAD", "git push origin feature:HEAD"]) {
+      assert.equal(check(command, "main").allow, true, command);
+      assert.equal(check(command, "master").allow, true, command);
+    }
+  });
+
   it("blocks a leased push on main in the directory of git -C or cd", () => {
     const ctx = { branchOf: (dirs) => (dirs.includes("m") ? "main" : "feature") };
     assert.equal(evaluateCommand("git -C m push --force-with-lease", ctx).rule, "force-push");

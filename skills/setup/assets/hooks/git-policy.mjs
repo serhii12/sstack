@@ -57,7 +57,7 @@
 //     (`git update-ref`, `git branch -f main`, `git fetch . x:main`, `git reset --hard`) are allowed too.
 //     These pushes stay blocked as force-push: a plain force push, `git push --mirror`, deleting main on the remote
 //     (`git push origin :main`, `--delete main`, `-d master`), and `--force-with-lease` to main or master. A lease
-//     with no refspec counts when the current branch is main. `--force-with-lease` on other branches is allowed.
+//     with no refspec, or with HEAD as the destination, counts when the current branch is main. `--force-with-lease` on other branches is allowed.
 //   - Pushes that do not use `git push`: `git send-pack`, `git http-push`, `git remote` with a pushurl and a hook.
 //   - A command text over 256 KB is blocked, and so is a null byte. The shell reads up to a null byte only.
 //   - The source folder `hooks/` of this repo is not protected. Only the installed copies `.claude/hooks` and `.codex/hooks` are, because `hooks/` is a common folder name.
@@ -764,7 +764,7 @@ const pushRefspecSetting = (key, value) => (/^remote\..+\.push$/iu.test(key) ? v
 
 const isProtectedBranch = (name) => PROTECTED_BRANCH.test(name ?? "");
 
-/** The current branch: an override from a checkout earlier in the command, else the lookup. The prototype check and a bare leased push read it. */
+/** The current branch: an override from a checkout earlier in the command, else the lookup. The prototype check and a leased push to HEAD read it. */
 const currentBranch = (state, localDirs) => {
   if (localDirs.length === 0 && state.branch !== null) return state.branch;
   if (typeof state.ctx.branchOf !== "function") return null;
@@ -836,10 +836,15 @@ const pushViolation = (args, state, localDirs) => {
   const removes = (spec) => (deleting || spec.startsWith(":")) && isProtectedBranch(refDestination(spec));
   if (refspecs.some(removes)) return V.forcePush;
 
-  // A leased force push to main or master. Without a refspec the target is the current branch.
+  // A leased force push to main or master. Without a refspec, or with a destination of HEAD, the target is the current branch.
   if (lease) {
-    if (refspecs.length === 0) return isProtectedBranch(currentBranch(state, localDirs)) ? V.forcePush : null;
-    if (refspecs.some((spec) => isProtectedBranch(refDestination(spec)))) return V.forcePush;
+    const onProtected = () => isProtectedBranch(currentBranch(state, localDirs));
+    if (refspecs.length === 0) return onProtected() ? V.forcePush : null;
+    const targets = (spec) => {
+      const dest = refDestination(spec);
+      return dest === "HEAD" || dest === "@" ? onProtected() : isProtectedBranch(dest);
+    };
+    if (refspecs.some(targets)) return V.forcePush;
   }
 
   return null;
@@ -1756,8 +1761,8 @@ const scan = (command, state, depth) => {
  * Decide whether a Bash command may run.
  * ctx.branchOf(dirs) is optional. It gets the directory words seen so far (from `cd` and `git -C`),
  * in order, and returns the branch name there or null. The hook resolves them against its cwd.
- * The prototype check of `gh pr create` and a leased push with no refspec read the branch.
- * Without branchOf they see no branch, and a bare `git push --force-with-lease` on main is allowed.
+ * The prototype check of `gh pr create` and a leased push with no refspec or a HEAD destination read the branch.
+ * Without branchOf they see no branch, and a `git push --force-with-lease` on main with no refspec or with HEAD is allowed.
  * @param {unknown} command
  * @param {{ branchOf?: (dirs: string[]) => string | null }} [ctx]
  * @returns {{ allow: boolean, rule: string | null, reason: string | null, fix: string | null }}
