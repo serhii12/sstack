@@ -280,7 +280,9 @@ function runAgent(o, prompt, cwd, logPath) {
   const [cmd, ...rest] = o.argv.map((w) => w.replaceAll("{prompt}", prompt));
   const fd = openSync(logPath, "a");
   return new Promise((done) => {
-    const child = spawn(cmd, rest, { cwd, stdio: ["ignore", fd, fd], detached: true });
+    // SSTACK_HEADLESS tells the merge gate that no person is in this session. The gate then refuses
+    // --owner-word, so only an approval on GitHub lets a high risk merge.
+    const child = spawn(cmd, rest, { cwd, stdio: ["ignore", fd, fd], detached: true, env: { ...process.env, SSTACK_HEADLESS: "1" } });
     let timedOut = false;
     const timer = o.timeout === null ? null : setTimeout(() => {
       timedOut = true;

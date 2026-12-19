@@ -30,21 +30,28 @@ test("built-in rules: only the fences (CI, hook folders, .claude, .agents, .code
   for (const p of ["docs/a.md", "src/total.mjs", "docs/.github/x.md", "AGENTS.md", "package.json", "yarn.lock", ".gitmodules", ".mcp.json", ".github/dependabot.yml"]) assert.equal(builtinRule(p), null, p);
 });
 
-test("default levels: manifests, lockfiles and agent files are high, docs and docs/agents are low, the rest is medium", { timeout: 120000 }, () => {
+test("default levels: agent files, package manager config and check config are high, manifests and lockfiles are medium, docs are low", { timeout: 120000 }, () => {
   const D = readConfig(null).config;
   const high = ["AGENTS.md", "sub/CLAUDE.md", "gemini.md", ".mcp.json", "x/.cursorrules", ".cursor/rules/a.mdc", ".github/dependabot.yml",
-    "package.json", "web/Package-Lock.JSON", "yarn.lock", "bunfig.toml", "requirements-dev.txt", "api/go.sum", "x.gemspec", "app/App.csproj", "Cargo.lock", ".gitmodules", ".envrc", "lefthook.yml", ".pre-commit-config.yaml"];
+    "bunfig.toml", ".npmrc", "web/.NPMRC", ".yarnrc.yml", "web/.pnpmfile.cjs", "eslint.config.mjs", "web/tsconfig.build.json", ".gitmodules", ".envrc", "lefthook.yml", ".pre-commit-config.yaml"];
   for (const p of high) assert.equal(levelOf(p, D).level, "high", p);
+  // Dependency manifests and lockfiles are medium. The medium list names them, so a docs glob cannot lower one.
+  const manifests = ["package.json", "web/Package-Lock.JSON", "yarn.lock", "requirements-dev.txt", "api/go.sum", "x.gemspec", "app/App.csproj", "Cargo.lock", "docs/package.json", "docs/pnpm-lock.yaml"];
+  for (const p of manifests) assert.equal(levelOf(p, D).level, "medium", p);
+  for (const p of manifests) assert.match(levelOf(p, D).rule, /^config:medium:/, p);
   for (const p of ["docs/a.md", "README.md", "docs/img/x.txt", "pkg/notes.md", "docs/agents/tracker.md"]) assert.equal(levelOf(p, D).level, "low", p);
   for (const p of ["src/total.mjs", "bin/x", "Makefile", "DOCS/a.txt"]) assert.equal(levelOf(p, D).level, "medium", p);
   // Every default glob compiles and is a plain string, so the same list works as a starter file.
   for (const g of [...DEFAULT_LEVELS.high, ...DEFAULT_LEVELS.low]) assert.equal(typeof g, "string");
   assert.equal(readConfig({ levels: DEFAULT_LEVELS }).errors.length, 0);
   // A level that the project config names replaces the default list of that level. Other levels keep theirs.
-  assert.equal(levelOf("package.json", readConfig({ levels: { low: ["**"] } }).config).level, "high");
-  assert.equal(levelOf("package.json", readConfig({ levels: { high: [] } }).config).level, "medium");
-  assert.equal(levelOf("package.json", readConfig({ levels: { high: ["src/auth/**"], low: ["**/*.json"] } }).config).level, "low");
-  assert.equal(levelOf("package.json", readConfig({ requiredChecks: [] }).config).level, "high");
+  assert.equal(levelOf(".npmrc", readConfig({ levels: { low: ["**"] } }).config).level, "high");
+  assert.equal(levelOf(".npmrc", readConfig({ levels: { high: [] } }).config).level, "medium");
+  assert.equal(levelOf(".npmrc", readConfig({ levels: { high: ["src/auth/**"], low: ["**/.npmrc"] } }).config).level, "low");
+  assert.equal(levelOf(".npmrc", readConfig({ requiredChecks: [] }).config).level, "high");
+  assert.equal(levelOf("package.json", readConfig({ levels: { low: ["**"] } }).config).level, "medium");
+  assert.equal(levelOf("package.json", readConfig({ levels: { low: ["**/*.json"], medium: [] } }).config).level, "low");
+  assert.equal(levelOf("package.json", readConfig({ levels: { high: ["**/package.json"] } }).config).level, "high", "a project can make manifests high again");
   // Data migrations are high by default: Prisma, Django, Rails, Flyway, Alembic and plain SQL.
   const defaults = readConfig({}).config;
   for (const p of ["prisma/migrations/20260101_init/migration.sql", "app/orders/migrations/0002_total.py", "db/migrate/20260101_add_total.rb", "src/main/resources/db/migration/V2__total.sql", "alembic/versions/ab12_total.py", "schema.sql"]) {
@@ -88,8 +95,10 @@ test("a config cannot lower a built-in rule: low ** still leaves workflows and t
   const open = readConfig({ levels: { low: ["**"] } }).config;
   assert.equal(computeRisk([".github/workflows/ci.yml"], open).level, "high");
   assert.equal(computeRisk([".claude/settings.json"], open).level, "high");
-  assert.equal(computeRisk(["pnpm-lock.yaml"], open).level, "high", "this config names no high list, so the default high list stays");
-  assert.equal(computeRisk(["pnpm-lock.yaml"], readConfig({ levels: { low: ["**"], high: [] } }).config).level, "low", "a project can clear the default high list");
+  assert.equal(computeRisk([".npmrc"], open).level, "high", "this config names no high list, so the default high list stays");
+  assert.equal(computeRisk([".npmrc"], readConfig({ levels: { low: ["**"], high: [] } }).config).level, "low", "a project can clear the default high list");
+  assert.equal(computeRisk(["pnpm-lock.yaml"], open).level, "medium", "this config names no medium list, so the default medium list stays");
+  assert.equal(computeRisk(["pnpm-lock.yaml"], readConfig({ levels: { low: ["**"], medium: [] } }).config).level, "low", "a project can clear the default medium list");
   assert.equal(computeRisk([".stack/risk.json"], open).rule, "builtin:risk-config");
   assert.equal(computeRisk(["src/a.mjs"], open).level, "low");
 });

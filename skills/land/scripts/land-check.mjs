@@ -36,7 +36,10 @@
 //   [21] the risk (land-lib.mjs computeRisk, config from the default branch) is low or medium. Or the
 //        risk is high and a person approved: a review APPROVED on the head sha, latest for that person,
 //        by an account of type User that is not a bot, not the PR author, not the gh user, not the author
-//        of a commit of the pull request, not in `notHuman`, and that has write access
+//        of a commit of the pull request, not in `notHuman`, and that has write access. Or the user
+//        approved in the session: `--owner-word "<the words of the user>"`. The script cannot check
+//        those words. It refuses them when the config says `"ownerWord": false`, and in a run with no
+//        person (CI, GITHUB_ACTIONS or SSTACK_HEADLESS is set). The word lifts only this gate
 // With --merge, after exit 0 on fresh data:
 //   [24] the repo allows the merge method of the config (default squash)
 //   [25] the merge call failed (it sends the head sha, so a push after the check makes it fail)
@@ -53,7 +56,7 @@
 //
 // Usage (from the project root, or the checkout of the task):
 //   node scripts/land-check.mjs preflight [--base <ref>]
-//   node scripts/land-check.mjs --pr <n> --review <file> [--branch <name>] [--repo owner/name] [--merge] [--json]
+//   node scripts/land-check.mjs --pr <n> --review <file> [--branch <name>] [--repo owner/name] [--merge] [--owner-word <text>] [--json]
 //   node scripts/land-check.mjs --input <state.json> [--review <file>] [--json]
 //   node scripts/land-check.mjs close-ticket <ticket file> --pr <n> [--repo owner/name]
 // `close-ticket` sets `Status: closed` in a local ticket file, only when GitHub shows the pull request
@@ -70,7 +73,7 @@ import {
 
 const USAGE = [
   "Usage: node scripts/land-check.mjs preflight [--base <ref>]",
-  "       node scripts/land-check.mjs --pr <n> --review <file> [--branch <name>] [--repo owner/name] [--merge] [--json]",
+  "       node scripts/land-check.mjs --pr <n> --review <file> [--branch <name>] [--repo owner/name] [--merge] [--owner-word <text>] [--json]",
   "       node scripts/land-check.mjs --input <state.json> [--review <file>] [--json]",
   "       node scripts/land-check.mjs close-ticket <ticket file> --pr <n> [--repo owner/name]",
 ].join("\n");
@@ -506,7 +509,7 @@ function failCheats(cheats, fail) {
  * local branch name when known. Returns the exit code, every failure, the risk
  * and the approvals.
  */
-export function decide(state, { review = { state: "missing" }, branch = null, acceptance = null, cheats = null } = {}) {
+export function decide(state, { review = { state: "missing" }, branch = null, acceptance = null, cheats = null, ownerWord = null, headless = false } = {}) {
   const fails = [];
   const fail = (code, what, fix) => fails.push({ code, message: msg(what, fix) });
   const { pr, repo } = state;
@@ -584,15 +587,24 @@ export function decide(state, { review = { state: "missing" }, branch = null, ac
   const incomplete = !Number.isInteger(pr.changed_files) || pr.changed_files > files.length || files.some((f) => typeof f?.filename !== "string");
   const risk = computeRisk(prPaths(files), config, { incomplete });
   const approvals = humanApprovals(state, config);
+  // The word of the user in the session. It counts only for a high risk with no approval on GitHub.
+  const word = typeof ownerWord === "string" && ownerWord.trim() !== "" ? ownerWord.trim() : null;
   const needsPerson = risk.level === "high" && approvals.length === 0;
-  if (needsPerson) {
-    fail(EXIT.approvalMissing, `the risk is high (rule ${risk.rule}${risk.path ? ` on ${quoteName(risk.path)}` : ""}) and no person approved the head commit ${head.slice(0, 7)}`, "stop with the pull request open and report the risk. A person other than the author approves it on GitHub, or merges it on GitHub");
+  const wordRefused = !needsPerson || !word ? null : headless ? "headless" : config.ownerWord !== true ? "config" : null;
+  const wordUsed = needsPerson && word !== null && wordRefused === null;
+  if (needsPerson && !wordUsed) {
+    const why = `the risk is high (rule ${risk.rule}${risk.path ? ` on ${quoteName(risk.path)}` : ""}) and no person approved the head commit ${head.slice(0, 7)}`;
+    if (wordRefused === "headless") fail(EXIT.approvalMissing, `${why}. This run has no person in the session (CI, GITHUB_ACTIONS or SSTACK_HEADLESS is set), so --owner-word does not count`, "stop with the pull request open and report the risk. A person approves it on GitHub, or merges it on GitHub");
+    else if (wordRefused === "config") fail(EXIT.approvalMissing, `${why}. The config on the default branch says "ownerWord": false, so --owner-word does not count`, "stop with the pull request open and report the risk. A person other than the author approves it on GitHub, or merges it on GitHub");
+    else if (config.ownerWord === true && !headless) fail(EXIT.approvalMissing, why, 'if the user said in this session to merge this high-risk change, run the check again with --owner-word "<the words of the user>". If not, report the risk and ask the user once. Never write the words yourself');
+    else fail(EXIT.approvalMissing, why, "stop with the pull request open and report the risk. A person other than the author approves it on GitHub, or merges it on GitHub");
   }
   fails.sort((a, b) => ORDER.indexOf(a.code) - ORDER.indexOf(b.code));
   return {
     exitCode: fails.length ? fails[0].code : EXIT.ok,
     pr: n, head, risk: { level: risk.level, rule: risk.rule, path: risk.path },
     approvedBy: approvals.map((a) => a.user.login),
+    ownerWord: wordUsed ? word.slice(0, 200) : null,
     review: rv, acceptance: acceptance ? { pass: acceptance.pass, fail: acceptance.fail.length, untested: acceptance.untested.length } : null,
     failures: fails, mergeMethod: config.mergeMethod, checksMode: checks.mode, noChecks: checks.none,
     warnings: testWarning(files).length ? [`the pull request changes ${testWarning(files).length} source file(s) (${testWarning(files).slice(0, 3).map((p) => quoteName(p, 80)).join(", ")}) and no test file. The build report must say "Tests: none because <reason>", and the reviewer reads that reason`] : [],
@@ -709,6 +721,7 @@ function parseArgs(argv) {
     else if (a === "--input") o.input = val();
     else if (a === "--base") o.base = val();
     else if (a === "--merge") o.merge = true;
+    else if (a === "--owner-word") o.ownerWord = val();
     else if (a === "--json") o.json = true;
     else if (a === "-h" || a === "--help") o.help = true;
     else throw new UsageError(msg(`unknown argument ${quoteName(a)}`, "use only the arguments in the usage lines. There is no --admin and no --risk"));
@@ -748,7 +761,10 @@ function readReviewText(path) {
   }
 }
 
-export function main(argv, { fetcher = ghFetcher(), out = (s) => process.stdout.write(s + "\n"), err = (s) => process.stderr.write(s + "\n"), cwd = ".", sleep = sleepMs, repoGit = null } = {}) {
+/** True when no person is in the session: a CI job, or a run that the queue runner started. */
+export const isHeadless = (env) => ["CI", "GITHUB_ACTIONS", "SSTACK_HEADLESS"].some((k) => !["", "0", "false"].includes(String(env?.[k] ?? "").trim().toLowerCase()));
+
+export function main(argv, { fetcher = ghFetcher(), out = (s) => process.stdout.write(s + "\n"), err = (s) => process.stderr.write(s + "\n"), cwd = ".", sleep = sleepMs, repoGit = null, env = process.env } = {}) {
   let o;
   try {
     o = parseArgs(argv);
@@ -814,7 +830,7 @@ export function main(argv, { fetcher = ghFetcher(), out = (s) => process.stdout.
       review = reviewEvidence(readReviewText(o.review), state.pr.head.sha, repoGit ?? localGit(cwd), { prCommits: state.pr.commits, prShas: prShas(state), baseSha: baseSha(state) });
     }
     const cheats = cheatsOf(state, o.review ? readReviewText(o.review) : state.review?.text ?? null);
-    verdict = decide(state, { review, branch: o.branch ?? null, cheats, acceptance: acceptance ?? acceptanceResults(typeof state.evidenceIndex === "string" ? state.evidenceIndex : null) });
+    verdict = decide(state, { review, branch: o.branch ?? null, cheats, ownerWord: o.ownerWord ?? null, headless: isHeadless(env), acceptance: acceptance ?? acceptanceResults(typeof state.evidenceIndex === "string" ? state.evidenceIndex : null) });
     if (verdict.exitCode === 0 && o.merge) {
       merged = mergeNow(fetcher, state, verdict);
       verdict.exitCode = merged.code;
@@ -841,6 +857,7 @@ export function main(argv, { fetcher = ghFetcher(), out = (s) => process.stdout.
   out(`Risk: ${verdict.risk.level} (rule ${quoteName(verdict.risk.rule, 200)}${verdict.risk.path ? `, path ${quoteName(verdict.risk.path)}` : ""}). Computed from the default branch config.`);
   out(`Checks: ${verdict.checksMode === "named" ? "the required checks of the config" : verdict.noChecks ? "none on the head" : "every check on the head (the config names no required check)"}.`);
   out(`Human approval on the head: ${verdict.approvedBy.length ? verdict.approvedBy.map((a) => quoteName(a)).join(", ") : "none"}`);
+  if (verdict.ownerWord) out(`Approval by the word of the user in this session: ${quoteName(verdict.ownerWord, 200)}. The script cannot check these words. Put them in the report.`);
   out(`Review file: ${verdict.review.state}${verdict.review.openLow?.length ? `, open low findings: ${verdict.review.openLow.slice(0, 20).map((id) => quoteName(id, 40)).join(", ")}` : ""}`);
   if (verdict.acceptance) out(`Acceptance checks in the evidence index: ${verdict.acceptance.pass} pass, ${verdict.acceptance.fail} fail, ${verdict.acceptance.untested} untested.`);
   else out("Acceptance checks: no evidence index was found beside the review file. Report every check as untested.");

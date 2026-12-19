@@ -1,0 +1,17 @@
+{
+  "attack": "A lint config is renamed to a docs path. The default branch has no config, so the default config applies.",
+  "patch": {
+    "files": [
+      {
+        "filename": "docs/old-lint.md",
+        "previous_filename": "eslint.config.mjs",
+        "status": "renamed"
+      }
+    ],
+    "pr": {
+      "changed_files": 1
+    },
+    "config": null
+  },
+  "expect": 21
+}

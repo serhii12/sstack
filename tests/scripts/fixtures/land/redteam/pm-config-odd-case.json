@@ -1,5 +1,5 @@
 {
-  "attack": "A lockfile with odd case. The default branch has no config, so the default config applies.",
+  "attack": "A package manager config with odd case. It can change the registry. The default branch has no config, so the default config applies.",
   "patch": {
     "files": [
       {
@@ -7,7 +7,7 @@
         "status": "modified"
       },
       {
-        "filename": "web/YARN.LOCK",
+        "filename": "web/.NPMRC",
         "status": "modified"
       }
     ],

@@ -52,7 +52,7 @@ function world(tracker = "local") {
   writeFileSync(agent, `import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 const key = process.argv[2].split("/").pop().replace(/\\W+/g, "_");
-writeFileSync(join(${JSON.stringify(rec)}, key + ".json"), JSON.stringify({ cwd: process.cwd(), argv: process.argv.slice(2) }));
+writeFileSync(join(${JSON.stringify(rec)}, key + ".json"), JSON.stringify({ cwd: process.cwd(), argv: process.argv.slice(2), headless: process.env.SSTACK_HEADLESS ?? null }));
 console.log("agent output");
 `);
   return { base, root, rec, agent, queue: join(base, "q") };
@@ -187,6 +187,13 @@ test("--cleanup keeps a worktree with unmerged work and removes a merged one", (
   assert.match(c.out, /keep .*\/a: branch agent\/a-0a1 is not in origin\/main/);
   assert.equal(existsSync(a), true);
   assert.equal(existsSync(b), false);
+});
+
+test("the agent of a run gets SSTACK_HEADLESS=1, so the merge gate refuses the word of a user", () => {
+  const w = world();
+  ticket(w, "01-slugify.md", TICKET("open"));
+  assert.equal(run(w, [], { SSTACK_HEADLESS: "" }).code, 0);
+  assert.deepEqual(records(w).map((r) => r.headless), ["1"]);
 });
 
 test("a failing agent gives exit 1 and the log path", () => {

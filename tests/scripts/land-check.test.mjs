@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  EXIT, decide, gather, humanApprovals, latestDecisive, localGit, main, mergeNow, parseReview, preflight, prPaths,
+  EXIT, decide, gather, humanApprovals, isHeadless, latestDecisive, localGit, main, mergeNow, parseReview, preflight, prPaths,
   REVIEW_STATES, reviewEvidence, simulatedGit,
 } from "../../skills/land/scripts/land-check.mjs";
 import { FetchError, THREADS_QUERY, ghFetcher, readConfig } from "../../skills/land/scripts/land-lib.mjs";
@@ -370,6 +370,85 @@ test("main --merge merges only after exit 0, and never with a failing gate", { t
     const code = main(["--pr", "7", "--repo", "acme/cart", "--review", join(dir, "review.md"), "--merge"], { fetcher: f, out: (x) => lines.push(x), err: (x) => lines.push(x), cwd: dir, repoGit: simulatedGit() });
     assert.equal(code, EXIT.approvalMissing);
     assert.ok(!f.calls.some((c) => c.method === "PUT"), "no merge call");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// ---------------------------------------------------------------- the word of the user
+
+test("owner word: the word of the user in the session lifts gate 21 for a high risk, and only that gate", { timeout: 120000 }, () => {
+  assert.equal(codeOf(high), EXIT.approvalMissing, "control: a high risk with no approval stops");
+  const v = verdict(stateWith(high), { ownerWord: "  merge it, I read the workflow change  " });
+  assert.equal(v.exitCode, 0, JSON.stringify(v.failures));
+  assert.equal(v.ownerWord, "merge it, I read the workflow change");
+  assert.deepEqual(v.approvedBy, [], "the word is not an approval on GitHub");
+  assert.equal(v.risk.level, "high", "the word never changes the level");
+  // No word, an empty word, or a word of the wrong type: the gate stops.
+  for (const w of [null, undefined, "", "   ", 7, true, ["merge"]]) assert.equal(codeOf(high, { ownerWord: w }), EXIT.approvalMissing, JSON.stringify(w));
+  // A medium risk needs no word. The verdict does not record one.
+  assert.equal(verdict(stateWith(medium), { ownerWord: "merge it" }).ownerWord, null);
+  // The word lifts no other gate.
+  const failed = { ...high, checkRuns: [{ id: 1, name: "test", head_sha: HEAD, status: "completed", conclusion: "failure", app: { slug: "github-actions", id: 15368 } }] };
+  assert.equal(codeOf(failed, { ownerWord: "merge it" }), EXIT.checkFailed);
+  const changes = { ...high, reviews: [human("alice", { state: "CHANGES_REQUESTED" })] };
+  assert.equal(codeOf(changes, { ownerWord: "merge it" }), EXIT.changesRequested);
+  const noReview = verdict(stateWith(high), { ownerWord: "merge it", review: { state: "missing" } });
+  assert.equal(noReview.exitCode, EXIT.reviewStale);
+});
+
+test("owner word: a run with no person refuses it, and so does a config with ownerWord false", { timeout: 120000 }, () => {
+  const headless = verdict(stateWith(high), { ownerWord: "merge it", headless: true });
+  assert.equal(headless.exitCode, EXIT.approvalMissing);
+  assert.equal(headless.ownerWord, null);
+  assert.match(headless.failures[0].message, /no person in the session/);
+  const off = verdict(stateWith({ ...high, config: { ownerWord: false } }), { ownerWord: "merge it" });
+  assert.equal(off.exitCode, EXIT.approvalMissing);
+  assert.equal(off.ownerWord, null);
+  assert.match(off.failures[0].message, /"ownerWord": false/);
+  // The default is true. A value that is not true or false is a config error (exit 14), never a silent true.
+  assert.equal(readConfig(null).config.ownerWord, true);
+  assert.equal(readConfig({ ownerWord: false }).config.ownerWord, false);
+  assert.deepEqual(readConfig({ ownerWord: "no" }).errors, ["ownerWord is not true or false"]);
+  assert.equal(codeOf({ ...high, config: { ownerWord: "no" } }, { ownerWord: "merge it" }), EXIT.noChecks);
+  // With no word, the message says how the word works. In a run with no person it does not.
+  assert.match(verdict(stateWith(high)).failures[0].message, /--owner-word/);
+  assert.match(verdict(stateWith(high)).failures[0].message, /Never write the words yourself/);
+  assert.doesNotMatch(verdict(stateWith(high), { headless: true }).failures[0].message, /--owner-word/);
+  assert.doesNotMatch(verdict(stateWith({ ...high, config: { ownerWord: false } })).failures[0].message, /--owner-word/);
+  for (const [env, want] of [[{}, false], [{ CI: "true" }, true], [{ CI: "1" }, true], [{ GITHUB_ACTIONS: "true" }, true], [{ SSTACK_HEADLESS: "1" }, true], [{ CI: "false" }, false], [{ CI: "0" }, false], [{ CI: "" }, false], [undefined, false]]) {
+    assert.equal(isHeadless(env), want, JSON.stringify(env));
+  }
+});
+
+test("main --merge --owner-word merges a high risk in a session, and never in a run with no person", { timeout: 120000 }, () => {
+  const s = stateWith(high);
+  const dir = mkdtempSync(join(tmpdir(), "land-word-"));
+  writeFileSync(join(dir, "review.md"), s.review.text);
+  const args = ["--pr", "7", "--repo", "acme/cart", "--review", join(dir, "review.md"), "--merge", "--owner-word", "yes, merge the workflow change"];
+  const fetcherFor = () => mapFetcher({
+    ...gatherMap(s),
+    "PUT repos/acme/cart/pulls/7/merge": { merged: true },
+    "DELETE repos/acme/cart/git/refs/heads/agent/total-fix-1a2": null,
+  });
+  try {
+    for (const env of [{ CI: "true" }, { GITHUB_ACTIONS: "true" }, { SSTACK_HEADLESS: "1" }]) {
+      const f = fetcherFor();
+      const lines = [];
+      const code = main(args, { fetcher: f, out: (x) => lines.push(x), err: (x) => lines.push(x), cwd: dir, repoGit: simulatedGit(), env });
+      assert.equal(code, EXIT.approvalMissing, JSON.stringify(env));
+      assert.ok(!f.calls.some((c) => c.method === "PUT"), `no merge call with ${JSON.stringify(env)}`);
+      assert.ok(!lines.some((l) => /^Approval by the word/.test(l)), lines.join("\n"));
+    }
+    const f = fetcherFor();
+    const lines = [];
+    main(args, { fetcher: f, out: (x) => lines.push(x), err: (x) => lines.push(x), cwd: dir, repoGit: simulatedGit(), env: {} });
+    assert.ok(f.calls.some((c) => c.method === "PUT"), `the merge call was sent: ${lines.join(" | ")}`);
+    assert.ok(lines.some((l) => /^Approval by the word of the user in this session: "yes, merge the workflow change"\. The script cannot check these words/.test(l)), lines.join("\n"));
+    // The flag needs a value.
+    const errs = [];
+    assert.equal(main(["--pr", "7", "--review", "r.md", "--owner-word"], { fetcher: fetcherFor(), out: () => {}, err: (x) => errs.push(x), env: {} }), EXIT.usage);
+    assert.match(errs.join("\n"), /--owner-word needs a value/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
