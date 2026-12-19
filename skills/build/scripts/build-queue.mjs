@@ -73,7 +73,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, statSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { baseRef, checkTicket, parseStatus } from "./ticket-ready.mjs";
-import { checkInWork, isMain, parseWorktrees, real, taskKey } from "./ticket-in-work.mjs";
+import { checkInWork, isMain, matchesKey, parseWorktrees, real, taskKey } from "./ticket-in-work.mjs";
 
 const USAGE = "Usage: node skills/build/scripts/build-queue.mjs [--agent claude|codex | --agent-cmd '<cmd with {prompt}>'] [--parallel <n>] [--max <n>] [--dir <folder>] [--once | --watch <seconds> | --drain [--max-passes <n>]] [--cleanup] [--dry-run] [--timeout <minutes>] [--retries <0|1>] [--lock-minutes <n>]";
 export const EXIT = { OK: 0, AGENT_FAILED: 1, USAGE: 2, ENV: 3, LOCKED: 4 };
@@ -325,7 +325,15 @@ function runAgent(o, prompt, cwd, logPath) {
 /** Did the task branch of this ticket reach origin? */
 function pushed(root, key) {
   const r = git(root, ["ls-remote", "--heads", "origin", `agent/${key}*`]);
-  return r.ok && r.out !== "";
+  // The glob also gives `agent/<key>-docs` of another ticket. matchesKey keeps only the branches of this key.
+  return r.ok && r.out.split("\n").some((l) => matchesKey((l.split("\t")[1] ?? "").replace(/^refs\/heads\//, ""), key));
+}
+
+/** Is the ticket closed? A local ticket by its Status line, an issue by its state on GitHub. A merge deletes the branch, so this is how a merged run shows. */
+function ticketClosed(root, item) {
+  if (item.path) return (parseStatus(readFileSync(item.path, "utf8")) ?? "").toLowerCase() === "closed";
+  const r = gh(["issue", "view", String(item.number), "--json", "state", "--jq", ".state"], root);
+  return r.ok && r.out.trim().toUpperCase() === "CLOSED";
 }
 
 /** Does a process with this id run on this machine? */
@@ -534,7 +542,7 @@ async function runPass(root, o, say) {
     })().then(({ r, attempts }) => {
       running.delete(p);
       // What the run left. An exit 0 with no branch on origin and an open ticket is a run that stopped by itself.
-      const outcome = r.code !== 0 ? "failed" : pushed(root, item.key) ? "pushed" : item.path && (parseStatus(readFileSync(item.path, "utf8")) ?? "").toLowerCase() === "closed" ? "closed" : "nothing";
+      const outcome = r.code !== 0 ? "failed" : pushed(root, item.key) ? "pushed" : ticketClosed(root, item) ? "closed" : "nothing";
       results.push({ ticket: item.id, key: item.key, exit: r.code, outcome, timed_out: r.timedOut, attempts, duration_s: Math.round((Date.now() - t0) / 1000), log: r.log });
       say(`done ${item.label}: started, exit ${r.code}${r.note ? ` (${r.note})` : ""}, log ${r.log}`);
       if (outcome === "nothing") say(`warn ${item.label}: the run ended with exit 0, but no branch agent/${item.key}* is on origin and the ticket is open. Read the end of the log.`);
@@ -565,7 +573,8 @@ export async function drain(root, o, say = console.log) {
   for (;;) {
     const r = await pass(root, o, say);
     passes++;
-    last = r;
+    // A pass that could not run has no queue folder. Keep the folder of the pass before it, so the report is written.
+    last = { ...r, queueDir: r.queueDir ?? last.queueDir, skipped: r.queueDir ? r.skipped : last.skipped };
     worst = Math.max(worst, r.code);
     for (const x of r.results) runs.push({ pass: passes, ...x });
     if (r.code === EXIT.ENV || r.code === EXIT.LOCKED) {

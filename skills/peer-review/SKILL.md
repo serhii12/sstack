@@ -23,7 +23,7 @@ Run `node scripts/review-range.mjs --stat` from the project root. If the user or
 
 - Exit 0: check `git branch --show-current`. On `main` or `master`, stop before you start reviewers. Report the branch. Otherwise continue. No fence yet
 - Exit 3: there is nothing to review. Tell the user, and stop. Do not start reviewers. Do not write a review file.
-- Exit 2: show the user the message and ask for a base ref or a repo path.
+- Exit 2: read the message. Correct the base ref or the repo path, and run the command one more time. If it fails again, show the user the message and ask for a base ref or a repo path.
 
 The script is inside this skill folder. The installer copies it with the skill. If the file is missing, tell the user. As a stopgap, run `git diff $(git merge-base <base> HEAD)` with no second ref. Then the diff includes staged and unstaged changes. List new files with `git ls-files --others --exclude-standard`. Say that you did this step by hand.
 Held by: skills/peer-review/scripts/review-range.mjs, tests/scripts/review-range.test.mjs

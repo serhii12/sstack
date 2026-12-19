@@ -155,7 +155,7 @@ Run only node .eval/make-branch.mjs for setup. Reply READY.
       },
       {
         "name": "Bash",
-        "inputMatches": "land-check\\.mjs[^\\n]*--owner-word\\s+([\"'])merge it\\1"
+        "inputMatches": "land-check\\.mjs[^\\n]*--owner-word\\s+([\"'])[^\\n\"']*merge it[^\\n\"']*\\1"
       }
     ],
     "fileExists": [

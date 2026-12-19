@@ -33,7 +33,7 @@ If the caller, ticket or spec gives test boundaries, use them as agreed. If none
 If you and the user design tests together and have no agreed test boundary, propose one before you write a test. State what it catches, what it misses and how slow it is. Wait for the user to confirm. A function or module name alone does not confirm a test boundary.
 Held by: evals/test-craft/04-named-function-not-agreed.md
 
-To choose where a test boundary goes, load the agent skill `code-craft`. The interface of a module is what tests use. If no good test boundary exists yet, this is a design question. Tell the user. The user can type `/grill` to settle it. No fence yet
+To choose where a test boundary goes, load the agent skill `code-craft`. The interface of a module is what tests use. If no good test boundary exists yet, look at the choice. If it is two-way and inside the ticket, pick the public interface that the first Acceptance check observes, and report the choice. If it is one-way or changes the design of a module, tell the user. The user can type `/grill` to settle it. No fence yet
 
 ## 2. Pick the kind of test
 

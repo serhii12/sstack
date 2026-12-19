@@ -81,7 +81,8 @@ Run `node scripts/land-wait.mjs --pr <n>`.
 | 12 | A review or comment arrived. | Check each claim as in step 7. |
 | 16 | Nothing happened in this run. | Run the same command again. |
 | 13 | Somebody merged the pull request. | Run step 8 with no `--merge`. It exits 10 and confirms the merge. Go to step 9. |
-| 11, 15 | A required check never ran or time ran out. | Wait once more on this head. For 11, pass `--ack all`. If the check is still missing or time runs out again, report the blocker. |
+| 11 | A required check never ran. | Run again with `--ack all`. The script then waits for the check until the time limit. |
+| 15 | The time limit passed on this head. | Stop. Report the state of the checks. Go to step 9. |
 | 14, 18, 19 | The pull request closed, no check passed or the fix rounds are used. | Stop. Go to step 9. |
 | 20 | Auto-merge is on. | Stop. Run `gh pr merge <n> --disable-auto`. Go to step 9. |
 | 21 | The branch has merge conflicts. | Do step 8 exit 12 to merge the default branch. Then wait again. |
