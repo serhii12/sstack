@@ -32,10 +32,9 @@
 // Output: one JSON object: level, rule, path, paths (per level), reasons, base, configFound, configErrors.
 // Exit 0 the level was computed (any level). Exit 2 usage or read error.
 
-import { readFileSync, realpathSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import { CONFIG_PATH, computeRisk, git, msg, parseConfigText, readConfig } from "./land-lib.mjs";
+import { CONFIG_PATH, computeRisk, git, isMain, msg, parseConfigText, readConfig } from "./land-lib.mjs";
 
 const USAGE =
   "Usage: node scripts/land-risk.mjs [--base <ref>] [--head <ref>] [--repo <dir>]\n" +
@@ -184,16 +183,6 @@ export function main(argv, { out = (s) => process.stdout.write(s + "\n"), err = 
   }
 }
 
-/** True when this file is the script that node started. Compares real paths, so a symlink to it still runs. */
-function isMain() {
-  if (!process.argv[1]) return false;
-  try {
-    return realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url));
-  } catch {
-    return false;
-  }
-}
-
-if (isMain()) {
+if (isMain(import.meta.url, process.argv[1])) {
   process.exitCode = main(process.argv.slice(2));
 }

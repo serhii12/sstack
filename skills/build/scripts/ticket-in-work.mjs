@@ -70,7 +70,7 @@ function git(cwd, args) {
   return { ok: r.status === 0, out: r.stdout ?? "", err: (r.stderr ?? "").trim() };
 }
 
-function real(p) {
+export function real(p) {
   try {
     return realpathSync(p);
   } catch {
@@ -169,16 +169,16 @@ function main(argv) {
   return r.code;
 }
 
-/** True when this file is the script that node started. Compares real paths, so a symlink to it still runs. */
-function isMain() {
+/** True when this file is the script that node started. Compares real paths, so a symlink to it still runs. Pass import.meta.url of the file. */
+export function isMain(url) {
   if (!process.argv[1]) return false;
   try {
-    return realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url));
+    return realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(url));
   } catch {
     return false;
   }
 }
 
-if (isMain()) {
+if (isMain(import.meta.url)) {
   process.exitCode = main(process.argv.slice(2));
 }

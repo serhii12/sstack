@@ -40,11 +40,10 @@
 //   3  the tracker or git cannot be read, or a worktree cannot be made
 
 import { spawn, spawnSync } from "node:child_process";
-import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { baseRef, checkTicket, parseStatus } from "./ticket-ready.mjs";
-import { checkInWork, parseWorktrees, taskKey } from "./ticket-in-work.mjs";
+import { checkInWork, isMain, parseWorktrees, real, taskKey } from "./ticket-in-work.mjs";
 
 const USAGE = "Usage: node skills/build/scripts/build-queue.mjs [--agent claude|codex | --agent-cmd '<cmd with {prompt}>'] [--parallel <n>] [--max <n>] [--dir <folder>] [--once | --watch <seconds>] [--cleanup] [--dry-run]";
 export const EXIT = { OK: 0, AGENT_FAILED: 1, USAGE: 2, ENV: 3 };
@@ -192,14 +191,6 @@ function readiness(root, item, tracker) {
   }
   return { ok: true };
 }
-
-const real = (p) => {
-  try {
-    return realpathSync(p);
-  } catch {
-    return resolve(p);
-  }
-};
 
 /** Remove queue worktrees whose task branch is in the base ref. Never forces. Returns lines to print. */
 export function cleanup(root, queueDir, base, dryRun) {
@@ -369,15 +360,6 @@ async function main(argv) {
   return worst;
 }
 
-function isMain() {
-  if (!process.argv[1]) return false;
-  try {
-    return realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url));
-  } catch {
-    return false;
-  }
-}
-
-if (isMain()) {
+if (isMain(import.meta.url)) {
   process.exitCode = await main(process.argv.slice(2));
 }

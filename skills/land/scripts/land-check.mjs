@@ -62,11 +62,10 @@
 // as merged [29 if not]. The evidence index is read from `evidence/index.json` beside the review file.
 // Every message reads "<what failed>. Fix: <what to do>."
 
-import { readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import {
-  FetchError, checksState, cleanText, computeRisk, currentRepo, encodeRef, fetchConfigText, ghFetcher, git, isBot, msg,
+  FetchError, checksState, cleanText, computeRisk, currentRepo, encodeRef, fetchConfigText, ghFetcher, git, isBot, isMain, msg,
   parseConfigText, quoteName, readConfig, restList, reviewThreads, sameLogin, sleepMs,
 } from "./land-lib.mjs";
 
@@ -855,16 +854,6 @@ export function main(argv, { fetcher = ghFetcher(), out = (s) => process.stdout.
   return verdict.exitCode;
 }
 
-/** True when this file is the script that node started. Compares real paths, so a symlink to it still runs. */
-function isMain() {
-  if (!process.argv[1]) return false;
-  try {
-    return realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url));
-  } catch {
-    return false;
-  }
-}
-
-if (isMain()) {
+if (isMain(import.meta.url, process.argv[1])) {
   process.exitCode = main(process.argv.slice(2));
 }

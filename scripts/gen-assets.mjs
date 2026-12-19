@@ -134,13 +134,14 @@ function main(argv) {
   }
 }
 
-function isMain() {
+/** True when this file is the script that node started. Compares real paths, so a symlink to it still runs. Pass import.meta.url of the file. */
+export function isMain(url) {
   if (!process.argv[1]) return false;
   try {
-    return realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url));
+    return realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(url));
   } catch {
     return false;
   }
 }
 
-if (isMain()) process.exitCode = main(process.argv.slice(2));
+if (isMain(import.meta.url)) process.exitCode = main(process.argv.slice(2));

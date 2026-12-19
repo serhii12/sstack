@@ -17,10 +17,9 @@
 // Usage: node scripts/skill-lint.mjs [--json] [rootDir]
 // Exit 0 clean, 1 problems found, 2 usage or read error.
 
-import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
-import { fileURLToPath } from "node:url";
-import { FILES as GENERATED_FILES, TREES as GENERATED_TREES } from "./gen-assets.mjs";
+import { FILES as GENERATED_FILES, TREES as GENERATED_TREES, isMain } from "./gen-assets.mjs";
 import { openaiYaml } from "./openai-yaml.mjs";
 
 const REPO_PREFIXES = ["skills", "hooks", "scripts", "templates", "tests"];
@@ -775,15 +774,6 @@ function main(argv) {
 }
 
 // Compare real paths so a run through a symlink still counts as a direct run.
-function isMain() {
-  if (!process.argv[1]) return false;
-  try {
-    return realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url));
-  } catch {
-    return false;
-  }
-}
-
-if (isMain()) {
+if (isMain(import.meta.url)) {
   process.exitCode = main(process.argv.slice(2));
 }

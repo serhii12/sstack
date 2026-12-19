@@ -19,9 +19,9 @@
 //   --check: write nothing. Print one line per missing or different file.
 // Exit 0 all files match (or were written), 1 --check found a missing or different file, 2 usage or read error.
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { isMain } from "./gen-assets.mjs";
 
 export const SHORT_MAX = 64;
 export const SHORT_MIN = 25;
@@ -212,17 +212,8 @@ async function main(argv) {
 }
 
 // Compare real paths so a run through a symlink still counts as a direct run.
-function isMain() {
-  if (!process.argv[1]) return false;
-  try {
-    return realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url));
-  } catch {
-    return false;
-  }
-}
-
 // No top-level await: main() imports skill-lint.mjs, which imports this module. This module must finish loading first.
-if (isMain()) {
+if (isMain(import.meta.url)) {
   main(process.argv.slice(2)).then(
     (code) => {
       process.exitCode = code;

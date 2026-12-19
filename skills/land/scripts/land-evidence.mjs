@@ -66,8 +66,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { lstatSync, readFileSync, realpathSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { join, posix, resolve, sep } from "node:path";
-import { fileURLToPath } from "node:url";
-import { git, msg, plainPath, quoteName } from "./land-lib.mjs";
+import { git, isMain, msg, plainPath, quoteName } from "./land-lib.mjs";
 
 const USAGE = [
   "Usage: node scripts/land-evidence.mjs <task> [--repo <dir>] [--remote origin] [--dry-run] [--json]",
@@ -731,16 +730,6 @@ export function main(argv, { out = (s) => process.stdout.write(s + "\n"), err = 
   }
 }
 
-/** True when this file is the script that node started. Compares real paths, so a symlink to it still runs. */
-function isMain() {
-  if (!process.argv[1]) return false;
-  try {
-    return realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url));
-  } catch {
-    return false;
-  }
-}
-
-if (isMain()) {
+if (isMain(import.meta.url, process.argv[1])) {
   process.exitCode = main(process.argv.slice(2));
 }

@@ -42,9 +42,9 @@
 //   5  the ticket has no `Blocked by:` line, so no check ran
 
 import { spawnSync } from "node:child_process";
-import { readFileSync, realpathSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { isMain } from "./ticket-in-work.mjs";
 
 const USAGE = "Usage: node scripts/ticket-ready.mjs <ticket file>";
 // The next three patterns match the forms that skills/tickets/scripts/tickets-lint.mjs accepts.
@@ -269,16 +269,6 @@ function main(argv) {
   return r.code;
 }
 
-/** True when this file is the script that node started. Compares real paths, so a symlink to it still runs. */
-function isMain() {
-  if (!process.argv[1]) return false;
-  try {
-    return realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url));
-  } catch {
-    return false;
-  }
-}
-
-if (isMain()) {
+if (isMain(import.meta.url)) {
   process.exitCode = main(process.argv.slice(2));
 }

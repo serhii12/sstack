@@ -21,9 +21,9 @@
 // --max-warn N lets up to N warnings pass. The default is 0, so one warning fails.
 // Exit 0 clean (or only warnings within --max-warn), 1 errors or too many warnings, 2 usage error.
 
-import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { isMain } from "./gen-assets.mjs";
 
 export const MAX_INSTRUCTION_WORDS = 20;
 export const MAX_SENTENCE_WORDS = 25;
@@ -716,13 +716,4 @@ function main(argv) {
   return failed ? 1 : 0;
 }
 
-function isMain() {
-  if (!process.argv[1]) return false;
-  try {
-    return realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url));
-  } catch {
-    return false;
-  }
-}
-
-if (isMain()) process.exitCode = main(process.argv.slice(2));
+if (isMain(import.meta.url)) process.exitCode = main(process.argv.slice(2));

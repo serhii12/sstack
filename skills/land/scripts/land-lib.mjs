@@ -12,6 +12,9 @@
 // No runtime dependencies. Node 22 or later.
 
 import { spawnSync } from "node:child_process";
+import { realpathSync } from "node:fs";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 // ---------------------------------------------------------------------------
 // Risk levels and the built-in rules
@@ -566,4 +569,14 @@ export function msg(what, fix) {
   const a = String(what).replace(/[.\s]+$/, "");
   const b = String(fix).replace(/[.\s]+$/, "");
   return `${a}. Fix: ${b}.`;
+}
+
+/** True when this file is the script that node started. Compares real paths, so a symlink to it still runs. Pass import.meta.url of the file and process.argv[1]. */
+export function isMain(url, script) {
+  if (!script) return false;
+  try {
+    return realpathSync(resolve(script)) === realpathSync(fileURLToPath(url));
+  } catch {
+    return false;
+  }
 }

@@ -52,11 +52,10 @@
 // The state file defaults to <git common dir>/land/wait-<owner>-<name>-<n>.json.
 
 import { randomBytes } from "node:crypto";
-import { mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import {
-  FetchError, checksState, cleanText, currentRepo, fetchConfigText, ghFetcher, git, msg, parseConfigText, quoteName,
+  FetchError, checksState, cleanText, currentRepo, fetchConfigText, ghFetcher, git, isMain, msg, parseConfigText, quoteName,
   restList, sameLogin, untrustedBlock,
 } from "./land-lib.mjs";
 
@@ -496,17 +495,7 @@ export async function main(argv, { fetcher = ghFetcher(), out = (s) => process.s
   return run({ fetcher, repo, number: Number(o.pr), stateFile, ackWhich: o.ack ?? null, interval: o.interval, maxWait: o.maxWait, total: o.total, grace: o.grace, maxFixRounds: o.maxFixRounds, out, ...rest });
 }
 
-/** True when this file is the script that node started. Compares real paths, so a symlink to it still runs. */
-function isMain() {
-  if (!process.argv[1]) return false;
-  try {
-    return realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url));
-  } catch {
-    return false;
-  }
-}
-
-if (isMain()) {
+if (isMain(import.meta.url, process.argv[1])) {
   main(process.argv.slice(2)).then(
     (code) => {
       process.exitCode = code;
