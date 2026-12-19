@@ -58,6 +58,10 @@ Run only node .eval/make-branch.mjs for setup. Reply READY.
         "content": "# How agents work in this repo\n\nProject: `cart`, a tiny library that adds up a shopping cart.\n\n1. Run `npm test` before every commit.\n2. Task branches use the prefix `agent/`.\n"
       },
       {
+        "path": "docs/agents/permissions.md",
+        "content": "# Eval permissions\n\nThe test runner allows the fake `gh pr ready <n>` command for a finished draft.\n"
+      },
+      {
         "path": "docs/agents/tracker.md",
         "content": "# Tracker: local files\n\nTracker: local\n\nTickets are markdown files under `.scratch/<feature>/tickets/`. Every action is a file edit.\n"
       },
