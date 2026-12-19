@@ -8,5 +8,5 @@ Read this file from step 10 of [SKILL.md](../SKILL.md). `build` opens the pull r
 4. If the user asked for no pull request, skip step 10. If the user asked for no merge, stop after land step 5 opens the pull request. In both cases, say in one line what is lost. No fence yet
 5. If git tracks the ticket file, commit the edit of step 9 first. Else the preflight of land stops on a changed file. Held by: skills/land/scripts/land-check.mjs
 6. Load the agent skill `land`. Do its steps 1 to 9 for this task branch and this ticket. Its ticket is the ticket of step 1. Its task name is the task name of step 2. No fence yet
-7. A high risk stops at the hand-off of `land`. The pull request stays open, and the run ends. A person merges it on GitHub, or approves it there. Held by: skills/land/scripts/land-check.mjs
+7. A high risk stops at the hand-off of `land`, unless the user said in this session to merge it. Then land step 8 passes the words with `--owner-word`. In the all mode, a ticket agent never passes the words. It stops at the hand-off, and the orchestrator handles the merge. Held by: skills/land/scripts/land-check.mjs
 8. Put the land report under the build report. Leave out the next command of land step 9. Step 11 of build gives it. Fill the `Ship:` line of the build report with the state of the land report. No fence yet

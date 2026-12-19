@@ -260,6 +260,19 @@ test("typed-chain: an agent skill may mention a typed skill, and paths are not r
   assert.deepEqual(rules(r, "typed-chain"), []);
 });
 
+test("typed-chain: only the listed chains can go on to a typed skill", () => {
+  const typed = (name, body) => skillText({ name, typed: true, body: `${body} No fence yet` });
+  const start = startWith("").replace("deliver | typed | Ship it", ["deliver | typed | Ship it", "spec | typed | Spec", "tickets | typed | Tickets", "build | typed | Build"].join("\n"));
+  const r = run({
+    "skills/start/SKILL.md": start,
+    "skills/spec/SKILL.md": typed("spec", "Then run /tickets. Then run /build all."),
+    "skills/tickets/SKILL.md": typed("tickets", "Then run /build all. Then run /spec again."),
+    "skills/build/SKILL.md": typed("build", "Then run /tickets."),
+  });
+  const hits = rules(r, "typed-chain").map((p) => `${p.path.split("/")[1]} -> ${p.message.match(/typed workflow `(\w+)` as if/)[1]}`);
+  assert.deepEqual(hits.sort(), ["build -> tickets", "tickets -> spec"]);
+});
+
 function startWith(extra) {
   return skillText({
     name: "start",
