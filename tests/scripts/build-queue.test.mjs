@@ -263,6 +263,51 @@ test("--drain stops at --max-passes, does one pass in a dry run, and refuses --w
   assert.equal(parseArgs([]).drain, false);
 });
 
+test("the outcome of a run: closed, nothing or failed, and a run that left nothing gets a warning", () => {
+  const w = world();
+  ticket(w, "01-done.md", TICKET("open"));
+  ticket(w, "02-bad.md", TICKET("open"));
+  const closed = runWith(w, closingAgent(w), []);
+  const byKey = Object.fromEntries(JSON.parse(readFileSync(join(w.queue, "summary.json"), "utf8")).map((x) => [x.key, x.outcome]));
+  assert.deepEqual(byKey, { done: "closed", bad: "failed" });
+  assert.doesNotMatch(closed.out, /^warn /m);
+  // The default fake agent exits 0 and does no work: no branch on origin, and the ticket stays open.
+  const w2 = world();
+  ticket(w2, "01-idle.md", TICKET("open"));
+  const idle = run(w2);
+  assert.equal(idle.code, 0, "an exit 0 stays an exit 0 of the pass");
+  assert.equal(JSON.parse(readFileSync(join(w2.queue, "summary.json"), "utf8"))[0].outcome, "nothing");
+  assert.match(idle.out, /^warn .*01-idle\.md: the run ended with exit 0, but no branch agent\/idle\* is on origin and the ticket is open/m);
+});
+
+test("the lock of a process that no longer runs is taken at once", () => {
+  const w = world();
+  ticket(w, "01-slugify.md", TICKET("open"));
+  const lock = join(w.root, ".git", "sstack-queue.lock");
+  // A process id that no process has: the pid of a child that already ended.
+  const dead = spawnSync(process.execPath, ["-e", "0"]).pid;
+  writeFileSync(lock, JSON.stringify({ pid: dead, time: new Date().toISOString() }));
+  const r = run(w);
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.equal(records(w).length, 1, "the pass ran");
+  // The lock of a live process still holds.
+  const w2 = world();
+  ticket(w2, "01-slugify.md", TICKET("open"));
+  writeFileSync(join(w2.root, ".git", "sstack-queue.lock"), JSON.stringify({ pid: process.pid, time: new Date().toISOString() }));
+  assert.equal(run(w2).code, 4);
+  assert.equal(records(w2).length, 0);
+});
+
+test("the prompt names the skill as each agent tool does: /build for Claude Code, $build for Codex", () => {
+  const w = world();
+  ticket(w, "01-slugify.md", TICKET("open"));
+  const base = [SCRIPT, "--dir", w.queue, "--dry-run"];
+  const out = (args) => spawnSync(process.execPath, [...base, ...args], { cwd: w.root, encoding: "utf8", env: GIT_ENV }).stdout;
+  assert.match(out([]), /run `claude -p \/build .*01-slugify\.md`/);
+  assert.match(out(["--agent", "codex"]), /run `codex exec \$build .*01-slugify\.md`/);
+  assert.match(out(["--agent-cmd", "my-agent {prompt}"]), /run `my-agent \/build .*01-slugify\.md`/);
+});
+
 test("a failing agent gives exit 1 and the log path", () => {
   const w = world();
   ticket(w, "01-slugify.md", TICKET("open"));

@@ -23,7 +23,7 @@
 // task branch is in the base ref, and it never uses `--force`.
 //
 // Usage: node skills/build/scripts/build-queue.mjs [options]
-//   --agent claude|codex   the agent to run (default claude): `claude -p <prompt>` or `codex exec <prompt>`
+//   --agent claude|codex   the agent to run (default claude): `claude -p "/build <ticket>"` or `codex exec "$build <ticket>"`
 //   --agent-cmd '<cmd>'    any command. It must contain {prompt}. It is split in words, with no shell.
 //   --parallel <n>         run up to n agents at the same time (default 1)
 //   --max <n>              start at most n tickets in one pass (default: no cap)
@@ -38,7 +38,9 @@
 //   --retries <0|1>        start the run once more after a timeout, or after an exit with no push (default 0)
 //   --lock-hours <n>       a lock file older than this is stale and the pass takes it (default 12)
 //
-// A pass writes `summary.json` in the queue folder (ticket, exit, duration, log for each run). A pass takes a
+// A pass writes `summary.json` in the queue folder (ticket, exit, outcome, duration, log for each run). The
+// outcome is `failed`, `pushed` (a branch is on origin), `closed` (a local ticket is closed) or `nothing`
+// (exit 0, no branch and an open ticket: the agent stopped by itself, so read the log). A pass takes a
 // lock file in the git common dir (`sstack-queue.lock`), so two passes cannot run at once.
 //
 // `--drain` builds a whole set of tickets with no person. A ticket that a blocker holds starts in the pass
@@ -87,6 +89,8 @@ export function doorWaits(text, labels = [], tracker = "local") {
   return tracker === "github" ? !labels.includes(APPROVED_LABEL) : !APPROVED_LINE.test(text);
 }
 const AGENTS = { claude: ["claude", "-p", "{prompt}"], codex: ["codex", "exec", "{prompt}"] };
+// How each agent tool names the typed skill in a prompt. Codex uses `$<name>`, the other tools use `/<name>`.
+const SKILL_PREFIX = { claude: "/", codex: "$" };
 
 class UsageError extends Error {}
 
@@ -155,6 +159,7 @@ export function parseArgs(argv) {
   if (o.drain && o.watch !== null) throw new UsageError("--drain and --watch do not go together. --drain stops by itself.");
   if (!o.agentCmd && !AGENTS[o.agent]) throw new UsageError(`--agent says "${o.agent}". Use claude or codex, or give --agent-cmd.`);
   o.argv = o.agentCmd ? splitCommand(o.agentCmd) : AGENTS[o.agent];
+  o.prefix = o.agentCmd ? "/" : SKILL_PREFIX[o.agent];
   if (o.argv.length === 0 || !o.argv.some((w) => w.includes("{prompt}"))) throw new UsageError("--agent-cmd needs a non-empty command with {prompt} in it.");
   return o;
 }
@@ -317,7 +322,21 @@ function pushed(root, key) {
   return r.ok && r.out !== "";
 }
 
-/** Take the lock of the pass. Returns { ok, file, why }. A lock older than `hours` is stale. */
+/** Does a process with this id run on this machine? */
+function alive(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return true;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return e.code === "EPERM";
+  }
+}
+
+/**
+ * Take the lock of the pass. Returns { ok, file, why }. A lock is stale when it is older than `hours`,
+ * or when the process that wrote it no longer runs. So a run that a tool cut off does not block the next one.
+ */
 export function takeLock(root, hours) {
   const common = git(root, ["rev-parse", "--git-common-dir"]);
   if (!common.ok) return { ok: false, why: `cannot find the git common dir (${common.err})`, env: true };
@@ -330,8 +349,12 @@ export function takeLock(root, hours) {
     } catch (e) {
       if (e.code !== "EEXIST") return { ok: false, why: `cannot write the lock ${file} (${e.message})`, env: true };
       let age = 0;
-      try { age = Date.now() - statSync(file).mtimeMs; } catch { continue; }
-      if (age > hours * 3600000) {
+      let owner = null;
+      try {
+        age = Date.now() - statSync(file).mtimeMs;
+        owner = JSON.parse(readFileSync(file, "utf8")).pid;
+      } catch { if (age === 0) continue; }
+      if (age > hours * 3600000 || !alive(owner)) {
         try { unlinkSync(file); } catch { /* another pass took it */ }
         continue;
       }
@@ -442,7 +465,7 @@ async function runPass(root, o, say) {
     }
     const wtDir = join(queueDir, item.key);
     const logPath = join(queueDir, `${item.key}.log`);
-    const prompt = `/build ${item.arg}`;
+    const prompt = `${o.prefix}build ${item.arg}`;
     if (o.dryRun) {
       say(`would start ${item.label}: worktree ${wtDir} at ${b.ref}, run \`${o.argv.map((x) => x.replaceAll("{prompt}", prompt)).join(" ")}\`, log ${logPath}`);
       started++;
@@ -470,8 +493,11 @@ async function runPass(root, o, say) {
       return { r, attempts };
     })().then(({ r, attempts }) => {
       running.delete(p);
-      results.push({ ticket: item.id, key: item.key, exit: r.code, timed_out: r.timedOut, attempts, duration_s: Math.round((Date.now() - t0) / 1000), log: r.log });
+      // What the run left. An exit 0 with no branch on origin and an open ticket is a run that stopped by itself.
+      const outcome = r.code !== 0 ? "failed" : pushed(root, item.key) ? "pushed" : item.path && (parseStatus(readFileSync(item.path, "utf8")) ?? "").toLowerCase() === "closed" ? "closed" : "nothing";
+      results.push({ ticket: item.id, key: item.key, exit: r.code, outcome, timed_out: r.timedOut, attempts, duration_s: Math.round((Date.now() - t0) / 1000), log: r.log });
       say(`done ${item.label}: started, exit ${r.code}${r.note ? ` (${r.note})` : ""}, log ${r.log}`);
+      if (outcome === "nothing") say(`warn ${item.label}: the run ended with exit 0, but no branch agent/${item.key}* is on origin and the ticket is open. Read the end of the log.`);
       if (r.code !== 0) {
         code = Math.max(code, EXIT.AGENT_FAILED);
         say(`mark ${item.label}: ${markBlocked(root, tracker, { ...item, label: item.label }, r, readyLabel(root))}`);

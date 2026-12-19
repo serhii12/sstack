@@ -5,7 +5,7 @@ import { chmodSync, copyFileSync, cpSync, existsSync, lstatSync, mkdtempSync, mk
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ALLOW_RULES, install, InstallRefusal, isOlderVersion, layoutOf, lookupClaudeVersion, NEVER_ALLOW, permissionLines, permissionRules, STARTER_ENFORCEMENT, STARTER_PERMISSIONS } from "../../scripts/install.mjs";
+import { ALLOW_RULES, install, InstallRefusal, LOCAL_SETTINGS, writeAllowRules, isOlderVersion, layoutOf, lookupClaudeVersion, NEVER_ALLOW, permissionLines, permissionRules, STARTER_ENFORCEMENT, STARTER_PERMISSIONS } from "../../scripts/install.mjs";
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "scripts", "install.mjs");
 
@@ -203,7 +203,7 @@ test("cli exit codes: 0 done, 1 refused, 2 usage", () => {
     const bogus = run(["--bogus", target]);
     assert.equal(bogus.status, 2);
     // The "kept" hook message names --replace-git-hooks, so each usage line must name it too.
-    assert.ok(bogus.stderr.includes("Usage: node scripts/install.mjs [--tool claude|codex|both|none] [--dry-run] [--update] [--replace-git-hooks] <target-repo>"), bogus.stderr);
+    assert.ok(bogus.stderr.includes("Usage: node scripts/install.mjs [--tool claude|codex|both|none] [--dry-run] [--update] [--replace-git-hooks] [--write-permissions] <target-repo>"), bogus.stderr);
     assert.match(bogus.stderr, /unknown option --bogus\. Fix: use only the options in the usage line\./);
     assert.match(run([target, target]).stderr, /too many arguments\. Fix: name one target repo\./);
     assert.match(run([]).stderr, /the target repo is missing\. Fix: name the target repo as the last argument\./);
@@ -946,6 +946,78 @@ test("permissions: the allow list is printed with where to paste it, and no sett
   });
 });
 
+test("permissions: --write-permissions adds the allow rules to the settings of Claude Code and keeps what is there", () => {
+  withDirs((source, target) => {
+    spawnSync("git", ["init", "-q", target]);
+    const shared = join(target, ".claude", "settings.json");
+    const local = join(target, LOCAL_SETTINGS);
+    // By default the installer writes no allow rule. It names the option.
+    const plain = [];
+    install({ source, target, log: (l) => plain.push(l), claudeVersion: () => null });
+    assert.equal(present(local), false);
+    assert.equal(JSON.parse(readFileSync(shared, "utf8")).permissions?.allow, undefined);
+    assert.ok(plain.some((l) => l.includes("run it again with --write-permissions")), plain.join("\n"));
+    const before = JSON.parse(readFileSync(shared, "utf8"));
+    // A dry run writes nothing and says what it would add.
+    const dry = [];
+    install({ source, target, update: true, dryRun: true, writePermissions: true, log: (l) => dry.push(l), claudeVersion: () => null });
+    assert.equal(present(local), false, "a dry run writes no file");
+    assert.deepEqual(JSON.parse(readFileSync(shared, "utf8")), before, "a dry run changes no file");
+    assert.ok(dry.some((l) => /would add \d+ allow rule\(s\) to \.claude\/settings\.json and \d+ to \.claude\/settings\.local\.json/.test(l)), dry.join("\n"));
+    // The local file of the person has a rule of its own, a deny list and another key. All of them stay.
+    writeFileSync(local, JSON.stringify({ model: "x", permissions: { allow: ["Bash(npm test:*)"], deny: ["Read(/secret/**)"] } }));
+    const out = [];
+    install({ source, target, update: true, writePermissions: true, log: (l) => out.push(l), claudeVersion: () => null });
+    const sh = JSON.parse(readFileSync(shared, "utf8"));
+    const lo = JSON.parse(readFileSync(local, "utf8"));
+    // The shared file gets the rules that are the same on each machine, and keeps its hooks, env and deny rules.
+    assert.deepEqual(sh.hooks, before.hooks);
+    assert.deepEqual(sh.env, before.env);
+    assert.deepEqual(sh.permissions.deny, before.permissions?.deny);
+    for (const [rule] of ALLOW_RULES) assert.ok(sh.permissions.allow.includes(rule), rule);
+    assert.ok(sh.permissions.allow.includes("Bash(echo $TMPDIR)"));
+    for (const rule of sh.permissions.allow) assert.ok(!rule.includes(target) && !rule.includes(tmpdir()), `a rule with a path of this machine is in the shared file: ${rule}`);
+    // The local file gets the rules with a path of this machine, after the rules of the person.
+    assert.equal(lo.model, "x");
+    assert.deepEqual(lo.permissions.deny, ["Read(/secret/**)"]);
+    assert.equal(lo.permissions.allow[0], "Bash(npm test:*)", "the rule of the person stays first");
+    assert.ok(lo.permissions.allow.length > 1);
+    for (const rule of permissionRules(target).allow) assert.ok(sh.permissions.allow.includes(rule) || lo.permissions.allow.includes(rule), rule);
+    for (const f of [sh, lo]) {
+      assert.equal(new Set(f.permissions.allow).size, f.permissions.allow.length, "no rule comes two times");
+      for (const bad of NEVER_ALLOW) assert.ok(!f.permissions.allow.includes(bad), bad);
+    }
+    assert.ok(out.some((l) => /^Permissions for Claude Code\. The installer added \d+ allow rule\(s\) to \.claude\/settings\.json and \d+ to \.claude\/settings\.local\.json\./.test(l)), out.join("\n"));
+    assert.ok(!out.some((l) => l.includes("Paste these rules")), "nothing to paste after the write");
+    // Git ignores the local file in this clone, so `git status` stays clean for /build. Nothing is committed for that.
+    const st = spawnSync("git", ["-C", target, "status", "--short", "--untracked-files=all"], { encoding: "utf8" }).stdout;
+    assert.doesNotMatch(st, /settings\.local\.json/, st);
+    assert.match(st, /\.claude\/settings\.json/, "the shared file shows as a change to commit");
+    // A second run adds nothing, and writes the exclude line one time.
+    const again = writeAllowRules(target);
+    assert.equal(again.added, 0);
+    const exclude = readFileSync(join(target, ".git", "info", "exclude"), "utf8");
+    assert.equal(exclude.split("\n").filter((l) => l.trim() === ".claude/settings.local.json").length, 1, exclude);
+    // A file that is not a JSON object, or has a wrong part, is refused, and then no file is changed.
+    const sharedText = readFileSync(shared, "utf8");
+    for (const bad of ["not json", "[]", JSON.stringify({ permissions: [] }), JSON.stringify({ permissions: { allow: "Bash(git:*)" } }), JSON.stringify({ permissions: { allow: [7] } })]) {
+      writeFileSync(local, bad);
+      assert.throws(() => writeAllowRules(target), InstallRefusal, bad);
+      assert.equal(readFileSync(local, "utf8"), bad, "a refused file is not changed");
+      assert.equal(readFileSync(shared, "utf8"), sharedText, "the other file is not changed");
+    }
+  });
+});
+
+test("permissions: --write-permissions writes nothing for a tool that is not Claude Code", () => {
+  withDirs((source, target) => {
+    const out = [];
+    install({ source, target, tool: "codex", writePermissions: true, log: (l) => out.push(l), claudeVersion: () => null });
+    assert.equal(present(join(target, LOCAL_SETTINGS)), false);
+    assert.ok(out.some((l) => l.includes("--write-permissions writes only the settings of Claude Code")), out.join("\n"));
+  });
+});
+
 test("permissions: the list never holds a rule that lets the agent run code the git guard cannot read", () => {
   const { allow } = permissionRules("/tmp/some/project", "/tmp/t");
   for (const bad of NEVER_ALLOW) assert.ok(!allow.includes(bad), bad);
@@ -1088,7 +1160,7 @@ test("skill layout: the usage line names the command of the project, and --sourc
     cpSync(join(source, "skills/setup"), join(target, ".agents/skills/setup"), { recursive: true });
     const bogus = runInit(INIT, ["--bogus"], { cwd: target });
     assert.equal(bogus.status, 2);
-    assert.ok(bogus.stderr.includes("Usage: node .agents/skills/setup/scripts/init.mjs [--tool claude|codex|both|none] [--dry-run] [--update] [--replace-git-hooks] [<target-repo>]"), bogus.stderr);
+    assert.ok(bogus.stderr.includes("Usage: node .agents/skills/setup/scripts/init.mjs [--tool claude|codex|both|none] [--dry-run] [--update] [--replace-git-hooks] [--write-permissions] [<target-repo>]"), bogus.stderr);
     const src = runInit(INIT, ["--source", source], { cwd: target });
     assert.equal(src.status, 2);
     assert.match(src.stderr, /--source works only in the stack repo, not from an installed skill folder\. Fix: leave out --source\./);
