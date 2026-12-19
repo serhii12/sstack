@@ -28,6 +28,9 @@
 //   [20] the ranges of the peer-review file make one chain with no gap, from the merge base of the head
 //        and the base of the pull request to the head commit, and no finding is open unless its severity
 //        is low
+//   [23] every hit of land-cheats.mjs in the lines that the pull request adds (a lint-disable comment, a
+//        skipped test, a snapshot change, a growing baseline file, a removed assertion) has an `Allowed:
+//        <file:line> <reason>` line in the review file. The reviewer writes that line
 //   [28] no acceptance check in the evidence index of the task has the status `fail` (`untested`
 //        does not block)
 //   [21] the risk (land-lib.mjs computeRisk, config from the default branch) is low or medium. Or the
@@ -62,6 +65,7 @@
 
 import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { openHits, parseAllowed, scanFiles } from "./land-cheats.mjs";
 import {
   FetchError, checksState, cleanText, computeRisk, currentRepo, encodeRef, fetchConfigText, ghFetcher, git, isBot, isMain, msg,
   parseConfigText, quoteName, readConfig, restList, reviewThreads, sameLogin, sleepMs,
@@ -78,12 +82,12 @@ export const EXIT = {
   ok: 0, usage: 2, data: 3,
   notOpen: 10, draft: 11, notMergeable: 12, wrongBase: 13, noChecks: 14, checkMissing: 15, checkPending: 16,
   checkFailed: 17, changesRequested: 18, unresolvedThreads: 19, reviewStale: 20, approvalMissing: 21, autoMerge: 22,
-  mergeMethod: 24, mergeFailed: 25, mergeNotSeen: 26, noteFailed: 27, acceptanceFailed: 28, ticketNotClosed: 29,
+  cheatsOpen: 23, mergeMethod: 24, mergeFailed: 25, mergeNotSeen: 26, noteFailed: 27, acceptanceFailed: 28, ticketNotClosed: 29,
   onDefault: 30, detached: 31, noCommits: 32, dirtyTree: 33, noBase: 34,
 };
 
 // The order in which gates report. The exit code is the code of the first failure in this list.
-export const ORDER = [10, 11, 13, 22, 12, 14, 17, 15, 16, 18, 19, 20, 28, 21];
+export const ORDER = [10, 11, 13, 22, 12, 14, 17, 15, 16, 18, 19, 20, 23, 28, 21];
 const WRITE_ASSOCIATION = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
 const WRITE_PERMISSION = new Set(["admin", "maintain", "write"]);
 const FULL_SHA = /^[0-9a-f]{40}$/;
@@ -378,7 +382,8 @@ export const FINDING_STATES = { open: ["fixed", "won't fix: <reason>"], fixed: [
  * The state of one run of the gate, from its exit code. The skill reads this, never the text.
  *   pass          every gate passed and nothing was merged (no --merge)
  *   merged        GitHub shows the merge
- *   needs-person  only a person can go on: approval (21), changes requested (18), threads (19), and
+ *   needs-person  only a person can go on: approval (21), changes requested (18), threads (19), a cheat
+ *                 hit that the reviewer did not allow (23), and
  *                 open findings (20 with the review state `open-findings`: the user decides on each one)
  *   wait          the checks are not done (15, 16)
  *   fix           the agent can act: conflicts or behind (12), a failed CI check (17), a stale review or
@@ -387,7 +392,7 @@ export const FINDING_STATES = { open: ["fixed", "won't fix: <reason>"], fixed: [
  *                 it. Report it and stop
  */
 export const GATE_STATES = ["pass", "merged", "needs-person", "wait", "fix", "stopped"];
-const STATE_OF_EXIT = { 21: "needs-person", 18: "needs-person", 19: "needs-person", 15: "wait", 16: "wait", 12: "fix", 17: "fix", 20: "fix" };
+const STATE_OF_EXIT = { 21: "needs-person", 18: "needs-person", 19: "needs-person", 23: "needs-person", 15: "wait", 16: "wait", 12: "fix", 17: "fix", 20: "fix" };
 export function gateState(exitCode, merged = false, reviewState = null) {
   if (exitCode === 0) return merged ? "merged" : "pass";
   if (exitCode === EXIT.reviewStale && reviewState === "open-findings") return "needs-person";
@@ -472,12 +477,41 @@ export function humanApprovals(state, config) {
 }
 
 /**
+ * The cheat hits of a pull request: every hit of land-cheats.mjs in its added lines, minus the hits that
+ * an `Allowed: <file:line> <reason>` line of the review file covers. `text` is the review file text.
+ */
+export function cheatsOf(state, text) {
+  const hits = scanFiles(state.files);
+  return { hits: hits.length, open: openHits(hits, parseAllowed(text)) };
+}
+
+const CODE_FILE = /\.(?:[cm]?[jt]sx?|py|go|rs|rb|java|kt|swift|cs|php|c|cc|cpp|h|hpp|sh|ex|exs|scala|dart)$/i;
+const TEST_FILE = /(?:^|\/)(?:tests?|__tests__|specs?)\/|\.(?:test|spec)\.[\w]+$|_test\.(?:go|py|rb|exs)$|(?:^|\/)test_[^/]*\.py$|Tests?\.(?:java|kt|cs|swift)$/i;
+const CONFIG_FILE = /(?:^|\/)[^/]*\.config\.[\w]+$/i;
+
+/**
+ * A warning (never a block) when the pull request changes source files and no test file. The build
+ * report must then say `Tests: none because <reason>`. Returns the source paths, or an empty list.
+ */
+export function testWarning(files) {
+  const paths = (Array.isArray(files) ? files : []).map((f) => String(f?.filename ?? "")).filter(Boolean);
+  if (paths.some((p) => TEST_FILE.test(p))) return [];
+  return paths.filter((p) => CODE_FILE.test(p) && !CONFIG_FILE.test(p));
+}
+
+function failCheats(cheats, fail) {
+  if (!cheats?.open?.length) return;
+  const shown = cheats.open.slice(0, 5).map((h) => `${quoteName(`${h.file}:${h.line}`, 100)} ${h.rule}`).join(", ");
+  fail(EXIT.cheatsOpen, `${cheats.open.length} line(s) of the pull request can pass a check without a fix and no Allowed line covers them: ${shown}${cheats.open.length > 5 ? ", more" : ""}`, "stop and report them. Remove each one, or let peer-review read it and write `Allowed: <file:line> <reason>` in the review file. Run node scripts/land-cheats.mjs to list them");
+}
+
+/**
  * The gate. `state` is the gathered state. `review` is the result of reviewEvidence. `branch` is the
  * local branch name when known. `ownerApproved` is the sha that the user approved. It skips the
  * approval gate only, and only when it names the head. Returns the exit code, every failure, the risk
  * and the approvals.
  */
-export function decide(state, { review = { state: "missing" }, branch = null, ownerApproved = false, acceptance = null } = {}) {
+export function decide(state, { review = { state: "missing" }, branch = null, ownerApproved = false, acceptance = null, cheats = null } = {}) {
   const fails = [];
   const fail = (code, what, fix) => fails.push({ code, message: msg(what, fix) });
   const { pr, repo } = state;
@@ -546,6 +580,8 @@ export function decide(state, { review = { state: "missing" }, branch = null, ow
   const rv = review ?? { state: "missing" };
   const row = REVIEW_STATES[rv.state] ?? REVIEW_STATES.unknown;
   if (row.blocks) fail(EXIT.reviewStale, row.what(rv), row.fix);
+  // 23: a hit of land-cheats.mjs that no `Allowed:` line covers.
+  failCheats(cheats, fail);
   // 28: a failed acceptance check blocks. An untested one does not: the body and the report list it.
   if (acceptance?.fail?.length) fail(EXIT.acceptanceFailed, `${acceptance.fail.length} acceptance check(s) have the status fail in the evidence index: ${acceptance.fail.slice(0, 5).map((c) => quoteName(c, 80)).join(", ")}`, "stop and report it. land writes no new code for it. The user can type /build to fix the change, and prove runs again there. If the user tells you to merge with a failed check, the user merges by hand on GitHub");
   // 21: risk and approval. Only a high risk needs a person.
@@ -568,6 +604,7 @@ export function decide(state, { review = { state: "missing" }, branch = null, ow
     approvedBy: approvals.map((a) => a.user.login), ownerApprovalUsed: needsPerson && ownerOk,
     review: rv, acceptance: acceptance ? { pass: acceptance.pass, fail: acceptance.fail.length, untested: acceptance.untested.length } : null,
     failures: fails, mergeMethod: config.mergeMethod, checksMode: checks.mode, noChecks: checks.none,
+    warnings: testWarning(files).length ? [`the pull request changes ${testWarning(files).length} source file(s) (${testWarning(files).slice(0, 3).map((p) => quoteName(p, 80)).join(", ")}) and no test file. The build report must say "Tests: none because <reason>", and the reviewer reads that reason`] : [],
     configFound: cfg.found, configErrors: cfg.errors,
   };
 }
@@ -800,7 +837,8 @@ export function main(argv, { fetcher = ghFetcher(), out = (s) => process.stdout.
       }
       review = reviewEvidence(readReviewText(o.review), state.pr.head.sha, repoGit ?? localGit(cwd), { prCommits: state.pr.commits, prShas: prShas(state), baseSha: baseSha(state) });
     }
-    verdict = decide(state, { review, branch: o.branch ?? null, ownerApproved: o.ownerApproved, acceptance: acceptance ?? acceptanceResults(typeof state.evidenceIndex === "string" ? state.evidenceIndex : null) });
+    const cheats = cheatsOf(state, o.review ? readReviewText(o.review) : state.review?.text ?? null);
+    verdict = decide(state, { review, branch: o.branch ?? null, ownerApproved: o.ownerApproved, cheats, acceptance: acceptance ?? acceptanceResults(typeof state.evidenceIndex === "string" ? state.evidenceIndex : null) });
     if (verdict.exitCode === 0 && o.merge) {
       merged = mergeNow(fetcher, state, verdict);
       verdict.exitCode = merged.code;
@@ -831,6 +869,7 @@ export function main(argv, { fetcher = ghFetcher(), out = (s) => process.stdout.
   out(`Review file: ${verdict.review.state}${verdict.review.openLow?.length ? `, open low findings: ${verdict.review.openLow.slice(0, 20).map((id) => quoteName(id, 40)).join(", ")}` : ""}`);
   if (verdict.acceptance) out(`Acceptance checks in the evidence index: ${verdict.acceptance.pass} pass, ${verdict.acceptance.fail} fail, ${verdict.acceptance.untested} untested.`);
   else out("Acceptance checks: no evidence index was found beside the review file. Report every check as untested.");
+  for (const w of verdict.warnings ?? []) out(`WARN: ${w}.`);
   for (const f of verdict.failures) err(`FAIL ${f.code}: ${f.message}`);
   if (verdict.exitCode !== 0) out(`STATE ${gate}: exit ${verdict.exitCode}.`);
   if (verdict.exitCode === 0 && merged) out(`MERGED #${verdict.pr} as ${merged.mergeCommit ?? "(no sha shown)"}. GitHub shows it merged. Head branch deleted: ${merged.branchDeleted ? "yes" : "no"}.${merged.notePosted ? " Owner approval note posted: yes." : ""}`);

@@ -23,6 +23,7 @@ Every failure prints as `FAIL <code>: <what failed>. Fix: <what to do>.` When se
 | 18 | The latest review of a reviewer requests changes. | needs-person | Stop. A person decides. |
 | 19 | A review thread is unresolved. | needs-person | Stop. A person resolves it. |
 | 20 | The review file is missing or stale, or its ranges have a gap or do not cover the branch. A chain that does not start at the merge base of the head and the base of the pull request does not cover it. A clean merge of the default branch needs no new review. The head is covered when a merge of the reviewed end and the merge base gives the head tree. A conflict, an edit in the merge commit, a dropped base change or a git older than 2.38 gives 20. An open finding that is not of severity low gives 20 too. | fix, needs-person (open findings) | Do what step 8 of `SKILL.md` says for exit 20. |
+| 23 | A line that the pull request adds can pass a check with no fix, and no `Allowed: <file:line> <reason>` line of the review file covers it. The hits are a lint-disable comment, `@ts-ignore`, a skipped or focused test, a snapshot change, a growing exemption or baseline file, and a removed assertion. `node scripts/land-cheats.mjs --base origin/main` lists them as `file:line`. | needs-person | Stop. Report each hit. The user decides. The reviewer writes an `Allowed:` line only for a hit that has a reason. |
 | 28 | An acceptance check has the status `fail` in the evidence index. `untested` does not block. | stopped | Stop. `land` writes no new code for it. The user can type `/build` to fix the change. `prove` runs again there. |
 | 21 | The risk is high and no person approved the head. | needs-person | Hand off. Stop. |
 | 24 | The repo does not allow the merge method of the config. | stopped | Stop. A person fixes the config. |
@@ -80,7 +81,7 @@ One run of `/land` is in one of these states. The exit codes move it.
 | open | The pull request exists. | waiting |
 | waiting | `land-wait.mjs` runs. | checks-green (0), fixing (10, 21), waiting (12 with `--ack all`, 16), merged (13), stopped (11, 14, 15, 18, 19, 20) |
 | fixing | A check failed (at most 2 rounds), or the default branch must come into the task branch. | waiting |
-| checks-green | `land-wait.mjs` exits 0. | merged (gate 0), reviewing (gate 20), needs-person (gate 21, 18, 19, 20 with open findings), waiting (gate 15, 16), fixing (gate 12, 17), stopped (gate 28 and each other code) |
+| checks-green | `land-wait.mjs` exits 0. | merged (gate 0), reviewing (gate 20), needs-person (gate 21, 18, 19, 23, 20 with open findings), waiting (gate 15, 16), fixing (gate 12, 17), stopped (gate 28 and each other code) |
 | reviewing | `peer-review` runs once for the new commits. | waiting |
 | needs-person | A person must act. The run ends. | checks-green (the user types `/land` again) |
 | merged | The gate printed `MERGED`, or exit 10 says "already merged". The ticket closes here. | reported |
