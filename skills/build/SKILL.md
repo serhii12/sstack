@@ -104,7 +104,7 @@ If a problem outside the ticket will hit the next agent too, load the agent skil
 
 After the last commit of step 7, load the agent skill `prove`, also when a finding is still `open`. An open `high` or `medium` finding keeps the ticket open in step 9, but the proof is done in this run. Give `prove` the task name from step 2, the full text of the ticket, and the head commit. Put its result for each Acceptance check in the report: `pass`, `fail` or `untested`. If it will not load, tell the user. Mark every check `untested`. `prove` keeps its evidence under `.artifacts/<task-name>/evidence/`. Never commit that folder to the task branch. The installed `.gitignore` keeps it out of `git status`. Step 10 pushes the media to `evidence/<task-name>`. No fence yet
 
-Do not commit `.artifacts/<task-name>/review.md` or `.artifacts/<task-name>/ticket.md`. They stay local, and `/land` reads the review file from its path. If `git status` shows one of them, the project has no `.artifacts/` rule in `.gitignore`. Tell the user to run the installer again. Step 10 stops while another file is not committed. Held by: skills/land/scripts/land-check.mjs (exit 33 of preflight)
+Do not commit `.artifacts/<task-name>/review.md` or `.artifacts/<task-name>/ticket.md`. They stay local, and `land` reads the review file from its path. If `git status` shows one of them, the project has no `.artifacts/` rule in `.gitignore`. Tell the user to run the installer again. Step 10 stops while another file is not committed. Held by: skills/land/scripts/land-check.mjs (exit 33 of preflight)
 
 ## 9. Close a local ticket and report
 
@@ -140,10 +140,10 @@ Ship: <state of the land report> | skipped, because <why>
 
 ## 10. Ship
 
-`build` finishes the work. It does not wait for a typed command between the build and the merge. Do what [SHIP.md](references/SHIP.md) says. It runs steps 1 to 9 of [../land/SKILL.md](../land/SKILL.md) with the scripts of that folder. All the rules of that file apply. Never push to `main` or `master`. Held by: skills/land/scripts/land-check.mjs, hooks/guard-git.mjs, hooks/git-policy.mjs
+`build` finishes the work. It does not wait for a typed command between the build and the merge. Do what [SHIP.md](references/SHIP.md) says. It loads the agent skill `land` and runs its steps 1 to 9. All the rules of that skill apply. Never push to `main` or `master`. Held by: skills/land/scripts/land-check.mjs, hooks/guard-git.mjs, hooks/git-policy.mjs
 
 ## 11. Next command
 
-If step 10 merged the pull request, the user can type `/build <next ticket>` in a fresh session. If step 10 did not merge, tell the user what blocks the merge. When the blocker is gone, the user types `/land` in this checkout. A ticket that needs this work must wait for the merge. If this session was harder than it needed to be, tell the user to type `/retro` first.
+If step 10 merged the pull request, the user can type `/build <next ticket>` in a fresh session. If step 10 did not merge, tell the user what blocks the merge. When the blocker is gone, the user asks the agent to ship the branch again, or a person merges the pull request on GitHub. A ticket that needs this work must wait for the merge. If this session was harder than it needed to be, tell the user to type `/retro` first.
 
-`build` loads no other typed workflow. It reads the steps of land as a file in step 10. It tells the user the next command to type. No fence yet
+`build` loads no typed workflow. It loads the agent skill `land` in step 10. It tells the user the next command to type. No fence yet
