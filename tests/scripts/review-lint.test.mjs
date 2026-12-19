@@ -109,3 +109,10 @@ test("cli: --help exits 0 with Usage, valid exits 0, bad exits 1, usage error ex
     assert.equal(main(["--root", root, f], () => {}, () => {}), 1);
   });
 });
+
+test("checkReview: Allowed lines in the header do not raise a problem", () => {
+  withTemp((root) => {
+    const text = GOOD_REVIEW.replace("Spec: spec.md\n", "Spec: spec.md\nAllowed: src/app.mjs:1 the skip is for a known flaky network test\n");
+    assert.deepEqual(checkReview(text, root).problems, []);
+  });
+});

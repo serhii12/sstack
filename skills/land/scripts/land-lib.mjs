@@ -92,6 +92,8 @@ export const DEFAULT_LEVELS = {
     "**/Podfile", "**/Podfile.lock", "**/Package.swift", "**/Package.resolved", "**/packages.lock.json", "**/Directory.Packages.props", "**/*.csproj", "**/*.fsproj", "**/*.vbproj", "**/*.nuspec",
     // Data migrations: a one-way door, hard to undo however small the diff is.
     "**/migrations/**", "**/migration/**", "**/migrate/**", "**/alembic/**", "**/*.sql",
+    // Lint, type and test config, and snapshots: a change here can make a check pass with no fix.
+    "**/.eslintrc*", "**/eslint.config.*", "**/.oxlintrc*", "**/biome.json*", "**/tsconfig*.json", "**/jest.config.*", "**/vitest.config.*", "**/.prettierrc*", "**/pytest.ini", "**/.coveragerc", "**/__snapshots__/**", "**/*.snap",
     "**/pubspec.yaml", "**/pubspec.lock", "**/flake.nix", "**/flake.lock", "**/vcpkg.json", "**/conanfile.txt", "**/conanfile.py",
   ],
   medium: [],

@@ -273,6 +273,8 @@ export const STARTER_CHECK = `#!/bin/sh
 # Each commit waits for this file. Keep its run time to a few seconds.
 # Run the tests in CI, not in this file.
 # The agent cannot edit this file. You must edit it by hand.
+# To refuse a staged file over a size cap, set a number and remove the leading #:
+# node .agents/skills/setup/scripts/staged-size.mjs --max-tokens 2000
 
 echo "warning: .stack/check is a placeholder. No real check ran for this commit." >&2
 echo "Fix: edit .stack/check and put the fast checks of your project in it." >&2

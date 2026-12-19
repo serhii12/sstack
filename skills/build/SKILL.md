@@ -9,9 +9,7 @@ disable-model-invocation: true
 
 `build` is a typed workflow. It runs only when the user types `/build`. It builds one ticket that the team already decided. It does not reopen the plan.
 
-A person or a scheduler can start `build` for each ready ticket with `scripts/build-queue.mjs`. The project docs of the stack call this the software factory.
-
-The base ref is the ref of the default branch on `origin`, for example `origin/main` or `origin/master`. Step 2, item 1 finds it. Each task branch starts from it.
+A person or a scheduler can start `build` for each ready ticket with `scripts/build-queue.mjs`. The project docs of the stack call this the software factory. The base ref is the ref of the default branch on `origin`, for example `origin/main` or `origin/master`. Step 2, item 1 finds it. Each task branch starts from it.
 
 ## Important
 
@@ -127,6 +125,7 @@ Checkout: <path>   Branch: <branch>
 Commits: <short sha> <subject> (one per line)
 Size: <output of git diff --shortstat>
 Failing test first: <test>. Failed with: <message>. Passes now: yes | no
+Tests: <test files that this diff adds or changes> | none because <reason> (the gate warns if the diff has source and no test)
 Boundary chosen by build: <interface> (or "none, the ticket named them")
 Acceptance checks: <check>: pass | fail | untested (one per line)
 Checks: <command>: pass | fail | untested (one per line)

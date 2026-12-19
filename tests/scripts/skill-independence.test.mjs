@@ -20,7 +20,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const SKILLS = join(ROOT, "skills");
 
 // skills/setup/scripts/init.mjs is a generated copy of scripts/install.mjs. The install tests hold it.
-const GENERATED = new Set(["skills/setup/scripts/init.mjs"]);
+const GENERATED = new Set(["skills/setup/scripts/init.mjs", "skills/setup/scripts/wizard-lib.mjs"]);
 // A person runs this command from the project root. Skill text names it with its project path.
 const USER_COMMAND = "node .agents/skills/setup/scripts/init.mjs";
 // skills/setup/assets/ holds project files that the setup skill copies into the project tree. They are not skill text.
