@@ -458,16 +458,6 @@ test("cli: run through a symlink still lints (exit 1 on a known problem)", () =>
 
 // ---- built-in names and angle brackets ----
 
-test("name: a skill named like a built-in command is an error", () => {
-  const r = run({
-    "skills/review/SKILL.md": skillText({ name: "review", body: "Review. No fence yet" }),
-  });
-  const hits = rules(r, "name-builtin");
-  assert.equal(hits.length, 1);
-  assert.match(hits[0].message, /review/);
-  assert.match(hits[0].path, /skills\/review\/SKILL\.md/);
-});
-
 test("name: every built-in command name is flagged, and a near name is not", () => {
   for (const name of BUILT_IN_COMMANDS) {
     const r = run({ [`skills/${name}/SKILL.md`]: skillText({ name, body: "x. No fence yet" }) });

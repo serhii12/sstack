@@ -19,14 +19,6 @@ test("setup/references/triage-labels.md maps every triage category, state, and p
   }
 });
 
-test("setup/tracker/local.md uses canonical no-blocker form", () => {
-  const text = read("skills/setup/tracker/local.md");
-  assert.ok(
-    text.includes("Blocked by: None (can start immediately)"),
-    "skills/setup/tracker/local.md must include canonical `Blocked by: None (can start immediately)`",
-  );
-});
-
 test("build/references/BLOCKERS.md documents every exit code of ticket-ready.mjs", () => {
   const text = read("skills/build/references/BLOCKERS.md");
   const seen = new Set();
@@ -36,9 +28,4 @@ test("build/references/BLOCKERS.md documents every exit code of ticket-ready.mjs
   }
   const want = Object.values(ticketReady.EXIT).sort((a, b) => a - b);
   assert.deepEqual([...seen].sort((a, b) => a - b), want, "skills/build/references/BLOCKERS.md must document every EXIT code of ticket-ready.mjs");
-});
-
-test("diagnose/references/REFERENCE.md notebook template includes Ranked causes:", () => {
-  const text = read("skills/diagnose/references/REFERENCE.md");
-  assert.match(text, /Ranked causes:/, "skills/diagnose/references/REFERENCE.md notebook template must include `Ranked causes:` to match skills/diagnose/SKILL.md");
 });

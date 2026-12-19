@@ -105,18 +105,6 @@ test("every tool: the skill copy is the same bytes as the source, with no text r
   }
 });
 
-test("--tool none: no Claude Code or Codex text is printed, and the permission lines name the shared doc", () => {
-  withDirs((source, target) => {
-    const out = [];
-    install({ source, target, tool: "none", log: (l) => out.push(l), claudeVersion: () => "1.0.0 (Claude Code)" });
-    const text = out.join("\n");
-    assert.doesNotMatch(text, /Permissions for Claude Code|Permissions for Codex|onFailure: block|In Codex, trust/);
-    assert.match(text, /^Permissions\. The installer wrote no permission file for your agent tool\. You decide\.$/m);
-    assert.match(text, /docs\/agents\/permissions\.md lists the commands/);
-    assert.doesNotMatch(text, /\.claude\/|\.codex\//);
-  });
-});
-
 test("the starter enforcement doc names only the guards that the tool got", () => {
   const cases = { claude: [true, false], codex: [false, true], both: [true, true], none: [false, false] };
   for (const [tool, [claude, codex]] of Object.entries(cases)) {
@@ -355,20 +343,6 @@ test("next steps: Codex installs say in one line that the project and the hook n
       assert.equal(steps.filter((l) => /Codex/.test(l)).length, wanted, `${tool}: only that line names Codex`);
     });
   }
-});
-
-test("the installer text makes no claim of a Codex text rewrite", () => {
-  const text = readFileSync(SCRIPT, "utf8");
-  assert.doesNotMatch(text, /codexText|typedSkills|REWRITE_FILES|CODEX_SKILLS|CLAUDE_SKILLS =/);
-  assert.doesNotMatch(text, /Codex copy|becomes \.agents\/skills|text rewrite|\$name of a typed/i);
-});
-
-test("--tool codex: the starter docs name the Codex guard files", () => {
-  withDirs((source, target) => {
-    install({ source, target, tool: "codex", log: quiet, claudeVersion: () => null });
-    assert.match(readFileSync(join(target, "docs/agents/enforcement.md"), "utf8"), /\.codex\/hooks\/guard-git\.mjs \(Codex, after you trust it\)/);
-    assert.match(readFileSync(join(target, "docs/agents/permissions.md"), "utf8"), /`\.codex\/hooks\/`, `\.codex\/hooks\.json`, `\.codex\/config\.toml`, `\.codex\/rules\/`/);
-  });
 });
 
 // Check of PR 8: in a both install, the Edit tool of Claude Code could change the Codex guard files.

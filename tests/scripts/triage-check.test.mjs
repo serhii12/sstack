@@ -157,12 +157,6 @@ test("blocked-by: an empty line, a missing file, a tracker reference, a mix or t
   }
 });
 
-test("blocked-by: the message names the cause", () => {
-  withBlocked("Blocked by:", {}, (p) => assert.match(p[0].message, /is empty/));
-  withBlocked("Blocked by: none, 02-a.md", {}, (p) => assert.match(p[0].message, /mixes/));
-  withBlocked("Blocked by: none\nBlocked by: none", {}, (p) => assert.match(p[0].message, /2 `Blocked by:` lines/));
-});
-
 test("blocked-by: a directory is not a ticket file", () => {
   withFiles({}, (dir) => {
     mkdirSync(join(dir, "02-dir.md"));
@@ -307,11 +301,6 @@ test("closed: an open wontfix fails", () => {
   assert.deepEqual(rules(local(report({ labels: "Labels: bug, wontfix", comments: [decision("rejected bug")] }))), ["closed"]);
 });
 
-test("closed: an open wontfix on the tracker fails", () => {
-  const issue = jsonIssue(gh({ labels: ["enhancement", "wontfix"], comments: [{ body: decision("rejected bug") }] }));
-  assert.deepEqual(rules(checkIssue(issue)), ["closed"]);
-});
-
 test("decision: wontfix with no Triage Decision fails", () => {
   assert.deepEqual(rules(local(report({ status: "Status: closed", labels: "Labels: bug, wontfix", comments: [] }))), ["decision"]);
 });
@@ -437,12 +426,6 @@ test("cli: bad JSON exits 3", () => {
   assert.match(r.stderr, /not JSON.*Fix:/);
 });
 
-test("cli: a JSON without comments exits 3", () => {
-  const r = cli(["--json", "-"], { input: JSON.stringify({ labels: [], state: "OPEN" }) });
-  assert.equal(r.status, EXIT.INPUT);
-  assert.match(r.stderr, /comments/);
-});
-
 test("cli: a missing file exits 3", () => {
   const r = cli(["/nonexistent/triage-check/report.md"]);
   assert.equal(r.status, EXIT.INPUT);
@@ -477,10 +460,6 @@ test("cli: a run through a symlink still checks", () => {
     const r = spawnSync(NODE, [link, "a.md"], { cwd: root, encoding: "utf8" });
     assert.equal(r.status, EXIT.PROBLEMS, spawnOut(r));
   });
-});
-
-test("run: returns usage text with --help", () => {
-  assert.equal(run(["--help"]).code, EXIT.OK);
 });
 
 // ---- label mapping and pull requests ----

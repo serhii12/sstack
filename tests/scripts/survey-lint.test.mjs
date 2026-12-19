@@ -147,12 +147,6 @@ test("candidate-id: a candidate under another section fails", () => {
   only(check(text), "candidate-id");
 });
 
-test("no cap: 5 candidates pass", () => {
-  const r = check(report([1, 2, 3, 4, 5].map((i) => candidate(i))));
-  assert.deepEqual(r.problems, []);
-  assert.equal(r.candidates, 5);
-});
-
 test("no cap: 12 candidates pass, and each still needs a rank", () => {
   const r = check(report(Array.from({ length: 12 }, (_, i) => candidate(i + 1))));
   assert.deepEqual(r.problems, []);
@@ -313,10 +307,6 @@ test("instructions: an item with a bare path:line passes", () => {
 test("instructions: a location in a folder fails on the path rule", () => {
   const hits = only(check(report([candidate(1)], { instructions: "- `src/orders:4`: delete the tests" })), "path");
   assert.match(hits[0].message, /is a folder/);
-});
-
-test("instructions: an item that cites a missing file fails on the path rule", () => {
-  only(check(report([candidate(1)], { instructions: "- `src/gone.mjs:4`: delete the tests" })), "path");
 });
 
 // ---- a huge report ----

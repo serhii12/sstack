@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync, mkdirSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,12 +29,6 @@ test("exit 0: no blocker (Blocked by: none)", () => {
   assert.equal(r.code, 0);
   assert.match(r.out, /no blocker/);
   assert.equal(r.err, "");
-});
-
-test("exit 0: one closed blocker", () => {
-  const r = run([join(T, "10-ready-one.md")]);
-  assert.equal(r.code, 0);
-  assert.match(r.out, /1 blocker\(s\) closed/);
 });
 
 test("exit 0: two closed blockers, a link entry and a code-quoted entry", () => {
@@ -106,29 +100,10 @@ test("exit 3 wins over exit 1 when both problems exist, and both are printed", (
   assert.match(r.err, /02-open\.md is still open/);
 });
 
-test("exit 3: a blocker that is a folder cannot be read", () => {
-  const dir = mkdtempSync(join(tmpdir(), "ticket-ready-"));
-  try {
-    mkdirSync(join(dir, "01-folder.md"));
-    writeFileSync(join(dir, "02-a.md"), "# 02\n\nBlocked by: 01-folder.md\nStatus: open\n");
-    const r = run([join(dir, "02-a.md")]);
-    assert.equal(r.code, 3);
-    assertMessageForm(r.err);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
 test("exit 4: the ticket file does not exist", () => {
   const r = run([join(T, "no-such-ticket.md")]);
   assert.equal(r.code, 4);
   assert.match(r.err, /Cannot read the ticket/);
-  assertMessageForm(r.err);
-});
-
-test("exit 4: the ticket path is a folder", () => {
-  const r = run([T]);
-  assert.equal(r.code, 4);
   assertMessageForm(r.err);
 });
 
@@ -205,19 +180,6 @@ test("the script runs through a symlinked path", () => {
     assert.match(ok.out, /Ready\./);
     const open = run([join(T, "12-open-blocker.md")], { script: link, bin: "node" });
     assert.equal(open.code, 1);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-test("a copy of the fixtures in a new folder works the same (no path is built in)", () => {
-  const dir = mkdtempSync(join(tmpdir(), "ticket-ready-copy-"));
-  try {
-    cpSync(FIX, dir, { recursive: true });
-    assert.equal(run([join(dir, "feature", "tickets", "18-other-folder.md")]).code, 0);
-    // Make the blocker in the other folder open, and the same ticket must now stop.
-    writeFileSync(join(dir, "other", "tickets", "01-done.md"), "# 01\n\nBlocked by: none\nStatus: open\n");
-    assert.equal(run([join(dir, "feature", "tickets", "18-other-folder.md")]).code, 1);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

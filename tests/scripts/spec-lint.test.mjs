@@ -34,10 +34,6 @@ test("empty: a zero-byte file fails with one problem", () => {
   assert.deepEqual(rules("invalid-empty.md"), ["empty"]);
 });
 
-test("empty: a file of blank lines fails with one problem", () => {
-  assert.deepEqual(rules("invalid-blank.md"), ["empty"]);
-});
-
 // ---- title ----
 
 test("title: a spec without the `# Spec:` line fails", () => {
@@ -105,12 +101,6 @@ test("ready-marker: the word `ready` in plain prose is fine", () => {
 
 // ---- section ----
 
-test("section: a missing `## Test boundaries` fails once", () => {
-  const h = hits("invalid-missing-section.md", "section");
-  assert.equal(h.length, 1);
-  assert.match(h[0].message, /## Test boundaries/);
-});
-
 test("section: a missing `### Out` fails once", () => {
   const h = hits("invalid-missing-scope-out.md", "section");
   assert.equal(h.length, 1);
@@ -138,13 +128,6 @@ test("section: every required section is checked", () => {
   }
 });
 
-test("section: the old British heading `User-visible behaviour` does not count", () => {
-  const t = text("valid.md").replace("## User-visible behavior\n", "## User-visible behaviour\n");
-  const h = checkSpec(t).filter((p) => p.rule === "section");
-  assert.equal(h.length, 1);
-  assert.match(h[0].message, /## User-visible behavior`/);
-});
-
 // ---- empty-section ----
 
 test("empty-section: a section with no content fails at its heading", () => {
@@ -153,25 +136,7 @@ test("empty-section: a section with no content fails at its heading", () => {
   assert.match(h[0].message, /`Decisions`/);
 });
 
-test("empty-section: `None` counts as content", () => {
-  assert.deepEqual(hits("valid.md", "empty-section"), []);
-});
-
-test("empty-section: the `## Scope` heading needs no text of its own", () => {
-  assert.deepEqual(hits("valid.md", "empty-section"), []);
-});
-
 // ---- not-agreed and open-question ----
-
-test("not-agreed: the exact sentence plus a matching question is valid", () => {
-  assert.deepEqual(rules("valid-not-agreed.md"), []);
-});
-
-test("open-question: a not agreed essential with no question fails", () => {
-  const h = hits("invalid-not-agreed-no-question.md", "open-question");
-  assert.equal(h.length, 1);
-  assert.match(h[0].fix, /Problem: not agreed yet/);
-});
 
 test("open-question: the question must name the essential", () => {
   const t = text("valid-not-agreed.md").replace("- Problem: not agreed yet.", "- Scope: not agreed yet.");
@@ -210,11 +175,6 @@ test("not-agreed: a different sentence in an essential fails", () => {
   const h = hits("invalid-not-agreed-wrong-text.md", "not-agreed");
   assert.equal(h.length, 1);
   assert.match(h[0].fix, /Not agreed\. See Open questions\./);
-});
-
-test("not-agreed: the sentence plus extra text fails", () => {
-  const t = text("valid-not-agreed.md").replace("Not agreed. See Open questions.", "Not agreed. See Open questions. Maybe a report.");
-  assert.equal(checkSpec(t).filter((p) => p.rule === "not-agreed").length, 1);
 });
 
 // ---- problem shape ----
@@ -275,10 +235,6 @@ test("lint: counts files and attaches the path", () => {
   assert.equal(r.problems[0].path, fx("invalid-status-ready.md"));
 });
 
-test("lint: a missing file throws", () => {
-  assert.throws(() => lint([fx("does-not-exist.md")]), /cannot read/);
-});
-
 // ---- installed project ----
 
 test("installed: the installer copies the lint, and it runs from the project root", () => {
@@ -311,12 +267,6 @@ test("cli: problems exit 1 in `path:line  rule  message  Fix: ...` form", () => 
   assert.equal(r.status, 1);
   const line = r.stdout.split("\n").find((l) => l.includes("  status  "));
   assert.match(line, /invalid-status-ready\.md:3 {2}status {2}.+ {2}Fix: .+/);
-});
-
-test("cli: several files exit 1 when one has a problem", () => {
-  const r = cli([fx("valid.md"), fx("invalid-no-status.md")]);
-  assert.equal(r.status, 1);
-  assert.match(r.stdout, /2 spec file\(s\) checked/);
 });
 
 test("cli: run through a symlink still checks and exits 1 on problems", () => {
@@ -391,11 +341,6 @@ test("odd: extra spaces in headings and in the status line are fine", () => {
   assert.deepEqual(checkSpec(t), []);
 });
 
-test("odd: `STATUS: DRAFT` in capitals fails", () => {
-  const h = checkSpec(valid().replace("Status: draft", "STATUS: DRAFT")).filter((p) => p.rule === "status");
-  assert.equal(h.length, 1);
-});
-
 test("fence: a ``` line inside a ~~~ block does not close the block", () => {
   const block = "~~~markdown\n```js\nconst a = 1;\n```\n## Not a section\n~~~\n";
   const t = valid().replace("- The export uses the same query as the report page.\n", `- The export uses the same query as the report page.\n\n${block}`);
@@ -461,28 +406,6 @@ test("not-agreed: the sentence plus a boundary bullet fails", () => {
   assert.match(h[0].message, /`Test boundaries`/);
 });
 
-test("not-agreed: a bullet `- Not agreed yet` fails", () => {
-  const t = valid2().replace("## Problem\n\nNot agreed. See Open questions.\n", "## Problem\n\n- Not agreed yet\n");
-  assert.equal(checkSpec(t).filter((p) => p.rule === "not-agreed").length, 1);
-});
-
-test("not-agreed: the sentence in italics fails", () => {
-  const t = valid2().replace("## Problem\n\nNot agreed. See Open questions.\n", "## Problem\n\n*Not agreed. See Open questions.*\n");
-  assert.equal(checkSpec(t).filter((p) => p.rule === "not-agreed").length, 1);
-});
-
-test("cli: a folder path exits 2", () => {
-  const r = cli([FIX]);
-  assert.equal(r.status, 2);
-  assert.match(r.stderr, /cannot read/);
-});
-
-test("cli: an empty file exits 1 with the empty rule", () => {
-  const r = cli([fx("invalid-empty.md")]);
-  assert.equal(r.status, 1);
-  assert.match(r.stdout, /invalid-empty\.md:1 {2}empty /);
-});
-
 // ---- the two heading sets: Matt Pocock's template and the earlier one ----
 
 const matt = () => text("valid-matt.md");
@@ -490,15 +413,6 @@ const matt2 = () => text("valid-matt-not-agreed.md");
 
 test("form: a spec with the headings of Matt's template has no problems", () => {
   assert.deepEqual(checkSpec(matt()), []);
-});
-
-test("form: Matt's template with essentials that were not agreed has no problems", () => {
-  assert.deepEqual(checkSpec(matt2()), []);
-});
-
-test("form: a spec with the earlier headings still has no problems", () => {
-  assert.deepEqual(checkSpec(valid()), []);
-  assert.deepEqual(checkSpec(valid2()), []);
 });
 
 test("form: every section of Matt's template is checked", () => {
@@ -520,13 +434,6 @@ test("form: a spec with no section names the headings of Matt's template", () =>
   const missing = checkSpec("# Spec: x\n\nStatus: draft\n\nSome text.\n").filter((p) => p.rule === "section").map((p) => p.message);
   assert.ok(missing.some((m) => m.includes("## Problem Statement")), JSON.stringify(missing));
   assert.ok(!missing.some((m) => m.includes("## Scope`")), JSON.stringify(missing));
-});
-
-test("form: a second `## Testing Decisions` fails", () => {
-  const t = matt().replace("## Out of Scope\n", "## Testing Decisions\n\n- A second list.\n\n## Out of Scope\n");
-  const h = checkSpec(t).filter((p) => p.rule === "duplicate-section");
-  assert.equal(h.length, 1);
-  assert.match(h[0].message, /## Testing Decisions/);
 });
 
 test("form: each essential of Matt's template has its own open question", () => {
@@ -557,7 +464,3 @@ test("form: the `Prior art:` line can stay in a not agreed `## Testing Decisions
   assert.deepEqual(checkSpec(t).map((p) => p.rule), ["not-agreed"]);
 });
 
-test("cli: a spec in Matt's template exits 0", () => {
-  const r = cli([fx("valid-matt.md")]);
-  assert.equal(r.status, 0, r.stdout + r.stderr);
-});

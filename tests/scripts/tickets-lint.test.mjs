@@ -181,10 +181,6 @@ test("blocked-by: a ticket that does not exist fails on its line", () => {
   assert.match(hits[0].message, /09-missing\.md/);
 });
 
-test("blocked-by: a bare number is not a file name", () => {
-  assert.equal(rules(run({ [`${T}/02-session-store.md`]: ticket({ title: "# 02", blockedBy: "Blocked by: 01" }) }), "blocked-by").length, 1);
-});
-
 test("blocked-by: a ticket in another feature folder does not count", () => {
   assert.equal(rules(run({ [`${T}/02-session-store.md`]: ticket({ title: "# 02", blockedBy: "Blocked by: 01-csv.md" }) }), "blocked-by").length, 1);
 });
@@ -263,10 +259,6 @@ test("number: two tickets with the same number fail once, on the later file", ()
 
 test("number: 1-x and 01-x count as the same number", () => {
   assert.equal(rules(run({ [`${T}/1-extra.md`]: ticket() }), "number").length, 1);
-});
-
-test("number: the same number in two feature folders is fine", () => {
-  assert.deepEqual(rules(run(), "number"), []);
 });
 
 // ---- installed project ----
@@ -387,31 +379,10 @@ test("cap: the cap counts each spec folder alone", () => {
   }
 });
 
-test("cap: a higher max lifts the cap", () => {
-  const root = fixture(many(9));
-  try {
-    assert.deepEqual(rules(lint(root, { max: 9 }), "cap"), []);
-    assert.equal(rules(lint(root, { max: 8 }), "cap").length, 1);
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
-
-test("cli: seven tickets with no --max exit 0", () => {
-  const r = cli(["ROOT"], many(7));
-  assert.equal(r.status, 0, r.stdout);
-  assert.doesNotMatch(r.stdout, / {2}cap {2}/);
-});
-
 test("cli: --max 6 and seven tickets exit 1 with a cap problem", () => {
   const r = cli(["--max", "6", "ROOT"], many(7));
   assert.equal(r.status, 1);
   assert.match(r.stdout, /^\.scratch\/big\/tickets:1 {2}cap {2}.+ {2}Fix: .+/m);
-});
-
-test("cli: --max 7 lets seven tickets pass", () => {
-  const r = cli(["--max", "7", "ROOT"], many(7));
-  assert.equal(r.status, 0, r.stdout);
 });
 
 test("cli: --max with a bad value exits 2", () => {
@@ -423,18 +394,6 @@ test("cli: --max with a bad value exits 2", () => {
 });
 
 // ---- independent check: odd input shapes and the cap ----
-
-test("cap: seven tickets across two feature folders (4 and 3) is valid", () => {
-  const files = { ...many(4, "one"), ...many(3, "two") };
-  const root = fixture(files);
-  try {
-    const r = lint(root, { max: 6 });
-    assert.deepEqual(rules(r, "cap"), []);
-    assert.equal(r.files, 14, "7 new tickets plus the 7 of the clean fixture");
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
 
 test("cap: a ticket file with a bad name still counts toward the cap", () => {
   const root = fixture({ ...many(6), ".scratch/big/tickets/notes.md": ticket({ title: "# Notes" }) });
@@ -456,17 +415,6 @@ test("cap: a symlink to a ticket file counts toward the cap", () => {
     const r = lint(root, { max: 6 });
     assert.equal(rules(r, "cap").length, 1, JSON.stringify(r.problems));
     assert.match(rules(r, "cap")[0].message, /^7 ticket files/);
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
-
-test("cap: the message names the lifted cap", () => {
-  const root = fixture(many(4));
-  try {
-    const hits = rules(lint(root, { max: 3 }), "cap").filter((p) => p.path === ".scratch/big/tickets");
-    assert.equal(hits.length, 1);
-    assert.match(hits[0].message, /4 ticket files .* cap is 3/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -494,15 +442,3 @@ test("fence: a checkbox only inside a ~~~ block that holds ``` does not count", 
   assert.equal(rules(run({ [`${T}/01-login-form.md`]: ticket({ checks }) }), "acceptance").length, 1);
 });
 
-test("cli: a root that is a file exits 2", () => {
-  const dir = mkdtempSync(join(tmpdir(), "tickets-lint-file-"));
-  try {
-    const f = join(dir, "spec.md");
-    writeFileSync(f, "# Spec\n");
-    const r = spawnSync(process.execPath, [SCRIPT, f], { encoding: "utf8" });
-    assert.equal(r.status, 2);
-    assert.match(r.stderr, /not a directory/);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});

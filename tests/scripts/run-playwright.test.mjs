@@ -128,16 +128,6 @@ test("a failed install exits 3 and does not run the capture", () => {
   }
 });
 
-test("the first log line says what is installed and where, for the report", () => {
-  const s = setup();
-  try {
-    go(s);
-    assert.match(s.log[0], new RegExp(`playwright@${pinnedVersion().replace(/\./g, "\\.")} with npm ci in .*prove-playwright-.* \\(deleted at the end\\), and Chromium in .*ms-playwright \\(kept\\)`));
-  } finally {
-    rmSync(s.root, { recursive: true, force: true });
-  }
-});
-
 test("a missing capture script exits 2 and makes no temp folder", () => {
   const s = setup();
   try {

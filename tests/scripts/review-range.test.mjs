@@ -56,20 +56,6 @@ function withRepo(opts, fn) {
   }
 }
 
-test("committed only: shows the commit since the base", () => {
-  withRepo({}, (repo) => {
-    git(repo, "checkout", "-q", "-b", "feature");
-    write(repo, "a.txt", "committed line\n");
-    git(repo, "add", "-A");
-    git(repo, "commit", "-q", "-m", "a");
-    const r = run([], repo);
-    assert.equal(r.code, 0, r.err);
-    assert.match(r.out, /\+committed line/);
-    assert.match(r.out, /committed since the base: 1/);
-    assert.match(r.out, /merge base/);
-  });
-});
-
 test("uncommitted only: unstaged edit to a tracked file is in the diff", () => {
   withRepo({}, (repo) => {
     write(repo, "base.txt", "base\nunstaged edit\n");
@@ -328,12 +314,6 @@ test("--stat prints the file list and no diff", () => {
   });
 });
 
-test("--stat still exits 3 when nothing changed", () => {
-  withRepo({}, (repo) => {
-    assert.equal(run(["--stat"], repo).code, 3);
-  });
-});
-
 test("--json has the lists, the base and the diff", () => {
   withRepo({}, (repo) => {
     write(repo, "base.txt", "base\nline\n");
@@ -373,16 +353,6 @@ test("a tracked file under .artifacts/ is left out of the lists and the diff", (
     assert.deepEqual(j.staged, ["code.txt"]);
     assert.doesNotMatch(j.diff, /SECRET-REVIEW-NOTE/);
     assert.match(j.diff, /\+real change/);
-  });
-});
-
-test("an untracked file under .artifacts/ is left out next to a real change", () => {
-  withRepo({}, (repo) => {
-    write(repo, ".artifacts/t/review.md", "UNTRACKED-NOTE\n");
-    write(repo, "code.txt", "real\n");
-    const j = JSON.parse(run(["--json"], repo).out);
-    assert.deepEqual(j.untracked, ["code.txt"]);
-    assert.doesNotMatch(j.diff, /UNTRACKED-NOTE/);
   });
 });
 

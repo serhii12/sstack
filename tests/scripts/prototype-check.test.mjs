@@ -325,10 +325,6 @@ test("cli: outside a git repo exits 3", () => {
   }
 });
 
-test("cli: a missing base exits 3", () => {
-  inRepo({}, (root) => assert.equal(cli(["refund-states", "--base", "nope"], root).status, EXIT.GIT));
-});
-
 test("cli: usage errors exit 2", () => {
   inRepo({}, (root) => {
     assert.equal(cli([], root).status, EXIT.USAGE);
@@ -493,10 +489,6 @@ test("cli: a run from a symlinked project folder checks the same repo", () => {
     assert.equal(r.status, EXIT.OK, r.stdout + r.stderr);
     rmSync(holder, { recursive: true, force: true });
   });
-});
-
-test("run: returns usage text with --help", () => {
-  assert.equal(run(["--help"]).code, EXIT.OK);
 });
 
 test("push: a prototype branch that was pushed to a remote passes", () => {

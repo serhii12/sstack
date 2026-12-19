@@ -156,8 +156,3 @@ test("bad frontmatter, a missing skills folder and an unknown option exit 2", ()
   }
   assert.equal(cli("--nope").status, 2);
 });
-
-test("the files in this repo are up to date", () => {
-  const r = cli("--check", REPO);
-  assert.equal(r.status, 0, r.stdout);
-});

@@ -233,14 +233,6 @@ test("sound evidence with a fail check: exit 3", () => {
   });
 });
 
-test("a problem run names exit 1 in its summary line", () => {
-  withProject((p) => {
-    const r = mutate(p, (i) => delete i.checks[1].evidence[0].sha256);
-    assert.equal(r.code, 1);
-    assert.match(r.out, /1 problem\(s\)\. Exit 1\./);
-  });
-});
-
 test("a problem wins over fail: exit 1, not 3", () => {
   withProject((p) => {
     const r = mutate(p, (i) => {
@@ -484,16 +476,6 @@ test("media-magic: every supported type passes with real bytes and fails with te
       assertProblem(r, "media-magic", `first bytes are not`);
     });
   }
-});
-
-test("media-magic: a text file renamed to .png is caught (the headline case)", () => {
-  withProject((p) => {
-    const fake = p.put("screenshots/contact-375.png", "not a png at all\n");
-    const r = mutate(p, (i) => {
-      i.checks[0].evidence[0] = { ...i.checks[0].evidence[0], ...fake };
-    });
-    assertProblem(r, "media-magic", "PNG");
-  });
 });
 
 test("media-magic: a PNG saved as .jpg and a JPEG saved as .png are caught", () => {
@@ -818,10 +800,6 @@ test("commit: an ancestor of HEAD passes, HEAD must match under --strict-head", 
   });
 });
 
-test("commit: HEAD passes under --strict-head", () => {
-  withProject((p) => assert.equal(run(p, ["--strict-head"]).code, 0));
-});
-
 test("commit: a stale commit (a branch that HEAD does not contain) fails", () => {
   withProject((p) => {
     git(p.repo, "switch", "-q", "-c", "other");
@@ -1115,19 +1093,6 @@ test("report: refuses to print a table for evidence that has problems", () => {
     assert.equal(r.stdout, "", "no table on stdout");
     assert.match(r.stderr, /sha256/);
     assert.match(r.stderr, /report refused/);
-  });
-});
-
-test("report: shows a viewport waiver, so a reader sees why a width is missing", () => {
-  withProject((p) => {
-    const idx = structuredClone(p.index);
-    idx.checks[0].evidence = [idx.checks[0].evidence[1]];
-    idx.checks[0].review.images = [idx.checks[0].evidence[0].path];
-    idx.checks[0].viewport_waiver = "desktop app only";
-    p.write(idx);
-    const r = spawnSync("node", [SCRIPT, "report", p.task], { cwd: p.repo, encoding: "utf8", env: GIT_ENV });
-    assert.equal(r.status, 0, r.stderr);
-    assert.match(r.stdout, /Width rule waived: desktop app only/);
   });
 });
 

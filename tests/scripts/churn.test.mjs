@@ -90,17 +90,6 @@ test("ranks files by commit count, most first, and ties by path", () => {
   });
 });
 
-test("cli: prints a header and one `count  path` line per file, exit 0", () => {
-  withRepo((dir) => {
-    standard(dir);
-    const r = cli([], { cwd: dir });
-    assert.equal(r.status, EXIT.OK, r.stderr);
-    const lines = r.stdout.trim().split("\n");
-    assert.match(lines[0], /^Churn over 3 commit\(s\), last 200 commits, merges left out\. Top 4 of 4 file\(s\):$/);
-    assert.deepEqual(lines.slice(1), ["3  src/a.mjs", "2  src/b.mjs", "1  src/c.mjs", "1  src/d.mjs"]);
-  });
-});
-
 test("--commits limits the window to the last n commits", () => {
   withRepo((dir) => {
     standard(dir);

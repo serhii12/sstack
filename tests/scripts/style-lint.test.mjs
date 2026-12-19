@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync } from "node
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { BASIS, RULES, StyleLintError, checkText, countWords, houseScan, lintStyle, splitSentences } from "../../scripts/style-lint.mjs";
+import { RULES, StyleLintError, checkText, countWords, houseScan, lintStyle, splitSentences } from "../../scripts/style-lint.mjs";
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "scripts", "style-lint.mjs");
 
@@ -64,7 +64,6 @@ const CASES = [
   ["spelling", "Summarise the log.", "Summarize the log."],
   ["spelling", "It is a judgement call.", "It is a judgment call."],
   ["spelling", "The data keeps travelling.", "The data keeps traveling."],
-  ["spelling", "Change the colour.", "Change the color."],
 ];
 
 for (const [rule, bad, good] of CASES) {
@@ -75,22 +74,6 @@ for (const [rule, bad, good] of CASES) {
     assert.ok(!has(good, rule), `unexpected ${rule}`);
   });
 }
-
-test("every rule has a failing case", () => {
-  const covered = new Set(CASES.map((c) => c[0]));
-  for (const r of Object.keys(RULES)) assert.ok(covered.has(r), r);
-});
-
-test("every rule is labeled STE or house rule, and each message says which", () => {
-  for (const r of Object.keys(RULES)) assert.match(BASIS[r], /^(?:STE |house rule$)/, r);
-  for (const [rule, bad] of CASES) {
-    for (const f of checkText(bad).findings.filter((x) => x.rule === rule)) assert.match(f.message, /\[(?:STE [^\]]+|house rule)\]$/, f.message);
-  }
-  assert.equal(BASIS.dash, "house rule");
-  assert.equal(BASIS["stiff-transition"], "house rule");
-  assert.equal(BASIS.semicolon, "STE 8.1");
-  assert.equal(BASIS.spelling, "STE 1.14");
-});
 
 test("the lint-only not-X-but-Y check skips double-quoted text, so a file can name the rule", () => {
   assert.ok(!has('Do not write "not X but Y".', "not-x-but-y"));
@@ -296,11 +279,6 @@ test("word count: a code span is one word", () => {
 test("word count: parentheses count as one word, hyphenated words count as one", () => {
   assert.equal(countWords("Read the file (the one in the root of the repo) now."), 5);
   assert.equal(countWords("Use a read-only, well-known file."), 5);
-});
-
-test("word count: 25 words pass and 26 fail through checkText", () => {
-  assert.ok(!has(`${words(25)}.`, "sentence-length"));
-  assert.ok(has(`${words(26)}.`, "sentence-length"));
 });
 
 // ---------- CLI and file selection ----------

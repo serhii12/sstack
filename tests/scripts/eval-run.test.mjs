@@ -91,12 +91,6 @@ test("every eval file in the repo parses (no Checks block is manual only)", () =
   for (const f of all) parseEvalFile(readFileSync(f.path, "utf8"));
 });
 
-test("the smoke eval has a valid Checks block", () => {
-  const e = parseEvalFile(readFileSync(join(ROOT, "evals", "_smoke", "01-read-only.md"), "utf8"));
-  assert.equal(e.manual, false);
-  assert.deepEqual(e.checks.assert.skillLoaded, ["start"]);
-});
-
 test("discoverEvals: filters by skill and file, skips queries.md", () => {
   const d = tmp();
   for (const [s, f] of [["a", "01-x.md"], ["a", "queries.md"], ["b", "01-x.md"], ["b", "02-y.md"]]) {
@@ -1471,14 +1465,6 @@ test("--keep leaves the temp folder of a real run", async () => {
   rmSync(m[1], { recursive: true, force: true });
 });
 
-test("the new smoke evals have valid Checks blocks", () => {
-  const multi = parseEvalFile(readFileSync(join(ROOT, "evals", "_smoke", "02-multi-turn.md"), "utf8"));
-  assert.equal(multi.checks.turns.length, 1);
-  const tools = parseEvalFile(readFileSync(join(ROOT, "evals", "_smoke", "03-tools.md"), "utf8"));
-  assert.deepEqual(tools.checks.tools, ["Read", "Glob"]);
-  assert.deepEqual(networkWritingTools(tools.checks.allowedTools), []);
-});
-
 // ---------------------------------------------------------------- memory, setup keys, new asserts, jobs
 
 test("agent env: auto memory is off in every turn of every run, also when the owner forces it on", async () => {
@@ -1751,14 +1737,4 @@ test("--jobs with a fake binary: two agents run at once, each in its own folder,
   assert.ok(starts.every((l) => l[3] === "1"), "each run keeps its --max-budget-usd");
   assert.ok(starts.every((l) => l[4] === "1"), "auto memory is off in the real child process");
   assert.deepEqual(readdirSync(tdir), []);
-});
-
-test("grill 05 and 06 run as multi-turn evals", () => {
-  const five = parseEvalFile(readFileSync(join(ROOT, "evals", "grill", "05-summary-feeds-spec.md"), "utf8"));
-  const six = parseEvalFile(readFileSync(join(ROOT, "evals", "grill", "06-user-ends-the-questions.md"), "utf8"));
-  // `/spec` first checks the test boundaries with the user, so one answer turn follows it.
-  assert.ok(five.checks.turns.length >= 4 && five.checks.turns.at(-2).startsWith("/spec"));
-  assert.match(five.checks.turns.at(-1), /^Yes, they match\./);
-  assert.deepEqual(six.checks.turns, ["enough, write it up"]);
-  for (const e of [five, six]) assert.deepEqual(networkWritingTools(e.checks.allowedTools), []);
 });

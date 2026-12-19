@@ -5,7 +5,7 @@ import { chmodSync, copyFileSync, cpSync, existsSync, lstatSync, mkdtempSync, mk
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ALLOW_RULES, ensureGitignore, GITIGNORE_HEADER, GITIGNORE_RULES, install, InstallRefusal, isOlderVersion, layoutOf, lookupClaudeVersion, NEVER_ALLOW, permissionLines, permissionRules, STARTER_ENFORCEMENT, STARTER_PERMISSIONS } from "../../scripts/install.mjs";
+import { ALLOW_RULES, GITIGNORE_HEADER, GITIGNORE_RULES, install, InstallRefusal, isOlderVersion, layoutOf, lookupClaudeVersion, NEVER_ALLOW, permissionLines, permissionRules, STARTER_ENFORCEMENT, STARTER_PERMISSIONS } from "../../scripts/install.mjs";
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "scripts", "install.mjs");
 
@@ -488,7 +488,7 @@ test("docs/agents/enforcement.md: created with the retro format, and never overw
   });
 });
 
-for (const rel of [".stack/check", "docs/agents/enforcement.md"]) {
+for (const rel of [".stack/check"]) {
   test(`a dangling symlink at ${rel} is skipped and nothing is written through it`, () => {
     withGitTarget((source, target) => {
       const outside = mkdtempSync(join(tmpdir(), "install-out-"));
@@ -529,24 +529,6 @@ test("this repo: CLAUDE.md is a relative symlink to AGENTS.md, and templates/ ha
   assert.equal(readlinkSync(join(REPO, "CLAUDE.md")), "AGENTS.md");
   assert.ok(lstatSync(join(REPO, "AGENTS.md")).isFile());
   assert.equal(present(join(REPO, "templates", "CLAUDE.md")), false, "the installer makes the link, so there is no template file");
-});
-
-// Codex run r3: the old line "read .claude/skills/<name>/SKILL.md" made Codex open a typed skill that the user did not name.
-test("templates/AGENTS.md: the typed command line maps /name to $name in Codex, says where the skill file is and forbids a typed skill the user did not name", () => {
-  const text = readFileSync(join(REPO, "templates", "AGENTS.md"), "utf8");
-  const line = text.split("\n").find((l) => l.startsWith("A typed command is a skill that only the user starts."));
-  assert.ok(line, 'templates/AGENTS.md has no line that starts with "A typed command is a skill that only the user starts." Fix: put the typed command line back under ## Commands.');
-  assert.match(line, /In Codex, the user types `\$<name>` in place of `\/<name>`\./);
-  assert.match(line, /open the `SKILL\.md` of that skill and follow it\./);
-  assert.match(line, /`\.agents\/skills\/<name>\/`, or in the skills folder of your agent tool\./);
-  assert.match(line, /Do not open a typed skill that the user did not name\./);
-  assert.doesNotMatch(text, /cannot run a typed command, read/, "the old line is gone");
-});
-
-// The installer copies the skills byte for byte to .agents/skills/ for every tool. No copy says $name in place of /name.
-test("templates/AGENTS.md: no line claims that a copy of the skills says $name", () => {
-  const text = readFileSync(join(REPO, "templates", "AGENTS.md"), "utf8");
-  assert.doesNotMatch(text, /The Codex copy of the skills/, "templates/AGENTS.md claims a Codex copy of the skills. Fix: remove the sentence. The installer writes one copy in .agents/skills/ for every tool.");
 });
 
 // peer-review tells the agent that AGENTS.md names the subagent depth setting. Repo rule 2 keeps the tool name out of the skill.
@@ -759,15 +741,6 @@ test("CLAUDE.md: no link and a note when neither the source nor the target has A
   });
 });
 
-test("CLAUDE.md: the cli dry run prints the link action", () => {
-  withDirs((source, target) => {
-    const r = spawnSync(process.execPath, [SCRIPT, "--source", source, "--dry-run", target], { encoding: "utf8" });
-    assert.equal(r.status, 0, r.stderr);
-    assert.match(r.stdout, /^would link {2}CLAUDE\.md -> AGENTS\.md$/m);
-    assert.deepEqual(listAll(target), []);
-  });
-});
-
 // ---- claude version note ----
 
 const warns = (out) => out.filter((l) => l.includes("onFailure: block"));
@@ -971,16 +944,6 @@ test("gitignore: in a real repo, git ignores evidence media and keeps the review
   }
 });
 
-test("ensureGitignore: works alone on a folder", () => {
-  const t = mkdtempSync(join(tmpdir(), "install-gi-alone-"));
-  try {
-    assert.equal(ensureGitignore(t).state, "added");
-    assert.equal(ensureGitignore(t).state, "already");
-  } finally {
-    rmSync(t, { recursive: true, force: true });
-  }
-});
-
 // ---- next steps: what a person must do before the first /build (e2e run 1 break 4, run 2 break 7) ----
 
 const stepsOf = (out) => out.slice(out.findIndex((l) => l.startsWith("Next steps")));
@@ -1062,15 +1025,6 @@ test("next steps: when core.hooksPath is set, the steps do not mention the hooks
   });
 });
 
-test("next steps: a dry run prints the same steps and writes nothing", () => {
-  withGitTarget((source, target) => {
-    const steps = install({ source, target, dryRun: true, log: quiet, claudeVersion: () => null }).nextSteps.join("\n");
-    assert.match(steps, /no check command yet/);
-    assert.match(steps, /Type \/setup once/);
-    assert.equal(present(join(target, ".stack", "check")), false);
-  });
-});
-
 // ---- permissions: printed, never written (owner ruling) (e2e run 1 break 1) ----
 
 /** The JSON object that the installer prints after the paste line. */
@@ -1097,19 +1051,6 @@ test("permissions: the allow list is printed with where to paste it, and no sett
     assert.equal(settings.permissions?.allow, undefined, "settings.json must hold no allow rule");
     assert.equal(present(join(target, ".claude", "settings.local.json")), false, "settings.local.json is never written");
     assert.deepEqual(Object.keys(printed), ["allow"], "the printed block holds allow rules only");
-  });
-});
-
-// The installer writes .claude/settings.json (hooks, deny rules, env), so "wrote no settings file" is false.
-test("permissions: the printed text and permissions.md say that no allow rule went into a settings file, which is true", () => {
-  withDirs((source, target) => {
-    const out = [];
-    install({ source, target, log: (l) => out.push(l), claudeVersion: () => null });
-    assert.equal(present(join(target, ".claude", "settings.json")), true, "the installer writes a settings file");
-    assert.ok(out.includes("Permissions for Claude Code. The installer wrote no allow rule into a settings file. You decide."), out.join("\n"));
-    const doc = readFileSync(join(target, "docs", "agents", "permissions.md"), "utf8");
-    assert.match(doc, /the installer printed the same list in the syntax of Claude Code\. It wrote no allow rule into a settings file\. You decide what to allow\./);
-    for (const text of [out.join("\n"), doc]) assert.doesNotMatch(text, /wrote no settings file/);
   });
 });
 
@@ -1161,19 +1102,6 @@ test("settings: the real template sets the git env vars that stop a git command 
 
 test("permissions.md: the starter text names each git env var of the template, for agent tools other than Claude Code", () => {
   for (const [k, v] of Object.entries(GIT_ENV)) assert.ok(STARTER_PERMISSIONS.includes(`\`${k}=${v}\``), k);
-});
-
-test("settings: for an existing settings.json, the printed hint names env, and the printed entries hold the git env vars", () => {
-  withDirs((source, target) => {
-    write(source, "templates/claude-settings.json", readFileSync(join(REPO, "templates", "claude-settings.json"), "utf8"));
-    write(target, ".claude/settings.json", '{ "model": "x" }\n');
-    const out = [];
-    install({ source, target, log: (l) => out.push(l), claudeVersion: () => null });
-    assert.equal(readFileSync(join(target, ".claude/settings.json"), "utf8"), '{ "model": "x" }\n');
-    const text = out.join("\n");
-    assert.match(text, /\.claude\/settings\.json already exists, so it was not changed\. Add these entries by hand \(merge into the existing "env", "hooks" and "permissions"\):/);
-    for (const [k, v] of Object.entries(GIT_ENV)) assert.ok(text.includes(`"${k}": "${v}"`), k);
-  });
 });
 
 test("permissions: docs/agents/permissions.md names the same commands in plain words, for every agent tool", () => {

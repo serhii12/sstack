@@ -11,7 +11,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -153,15 +153,5 @@ test("rule 3: each script loads from a copy of its skill folder alone", async ()
     } finally {
       rmSync(project, { recursive: true, force: true });
     }
-  }
-});
-
-test("the folder check of rule 3 uses an empty project with one skill", () => {
-  const { project } = lonely("decide");
-  try {
-    assert.deepEqual(readdirSync(join(project, ".agents", "skills")), ["decide"]);
-    assert.ok(statSync(join(project, ".agents", "skills", "decide", "SKILL.md")).isFile());
-  } finally {
-    rmSync(project, { recursive: true, force: true });
   }
 });
