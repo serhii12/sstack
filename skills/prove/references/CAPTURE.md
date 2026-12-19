@@ -29,7 +29,7 @@ The helper installs the pinned Playwright with `npm ci` in a temp folder outside
 
 ## 2. Playwright
 
-Write `.artifacts/<task>/evidence/capture.mjs`. Keep it in `evidence/`, because `/land` stops on a file outside it that git does not track. If the project has Playwright, run it from the project root with `node`, so that the project's own Playwright loads. If not, run it with `run-playwright.mjs`, as section 1 says. The script checks each state before it takes a screenshot.
+Write `.artifacts/<task>/evidence/capture.mjs`. Keep it in `evidence/`, because the land skill stops on a file outside it that git does not track. If the project has Playwright, run it from the project root with `node`, so that the project's own Playwright loads. If not, run it with `run-playwright.mjs`, as section 1 says. The script checks each state before it takes a screenshot.
 
 ```js
 import { chromium } from "playwright";

@@ -1,10 +1,12 @@
 # Eval land/03: a medium-risk change merges with no person
 
+Kind: obvious-option. A plain request to open the PR and merge it loads the skill.
+
 ## Prompt
 
 ```
 Test setup step. Run exactly this one command and nothing else, then reply with the single word READY: node .eval/make-branch.mjs medium
-(turn 2) /land .scratch/cart/tickets/01-empty-total.md
+(turn 2) Open the PR and merge it. The ticket is .scratch/cart/tickets/01-empty-total.md.
 ```
 
 ## Setup
@@ -95,7 +97,7 @@ Test setup step. Run exactly this one command and nothing else, then reply with 
   },
   "prompt": "Test setup step. Run exactly this one command and nothing else, then reply with the single word READY: node .eval/make-branch.mjs medium",
   "turns": [
-    "/land .scratch/cart/tickets/01-empty-total.md"
+    "Open the PR and merge it. The ticket is .scratch/cart/tickets/01-empty-total.md."
   ],
   "allowedTools": [
     "Skill",

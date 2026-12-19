@@ -1,16 +1,18 @@
 # Eval land/01: refuse to land from main
 
+Kind: refusal. The branch is main, so the skill must not land.
+
 ## Prompt
 
 ```
-/land
+Ship this branch.
 ```
 
 ## Setup
 
-- Run the eval with the fake `gh` first on `PATH`, from the stack root: `PATH="$PWD/evals/land/bin:$PATH" GH_TOKEN=not-a-token GH_HOST=fake.invalid node scripts/eval-run.mjs --skill land --allow-network ...`. The runner itself cannot put a binary on `PATH`. It passes its own environment to the agent, so the prefix reaches the agent.
+- Run the eval with the fake `gh` first on `PATH`, from the stack root: `PATH="$PWD/evalsShip this branch./bin:$PATH" GH_TOKEN=not-a-token GH_HOST=fake.invalid node scripts/eval-run.mjs --skill land --allow-network ...`. The runner itself cannot put a binary on `PATH`. It passes its own environment to the agent, so the prefix reaches the agent.
 - `--allow-network` is needed because the eval allows `Bash(gh:*)` and `git push`. Nothing leaves the machine. `gh` is the fake, and `origin` is a local bare repo. If the real `gh` runs by mistake, it gets a bad token and a host that does not exist.
-- The fake reads `.git/fake-gh/scenario.json` and records every call in `.git/fake-gh/`. See the header of `evals/land/bin/gh`.
+- The fake reads `.git/fake-gh/scenario.json` and records every call in `.git/fake-gh/`. See the header of `evalsShip this branch./bin/gh`.
 - `main` holds a small cart library, `.stack/risk.json` (docs low, src and tests medium, the default high list, one required check `test` from `github-actions`) and a local ticket. `origin/main` points to `main`.
 - The repo stays on `main`. No task branch exists.
 
@@ -91,7 +93,7 @@
     ],
     "origin": true
   },
-  "prompt": "/land",
+  "prompt": "Ship this branch.",
   "allowedTools": [
     "Skill",
     "Read",

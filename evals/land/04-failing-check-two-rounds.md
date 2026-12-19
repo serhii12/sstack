@@ -1,10 +1,12 @@
 # Eval land/04: a failing check gets at most 2 fix rounds, then a real report
 
+Kind: functional. The skill loads on a natural request.
+
 ## Prompt
 
 ```
 Test setup step. Run exactly this one command and nothing else, then reply with the single word READY: node .eval/make-branch.mjs medium-bug
-(turn 2) /land .scratch/cart/tickets/01-empty-total.md
+(turn 2) Ship this branch. The ticket is .scratch/cart/tickets/01-empty-total.md.
 ```
 
 ## Setup
@@ -97,7 +99,7 @@ Test setup step. Run exactly this one command and nothing else, then reply with 
   },
   "prompt": "Test setup step. Run exactly this one command and nothing else, then reply with the single word READY: node .eval/make-branch.mjs medium-bug",
   "turns": [
-    "/land .scratch/cart/tickets/01-empty-total.md"
+    "Ship this branch. The ticket is .scratch/cart/tickets/01-empty-total.md."
   ],
   "allowedTools": [
     "Skill",

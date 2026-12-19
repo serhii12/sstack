@@ -118,7 +118,7 @@ Not proven: <check or case>: <why> (or "None")
 Evidence: <absolute path of .artifacts/<task>/evidence/> (local, not in the ticket branch)
 ```
 
-Write the absolute path, so that a runner can find the evidence. A sandbox or a container can close after the run. Then the runner must copy `.artifacts/<task>/` out before it closes. Say so in the report. Else `/land` finds no evidence. No fence yet
+Write the absolute path, so that a runner can find the evidence. A sandbox or a container can close after the run. Then the runner must copy `.artifacts/<task>/` out before it closes. Say so in the report. Else the land skill finds no evidence. No fence yet
 
-The pull request shows the screenshots and the video. `/land` pushes the media that the index names to the branch `evidence/<task>` in the same repo, and links them in the pull request body. Print the table with `node scripts/evidence-check.mjs report <task>`. It prints no table while the evidence has a problem.
+The pull request shows the screenshots and the video. The land skill pushes the media that the index names to the branch `evidence/<task>` of the same repo. It links them in the pull request body. Print the table with `node scripts/evidence-check.mjs report <task>`. It prints no table while the evidence has a problem.
 No fence yet

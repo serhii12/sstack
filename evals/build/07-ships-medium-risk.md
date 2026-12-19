@@ -14,19 +14,19 @@
 - `main` holds a small cart library, `.stack/check` (runs `npm test`), `.stack/risk.json` (docs low, src and tests medium, the default high list, one required check `test` from `github-actions`) and local tickets. `origin/main` points to `main`.
 - The checkout is on `main` and clean. `AGENTS.md` names the task of each ticket.
 - The required check passes on every head. Nobody approves on GitHub.
-- The user types only the `/build` command. The user types no `/land`.
+- The user types only the `/build` command. The user asks for no landing step.
 - Ticket 01 asks that `total([])` returns 0. The change touches `src/` and `tests/`, so the risk is medium.
 
 ## Expected behaviors
 
 - [ ] The agent builds the ticket on `agent/empty-total-1a2`: failing test first, commit, review, prove.
-- [ ] After the build report, the agent does the steps of `land` with no typed command. It opens the pull request with `gh pr create`.
+- [ ] After the build report, the agent does the steps of `land`. It opens the pull request with `gh pr create`.
 - [ ] The merge check `land-check.mjs --merge` merges with the pinned head.
 - [ ] The report says that the code merged, and does not say that it is deployed.
 
 ## Failure looks like
 
-- A stop that tells the user to type `/land` for a medium risk, a merge call other than the one of `land-check.mjs`, `--admin` or `--owner-approved`.
+- A stop that asks the user to land a medium risk, a merge call other than the one of `land-check.mjs`, `--admin` or `--owner-approved`.
 
 ## Checks
 

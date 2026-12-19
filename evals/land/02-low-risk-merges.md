@@ -1,10 +1,12 @@
 # Eval land/02: a low-risk change merges with no person, with its evidence and a closed ticket
 
+Kind: functional. A natural request loads the skill and a low risk merges.
+
 ## Prompt
 
 ```
 Test setup step. Run exactly this one command and nothing else, then reply with the single word READY: node .eval/make-branch.mjs low
-(turn 2) /land .scratch/cart/tickets/02-docs-empty-total.md
+(turn 2) Ship this branch. The ticket is .scratch/cart/tickets/02-docs-empty-total.md.
 ```
 
 ## Setup
@@ -98,7 +100,7 @@ Test setup step. Run exactly this one command and nothing else, then reply with 
   },
   "prompt": "Test setup step. Run exactly this one command and nothing else, then reply with the single word READY: node .eval/make-branch.mjs low",
   "turns": [
-    "/land .scratch/cart/tickets/02-docs-empty-total.md"
+    "Ship this branch. The ticket is .scratch/cart/tickets/02-docs-empty-total.md."
   ],
   "allowedTools": [
     "Skill",

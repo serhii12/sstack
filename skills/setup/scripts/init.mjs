@@ -577,7 +577,7 @@ function enableHooksPath(tgt, dryRun, replaceGitHooks = false) {
   return { state: "set", lines: [`ran  ${cmd}`, ...lost] };
 }
 
-export const GITIGNORE_HEADER = "# sstack: local work files (review file, ticket copy, evidence) stay out of commits. /land pushes evidence to the branch evidence/<task>.";
+export const GITIGNORE_HEADER = "# sstack: local work files (review file, ticket copy, evidence) stay out of commits. The land skill pushes evidence to the branch evidence/<task>.";
 export const GITIGNORE_RULES = [".artifacts/"];
 const BROAD_ARTIFACTS = new Set([".artifacts", ".artifacts/", "/.artifacts", "/.artifacts/", ".artifacts/*", ".artifacts/**", "/.artifacts/*", "/.artifacts/**"]);
 
@@ -645,7 +645,7 @@ export const ALLOW_RULES = [
   ],
   ["Bash(node .claude/skills/*)", null],
   ["Bash(./.stack/check)", "`./.stack/check`: the project check, the same file that the commit hook runs."],
-  ["Bash(gh --version)", "`gh --version`, `gh auth status`, `gh repo view`, `gh issue view|list|create`, `gh pr list|view|diff|create|checks`, `gh run view|rerun`: read, create or rerun only, for /setup, /tickets, /build and /land."],
+  ["Bash(gh --version)", "`gh --version`, `gh auth status`, `gh repo view`, `gh issue view|list|create`, `gh pr list|view|diff|create|checks`, `gh run view|rerun`: read, create or rerun only, for /setup, /tickets, /build and the land skill."],
   ["Bash(gh auth status)", null],
   ["Bash(gh repo view:*)", null],
   ["Bash(gh issue view:*)", null],

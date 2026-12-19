@@ -29,14 +29,14 @@ stateDiagram-v2
   specified --> ticketed: /tickets, user approves
   ticketed --> in_work: /build one ticket
   in_work --> built: build step 9
-  built --> in_pull_request: build step 10, or /land
-  in_work --> in_pull_request: /land, the ticket stays open
+  built --> in_pull_request: build step 10, or the land skill
+  in_work --> in_pull_request: the land skill, the ticket stays open
   in_pull_request --> merged: land-check --merge or a person
   merged --> in_work: /build next ticket
   merged --> [*]
 ```
 
-A `ready-for-agent` issue of `/triage` enters at in work. A hand-made change goes to `/peer-review`, then to `/land`.
+A `ready-for-agent` issue of `/triage` enters at in work. A hand-made change goes to `/peer-review`, then to the land skill.
 
 ## Plan
 
@@ -68,12 +68,12 @@ A `ready-for-agent` issue of `/triage` enters at in work. A hand-made change goe
 
 | Thing | States | Stored in | Moved by | Read by | Travels |
 | --- | --- | --- | --- | --- | --- |
-| Land run | branch-checked, pushed, open, waiting, fixing, checks-green, reviewing, needs-person, merged, stopped, reported | Not stored. GitHub holds the pull request. `land/references/REFERENCE.md` has the moves. | The agent runs the scripts | No script | No. Type `/land` again in a new session. |
+| Land run | branch-checked, pushed, open, waiting, fixing, checks-green, reviewing, needs-person, merged, stopped, reported | Not stored. GitHub holds the pull request. `land/references/REFERENCE.md` has the moves. | The agent runs the scripts | No script | No. Ask the agent to ship it again in a new session. |
 | Gate result | `pass`, `merged`, `needs-person`, `wait`, `fix`, `stopped` | The exit code of `land-check.mjs` and its `STATE` line | A script | `GATE_STATES` in `land/scripts/land-check.mjs` | No. Each run works it out again. |
 | CI checks on the head | `failed`, `missing`, `pending`, `none`, `passed` | GitHub | The host | `CHECK_STATES` in `land/scripts/land-lib.mjs` | Yes, on GitHub |
 | Risk level | `low`, `medium`, `high` | Not stored. The changed files and `.stack/risk.json` on the default branch set it. | A script. A person edits the config. | `LEVELS` in `land/scripts/land-lib.mjs` | Not stored |
-| Approval of a high risk | needed, approved on GitHub, approved by the user for one commit, old after a push | GitHub reviews, or `--owner-approved <sha>` and a note on the pull request | A person on GitHub, or the user in the session | `land/scripts/land-check.mjs` (gate 21) | Yes, on GitHub |
-| Merge | `method-allowed`, `owner-note-posted`, `merge-sent`, `merge-seen`, `branch-deleted` | GitHub | A script and the host | `MERGE_PHASES` in `land/scripts/land-check.mjs` | Yes, on GitHub |
+| Approval of a high risk | needed, approved on GitHub, old after a push | GitHub reviews | A person on GitHub | `land/scripts/land-check.mjs` (gate 21) | Yes, on GitHub |
+| Merge | `method-allowed`, `merge-sent`, `merge-seen`, `branch-deleted` | GitHub | A script and the host | `MERGE_PHASES` in `land/scripts/land-check.mjs` | Yes, on GitHub |
 | Watcher result | `checks-passed`, `check-failed`, `check-missing`, `review`, `merged`, `closed`, `deadline`, `still-waiting`, `no-checks`, `fix-cap`, `auto-merge`, `conflict` | GitHub, and the kept events in `<git common dir>/land/wait-<owner>-<name>-<n>.json` | The host and a script | `OUTCOMES` in `land/scripts/land-wait.mjs` | GitHub: yes. Kept events: one machine. |
 | Watcher event | `new`, `not-acknowledged`, `acknowledged` | The state file of the watcher | The agent, with `--ack` | `EVENT_STATES` in `land/scripts/land-wait.mjs` | No. One machine. |
 | Fix rounds | 0, 1, 2, used | The state file of the watcher | A script. A person can pass `--max-fix-rounds`. | `land/scripts/land-wait.mjs` | No. One machine. |
