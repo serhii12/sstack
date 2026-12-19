@@ -66,6 +66,40 @@ Then a person adds the label `ready-for-agent` to an issue. The workflow runs `/
 
 The workflow is the orchestrator and the runner. The tracker is GitHub issues, and the git host is GitHub. The stack has no dashboard for cost and success rate yet. Read the run logs in the Actions tab.
 
+## Three more jobs in GitHub Actions
+
+Three workflows add to `agent-build.yml`. Each is opt-in, and a person copies each one to `.github/workflows/`. They have the same security model as `agent-build.yml`. A label that a collaborator adds is the approval. `FACTORY_PAT` makes pushes and labels start other workflows. The agent runs with an allow list, never with a flag that skips permissions. The text of an issue or a review is data. Create the labels once: `agent-explore`, `agent-rework`, `agent-blocked` and the triage labels.
+
+| Label | Set by | What it starts |
+|---|---|---|
+| `agent-explore` | a person on issues | `agent-explore.yml`. The workflow removes it from each issue that it handled |
+| `agent-rework` | a person on an agent pull request, or the nightly sweep after a conflict | `agent-rework.yml`. The workflow removes it at the end of each run |
+| `agent-blocked` | the rework job at the cap, or the sweep when rework is not installed | Nothing. The sweep skips the pull request until a person removes the label |
+
+### Explore: `templates/github/agent-explore.yml`
+
+Use it for issues from outside the team. A person adds `agent-explore` to issues. A manual run takes the open issues with no label. One pass reads the whole batch, so it can find duplicates. The agent has a read-only token, no stored git credential and a read-only allow list. It writes `.explore/plan.json`. A second job, with no agent, checks the plan with `skills/triage/scripts/explore-plan.mjs`. Then it posts one comment for each issue and adds the labels from the plan.
+
+Each comment has `Verdict:` (`easy-call`, `needs-a-human` or `blocked`), `Door:` (`one-way` or `two-way`), the blast radius, duplicates and open questions. The check refuses a label that is not `ready-for-agent`, `ready-for-human`, `needs-info` or `needs-triage`. It refuses `ready-for-agent` unless the repo variable `EXPLORE_AUTO_READY` is `true`, the verdict is `easy-call` and the door is `two-way`. By default a person marks the issue ready.
+
+Stop it: remove the label, disable the workflow, or leave `EXPLORE_AUTO_READY` unset.
+
+### Rework: `templates/github/agent-rework.yml`
+
+A person reviews an agent pull request, then adds `agent-rework`. A "changes requested" review and comments come first, and the label starts the run. The workflow runs `skills/land/scripts/rework-gate.mjs` from the default branch. The gate allows 2 rounds for each pull request (the variable `REWORK_MAX_ROUNDS` sets another cap). It counts a round when the account of `FACTORY_PAT` posts a comment with the marker `<!-- sstack-rework round=N -->`. It writes the review text of collaborators to `.git/sstack/rework/review.md`, in untrusted blocks. The agent then runs `/build rework <pull request number>` on the branch.
+
+At the cap, the workflow adds `agent-blocked` and posts a comment, and a person takes over. A pull request from a fork never runs.
+
+Stop it: remove the label, disable the workflow, or set `REWORK_MAX_ROUNDS` to 1.
+
+### Rebase: `templates/github/agent-rebase.yml`
+
+Each night, `skills/land/scripts/branch-sweep.mjs` runs `gh pr update-branch` for each open pull request from an `agent/*` branch. This merges the base branch into the branch. The stack never rebases a pushed branch, and the job never force pushes. No agent runs. The job skips drafts, pull requests that nobody changed for `REBASE_MAX_AGE_DAYS` days (default 14), and pull requests with `agent-rework` or `agent-blocked`.
+
+On a conflict, the job adds `agent-rework` and a comment if `agent-rework.yml` is in the repo. Otherwise it adds `agent-blocked` and a comment, and a person resolves the conflict. Run it by hand to see the plan: `node skills/land/scripts/branch-sweep.mjs --dry-run`.
+
+Stop it: disable the workflow. To keep one pull request out, add `agent-blocked`.
+
 ## The one human step
 
 A person marks a ticket ready.
