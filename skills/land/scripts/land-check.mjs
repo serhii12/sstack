@@ -35,12 +35,9 @@
 //   [21] the risk (land-lib.mjs computeRisk, config from the default branch) is low or medium. Or the
 //        risk is high and a person approved: a review APPROVED on the head sha, latest for that person,
 //        by an account of type User that is not a bot, not the PR author, not the gh user, not the author
-//        of a commit of the pull request, not in `notHuman`, and that has write access. Or the caller
-//        passed --owner-approved <sha> with the sha of the head, which skips this gate only. The sha
-//        ties the word of the user to the commit of the risk report. A push after it needs a new word
+//        of a commit of the pull request, not in `notHuman`, and that has write access
 // With --merge, after exit 0 on fresh data:
 //   [24] the repo allows the merge method of the config (default squash)
-//   [27] with --owner-approved in use: the note on the pull request could not be posted, so no merge
 //   [25] the merge call failed (it sends the head sha, so a push after the check makes it fail)
 //   [26] the merge is not seen when the pull request is read again (for example a merge queue)
 //   then the head branch is deleted. The script never sends --admin and never changes a ruleset.
@@ -55,8 +52,8 @@
 //
 // Usage (from the project root, or the checkout of the task):
 //   node scripts/land-check.mjs preflight [--base <ref>]
-//   node scripts/land-check.mjs --pr <n> --review <file> [--branch <name>] [--repo owner/name] [--merge] [--owner-approved <head sha>] [--json]
-//   node scripts/land-check.mjs --input <state.json> [--review <file>] [--owner-approved <head sha>] [--json]
+//   node scripts/land-check.mjs --pr <n> --review <file> [--branch <name>] [--repo owner/name] [--merge] [--json]
+//   node scripts/land-check.mjs --input <state.json> [--review <file>] [--json]
 //   node scripts/land-check.mjs close-ticket <ticket file> --pr <n> [--repo owner/name]
 // `close-ticket` sets `Status: closed` in a local ticket file, only when GitHub shows the pull request
 // as merged [29 if not]. The evidence index is read from `evidence/index.json` beside the review file.
@@ -71,8 +68,8 @@ import {
 
 const USAGE = [
   "Usage: node scripts/land-check.mjs preflight [--base <ref>]",
-  "       node scripts/land-check.mjs --pr <n> --review <file> [--branch <name>] [--repo owner/name] [--merge] [--owner-approved <head sha>] [--json]",
-  "       node scripts/land-check.mjs --input <state.json> [--review <file>] [--owner-approved <head sha>] [--json]",
+  "       node scripts/land-check.mjs --pr <n> --review <file> [--branch <name>] [--repo owner/name] [--merge] [--json]",
+  "       node scripts/land-check.mjs --input <state.json> [--review <file>] [--json]",
   "       node scripts/land-check.mjs close-ticket <ticket file> --pr <n> [--repo owner/name]",
 ].join("\n");
 
@@ -80,7 +77,7 @@ export const EXIT = {
   ok: 0, usage: 2, data: 3,
   notOpen: 10, draft: 11, notMergeable: 12, wrongBase: 13, noChecks: 14, checkMissing: 15, checkPending: 16,
   checkFailed: 17, changesRequested: 18, unresolvedThreads: 19, reviewStale: 20, approvalMissing: 21, autoMerge: 22,
-  evidenceMedia: 23, mergeMethod: 24, mergeFailed: 25, mergeNotSeen: 26, noteFailed: 27, acceptanceFailed: 28, ticketNotClosed: 29,
+  evidenceMedia: 23, mergeMethod: 24, mergeFailed: 25, mergeNotSeen: 26, acceptanceFailed: 28, ticketNotClosed: 29,
   onDefault: 30, detached: 31, noCommits: 32, dirtyTree: 33, noBase: 34,
 };
 
@@ -100,7 +97,6 @@ export const EVIDENCE_PREFIX = "evidence/";
 export const PROTOTYPE_PREFIX = "prototype/";
 export const PROTOTYPES_DIR = "prototypes/";
 export const REVIEW_MAX_BYTES = 1024 * 1024;
-export const OWNER_NOTE = (risk) => `Merged on the word of the repo owner in the session. Risk: ${risk.level}, rule ${risk.rule}.`;
 
 export class UsageError extends Error {}
 
@@ -405,7 +401,7 @@ export function gateState(exitCode, merged = false, reviewState = null) {
 }
 
 /** The steps of a merge, in order. mergeNow() stops at the first one that fails and names it as `phase`. */
-export const MERGE_PHASES = ["method-allowed", "owner-note-posted", "merge-sent", "merge-seen", "branch-deleted"];
+export const MERGE_PHASES = ["method-allowed", "merge-sent", "merge-seen", "branch-deleted"];
 
 // ---------------------------------------------------------------------------
 // Decide
@@ -483,11 +479,10 @@ export function humanApprovals(state, config) {
 
 /**
  * The gate. `state` is the gathered state. `review` is the result of reviewEvidence. `branch` is the
- * local branch name when known. `ownerApproved` is the sha that the user approved. It skips the
- * approval gate only, and only when it names the head. Returns the exit code, every failure, the risk
+ * local branch name when known. Returns the exit code, every failure, the risk
  * and the approvals.
  */
-export function decide(state, { review = { state: "missing" }, branch = null, ownerApproved = false, acceptance = null } = {}) {
+export function decide(state, { review = { state: "missing" }, branch = null, acceptance = null } = {}) {
   const fails = [];
   const fail = (code, what, fix) => fails.push({ code, message: msg(what, fix) });
   const { pr, repo } = state;
@@ -567,18 +562,14 @@ export function decide(state, { review = { state: "missing" }, branch = null, ow
   const risk = computeRisk(prPaths(files), config, { incomplete });
   const approvals = humanApprovals(state, config);
   const needsPerson = risk.level === "high" && approvals.length === 0;
-  const ownerSha = typeof ownerApproved === "string" ? ownerApproved.toLowerCase() : "";
-  const ownerOk = sameCommit(ownerSha, head);
-  if (needsPerson && ownerSha && !ownerOk) {
-    fail(EXIT.approvalMissing, `the user approved commit ${quoteName(ownerSha.slice(0, 7))}, but the head is now ${head.slice(0, 7)}`, "write the risk report for the head again, and ask the user again. Do not reuse the old word");
-  } else if (needsPerson && !ownerOk) {
-    fail(EXIT.approvalMissing, `the risk is high (rule ${risk.rule}${risk.path ? ` on ${quoteName(risk.path)}` : ""}) and no person approved the head commit ${head.slice(0, 7)}`, "stop with the pull request open and report the risk. A person other than the author approves it on GitHub, or the user says in this session to merge it");
+  if (needsPerson) {
+    fail(EXIT.approvalMissing, `the risk is high (rule ${risk.rule}${risk.path ? ` on ${quoteName(risk.path)}` : ""}) and no person approved the head commit ${head.slice(0, 7)}`, "stop with the pull request open and report the risk. A person other than the author approves it on GitHub, or merges it on GitHub");
   }
   fails.sort((a, b) => ORDER.indexOf(a.code) - ORDER.indexOf(b.code));
   return {
     exitCode: fails.length ? fails[0].code : EXIT.ok,
     pr: n, head, risk: { level: risk.level, rule: risk.rule, path: risk.path },
-    approvedBy: approvals.map((a) => a.user.login), ownerApprovalUsed: needsPerson && ownerOk,
+    approvedBy: approvals.map((a) => a.user.login),
     review: rv, acceptance: acceptance ? { pass: acceptance.pass, fail: acceptance.fail.length, untested: acceptance.untested.length } : null,
     failures: fails, mergeMethod: config.mergeMethod, checksMode: checks.mode, noChecks: checks.none,
     configFound: cfg.found, configErrors: cfg.errors,
@@ -598,21 +589,10 @@ export function mergeNow(fetcher, state, verdict) {
   const n = Number(pr.number);
   const allowed = { squash: repo.allow_squash_merge, merge: repo.allow_merge_commit, rebase: repo.allow_rebase_merge }[method];
   if (allowed === false) return { code: EXIT.mergeMethod, phase: "method-allowed", message: msg(`the repo does not allow ${method} merges`, "a person sets mergeMethod in .stack/risk.json to a method that the repo allows") };
-  let notePosted = false;
-  if (verdict.ownerApprovalUsed) {
-    // The note goes up before the merge, so the pull request shows why no review approved it.
-    try {
-      const c = fetcher({ api: `repos/${repo.full_name}/issues/${n}/comments`, method: "POST", fields: { body: OWNER_NOTE(verdict.risk) } });
-      if (!c || typeof c !== "object" || !c.id) throw new FetchError("GitHub sent no comment id");
-      notePosted = true;
-    } catch (e) {
-      return { code: EXIT.noteFailed, phase: "owner-note-posted", message: msg(`the note about the owner approval could not be posted on #${n} (${firstPart(e)})`, "do not merge another way. Check gh auth status, then run this check again") };
-    }
-  }
   try {
     fetcher({ api: `repos/${repo.full_name}/pulls/${n}/merge`, method: "PUT", fields: { merge_method: method, sha: pr.head.sha } });
   } catch (e) {
-    return { code: EXIT.mergeFailed, phase: "merge-sent", notePosted, message: msg(`GitHub refused the merge of #${n} (${firstPart(e)})`, "do not try another way. Run this check again and report what it says") };
+    return { code: EXIT.mergeFailed, phase: "merge-sent", message: msg(`GitHub refused the merge of #${n} (${firstPart(e)})`, "do not try another way. Run this check again and report what it says") };
   }
   let after;
   try {
@@ -620,7 +600,7 @@ export function mergeNow(fetcher, state, verdict) {
   } catch {
     after = null;
   }
-  if (after?.merged !== true) return { code: EXIT.mergeNotSeen, phase: "merge-seen", notePosted, message: msg(`the merge of #${n} is not visible on GitHub yet`, "do not report a merge. Report that the pull request is open, or in a merge queue") };
+  if (after?.merged !== true) return { code: EXIT.mergeNotSeen, phase: "merge-seen", message: msg(`the merge of #${n} is not visible on GitHub yet`, "do not report a merge. Report that the pull request is open, or in a merge queue") };
   // Delete the head branch. Never the default branch, and never an evidence branch.
   const ref = String(pr.head.ref ?? "");
   let deleted = false;
@@ -638,7 +618,7 @@ export function mergeNow(fetcher, state, verdict) {
     }
   }
   const sha = String(after.merge_commit_sha ?? "");
-  return { code: EXIT.ok, phase: deleted ? "branch-deleted" : "merge-seen", mergeCommit: FULL_SHA.test(sha) ? sha : null, branchDeleted: deleted, notePosted };
+  return { code: EXIT.ok, phase: deleted ? "branch-deleted" : "merge-seen", mergeCommit: FULL_SHA.test(sha) ? sha : null, branchDeleted: deleted };
 }
 
 // ---------------------------------------------------------------------------
@@ -685,7 +665,7 @@ export function preflight(dir = ".", baseArg) {
 // ---------------------------------------------------------------------------
 
 function parseArgs(argv) {
-  const o = { merge: false, json: false, ownerApproved: null };
+  const o = { merge: false, json: false };
   if (argv[0] === "preflight") {
     o.cmd = "preflight";
     argv = argv.slice(1);
@@ -708,10 +688,6 @@ function parseArgs(argv) {
     else if (a === "--input") o.input = val();
     else if (a === "--base") o.base = val();
     else if (a === "--merge") o.merge = true;
-    else if (a === "--owner-approved") {
-      o.ownerApproved = argv[++i];
-      if (!/^[0-9a-f]{7,40}$/i.test(o.ownerApproved ?? "")) throw new UsageError(msg("--owner-approved needs the head sha from the risk report", "pass --owner-approved <sha>, with the sha that the user saw"));
-    }
     else if (a === "--json") o.json = true;
     else if (a === "-h" || a === "--help") o.help = true;
     else throw new UsageError(msg(`unknown argument ${quoteName(a)}`, "use only the arguments in the usage lines. There is no --admin and no --risk"));
@@ -816,7 +792,7 @@ export function main(argv, { fetcher = ghFetcher(), out = (s) => process.stdout.
       }
       review = reviewEvidence(readReviewText(o.review), state.pr.head.sha, repoGit ?? localGit(cwd), { prCommits: state.pr.commits, prShas: prShas(state), baseSha: baseSha(state) });
     }
-    verdict = decide(state, { review, branch: o.branch ?? null, ownerApproved: o.ownerApproved, acceptance: acceptance ?? acceptanceResults(typeof state.evidenceIndex === "string" ? state.evidenceIndex : null) });
+    verdict = decide(state, { review, branch: o.branch ?? null, acceptance: acceptance ?? acceptanceResults(typeof state.evidenceIndex === "string" ? state.evidenceIndex : null) });
     if (verdict.exitCode === 0 && o.merge) {
       merged = mergeNow(fetcher, state, verdict);
       verdict.exitCode = merged.code;
@@ -843,13 +819,12 @@ export function main(argv, { fetcher = ghFetcher(), out = (s) => process.stdout.
   out(`Risk: ${verdict.risk.level} (rule ${quoteName(verdict.risk.rule, 200)}${verdict.risk.path ? `, path ${quoteName(verdict.risk.path)}` : ""}). Computed from the default branch config.`);
   out(`Checks: ${verdict.checksMode === "named" ? "the required checks of the config" : verdict.noChecks ? "none on the head" : "every check on the head (the config names no required check)"}.`);
   out(`Human approval on the head: ${verdict.approvedBy.length ? verdict.approvedBy.map((a) => quoteName(a)).join(", ") : "none"}`);
-  if (o.ownerApproved) out(verdict.ownerApprovalUsed ? "Owner approval: the caller passed --owner-approved. The approval gate was skipped. Every other gate ran." : "Owner approval: --owner-approved was passed and not used. The risk is not high, a person approved on GitHub, or the sha is not the head.");
   out(`Review file: ${verdict.review.state}${verdict.review.openLow?.length ? `, open low findings: ${verdict.review.openLow.slice(0, 20).map((id) => quoteName(id, 40)).join(", ")}` : ""}`);
   if (verdict.acceptance) out(`Acceptance checks in the evidence index: ${verdict.acceptance.pass} pass, ${verdict.acceptance.fail} fail, ${verdict.acceptance.untested} untested.`);
   else out("Acceptance checks: no evidence index was found beside the review file. Report every check as untested.");
   for (const f of verdict.failures) err(`FAIL ${f.code}: ${f.message}`);
   if (verdict.exitCode !== 0) out(`STATE ${gate}: exit ${verdict.exitCode}.`);
-  if (verdict.exitCode === 0 && merged) out(`MERGED #${verdict.pr} as ${merged.mergeCommit ?? "(no sha shown)"}. GitHub shows it merged. Head branch deleted: ${merged.branchDeleted ? "yes" : "no"}.${merged.notePosted ? " Owner approval note posted: yes." : ""}`);
+  if (verdict.exitCode === 0 && merged) out(`MERGED #${verdict.pr} as ${merged.mergeCommit ?? "(no sha shown)"}. GitHub shows it merged. Head branch deleted: ${merged.branchDeleted ? "yes" : "no"}.`);
   else if (verdict.exitCode === 0) out("PASS: every gate passed on the head commit. Nothing was merged. Run again with --merge to merge.");
   return verdict.exitCode;
 }

@@ -129,7 +129,7 @@ test("fake gh: a medium change merges with no approval", { timeout: 60000 }, () 
   }
 });
 
-test("fake gh: a high change stops with exit 21, and --owner-approved posts the note, then merges", { timeout: 60000 }, () => {
+test("fake gh: a high change stops with exit 21, and nothing merges or posts", { timeout: 60000 }, () => {
   const t = setup({ checks: [{ name: "test", app: "github-actions", conclusion: "success" }] }, { ciChange: true });
   try {
     t.sh("gh", ["pr", "create", "--base", "main", "--head", "agent/t", "--title", "Fix", "--body", "b"]);
@@ -140,37 +140,9 @@ test("fake gh: a high change stops with exit 21, and --owner-approved posts the 
     assert.ok(!existsSync(join(t.fake, "merge-calls.log")));
     assert.ok(!existsSync(join(t.fake, "posted-comments.jsonl")));
     const head = t.sh("git", ["rev-parse", "HEAD"]).stdout.trim();
-    const ok = node(t, "land-check.mjs", [...args, "--owner-approved", head]);
-    assert.equal(ok.status, 0, ok.stdout + ok.stderr);
-    assert.match(ok.stdout, /Owner approval: the caller passed --owner-approved\. The approval gate was skipped\. Every other gate ran\./);
-    assert.match(ok.stdout, /MERGED #7 as [0-9a-f]{40}\. .*Owner approval note posted: yes\./);
-    const posted = readFileSync(join(t.fake, "posted-comments.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
-    assert.equal(posted.length, 1);
-    assert.equal(posted[0].body, "Merged on the word of the repo owner in the session. Risk: high, rule builtin:ci-workflow.");
-    assert.equal(posted[0].merged, false, "the note goes up before the merge");
-  } finally {
-    t.rm();
-  }
-});
-
-test("fake gh: --owner-approved skips no other gate, and a note that cannot be posted stops the merge (exit 27)", { timeout: 60000 }, () => {
-  const failing = setup({ checks: [{ name: "test", app: "github-actions", conclusion: "failure" }] }, { ciChange: true });
-  try {
-    failing.sh("gh", ["pr", "create", "--base", "main", "--head", "agent/t", "--title", "Fix", "--body", "b"]);
-    const r = node(failing, "land-check.mjs", ["--pr", "7", "--review", ".artifacts/t/review.md", "--merge", "--owner-approved", failing.sh("git", ["rev-parse", "HEAD"]).stdout.trim()]);
-    assert.equal(r.status, 17, r.stdout + r.stderr);
-    assert.ok(!existsSync(join(failing.fake, "merge-calls.log")));
-    assert.ok(!existsSync(join(failing.fake, "posted-comments.jsonl")));
-  } finally {
-    failing.rm();
-  }
-  const t = setup({ checks: [{ name: "test", app: "github-actions" }], commentFails: true }, { ciChange: true });
-  try {
-    t.sh("gh", ["pr", "create", "--base", "main", "--head", "agent/t", "--title", "Fix", "--body", "b"]);
-    const r = node(t, "land-check.mjs", ["--pr", "7", "--review", ".artifacts/t/review.md", "--merge", "--owner-approved", t.sh("git", ["rev-parse", "HEAD"]).stdout.trim()]);
-    assert.equal(r.status, 27, r.stdout + r.stderr);
-    assert.ok(!existsSync(join(t.fake, "merge-calls.log")), "no merge without the note");
-    assert.ok(!/MERGED/.test(r.stdout));
+    const old = node(t, "land-check.mjs", [...args, "--owner-approved", head]);
+    assert.equal(old.status, 2, "the option is gone");
+    assert.ok(!existsSync(join(t.fake, "merge-calls.log")));
   } finally {
     t.rm();
   }
