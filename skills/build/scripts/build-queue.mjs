@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // build-queue: starts one agent run of `/build` for each ready ticket. A person or a cron job runs it
-// from the repo root. The agent skill `factory` runs it with `--drain`, after the user approved the tickets.
+// from the repo root. The all mode of `build` runs it with `--drain`, after the user approved the tickets.
 //
 // The idea (a ticket label is the queue, a run never waits for a human, every loop has a cap) is from
 // mattpocock/skills skills/in-progress/software-factory/SKILL.md. The code is new. See NOTICE.
