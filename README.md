@@ -14,7 +14,7 @@ flowchart TD
   S -->|"a question"| A["Answer.<br/>No branch, no pull request"]
   S -->|"a code change, or a bug<br/>with unclear behavior"| G
   S -->|"a bug with<br/>clear behavior"| DG["/diagnose<br/>a failing command first"]
-  S -->|"work made by hand"| HR["/peer-review<br/>commit its review file"]
+  S -->|"work made by hand"| HR["/peer-review<br/>local review file"]
   DG -->|"to ship the fix"| HR
   HR -->|"/land"| SH
 
@@ -77,7 +77,7 @@ flowchart TD
 
 Two side entrances join the loop. `/triage` takes a report that another person filed and ends at a ticket for `/build`. `/prototype` answers a design question during a grill. Its code stays on a `prototype/<name>` branch and never merges into `main`. `/build` can take its tested logic into the real code, with tests.
 
-Work that you made by hand, or a fix from `/diagnose`, has no review file. Type `/peer-review` and commit its review file. Then type `/land`.
+Work that you made by hand, or a fix from `/diagnose`, has no review file. Type `/peer-review`. The review file stays local, so do not commit it. Then type `/land`.
 
 After the merge, `/build` names the next command, and `/retro` if the session was hard. `/retro` turns a mistake from the session into a check or a reviewer standard.
 
@@ -98,9 +98,9 @@ You type a typed skill as a command. The agent loads an agent skill when it need
 | `skills/setup` | typed | Finds the tracker (GitHub, GitLab, local files, or another tracker as free text), sets up the triage labels, and writes the files in `docs/agents/` after you confirm. It creates missing labels after you confirm. It also holds `scripts/init.mjs` and `assets/`, the generated copies of the installer, the guard and the templates. |
 | `skills/spec` | typed | Turns this conversation, usually a confirmed grill summary, into one draft spec with the seven sections of Matt Pocock. Before it writes, it asks if the test boundaries match. It lists the gaps that it finds. |
 | `skills/tickets` | typed | Splits one spec into small tickets with acceptance checks and named blockers. Each new ticket gets the `ready-for-agent` state. It has no cap on the number of tickets. |
-| `skills/build` | typed | Builds one ticket on a task branch in the checkout that it gets: test first, then commit, review, fix, prove, ship and report. It commits `review.md` and `ticket.md`. It makes no worktree. It ships through the steps of `land`: it opens the pull request with the evidence and merges through the merge gate. A high risk or a high finding that is not fixed stops for a person. It decides a disputed low or medium finding itself, with a reason. It runs the full test suite once on the machine, and CI runs it again. The user can skip a step, and the report names it. |
+| `skills/build` | typed | Builds one ticket on a task branch in the checkout that it gets: test first, then commit, review, fix, prove, ship and report. It keeps `review.md` and `ticket.md` local and commits neither. It makes no worktree. It ships through the steps of `land`: it opens the pull request with the evidence and merges through the merge gate. A high risk or a high finding that is not fixed stops for a person. It decides a disputed low or medium finding itself, with a reason. It runs the full test suite once on the machine, and CI runs it again. The user can skip a step, and the report names it. |
 | `skills/test-craft` | agent | Picks the kind of test and the test boundary, writes the test first, and plants a bug in each new check. |
-| `skills/peer-review` | agent | Reviews a change with two fresh reviewers, one for repo standards and one for the spec. A follow-up review of fix commits uses one fresh reviewer with both briefs. It writes each finding with a status to `.artifacts/<task>/review.md`. |
+| `skills/peer-review` | agent | Reviews a change with two fresh reviewers, one for repo standards and one for the spec. A follow-up review of fix commits uses one fresh reviewer with both briefs. It writes each finding with a status to `.artifacts/<task>/review.md`. Git ignores that file. Nothing commits it or posts it to the pull request. |
 | `skills/diagnose` | agent | Finds the cause of a failure from a command that fails, then fixes it with a regression test. It writes ranked causes in a notebook before the first change. |
 | `skills/prove` | agent | Gathers proof that a change works and marks each acceptance check pass, fail or untested. For a bug that is already fixed, it copies the old tree with `git archive` to capture the failure. |
 | `skills/code-craft` | agent | Gives the shared terms and rules for the shape of code: module, interface, depth and module boundary. It is a reference and runs no process. |
@@ -186,7 +186,7 @@ These groups go well together. Each line starts with `npx skills@latest add serh
 | Codebase scan | `--skill improve-codebase --skill code-craft --skill grill --skill domain-memory` |
 | Everything, with the `start` router | nothing |
 
-Two skills have a hard need. `land` needs the review file that `peer-review` writes. `triage` needs `docs/agents/tracker.md`, which `/setup` writes. The `setup` skill also holds `init.mjs`, so a group that needs the git guard includes it.
+Two skills have a hard need. `land` needs the local review file that `peer-review` writes. `triage` needs `docs/agents/tracker.md`, which `/setup` writes. The `setup` skill also holds `init.mjs`, so a group that needs the git guard includes it.
 
 These skills need no other skill: `decide`, `domain-memory`, `code-craft`, `test-craft`, `diagnose`, `friction`, `retro`, `grill` and `prototype`.
 
@@ -251,7 +251,7 @@ The git hook, the merge gate and branch protection on the git host are the fence
 - It copies the templates: `AGENTS.md`, `GLOSSARY.md`, the decision record template in `docs/adr/` and the git hook in `.githooks/`.
 - It creates a starter `.stack/check`, a starter `docs/agents/enforcement.md` and `docs/agents/permissions.md`. The last file lists the commands that the stack runs and the files that it writes, for any agent tool.
 - It prints the allow rules for Claude Code. They cover the project path `.agents/skills/` and the Claude link `.claude/skills/`. The installer writes them into no settings file. To run `/build` with no prompt for each command, paste them into `.claude/settings.local.json`.
-- It appends rules to `.gitignore` that keep evidence media out of commits, such as `.artifacts/*/evidence/**/*.png`. It adds only the rules that are missing.
+- It appends the rule `.artifacts/` to `.gitignore`. The review file, the ticket copy and the evidence stay local and never go into a commit. If git already tracks files under `.artifacts/`, the installer deletes none of them. It prints the step `git rm -r --cached .artifacts`, which you run and commit. It adds the rule only when it is missing.
 - It switches on the git hook with `git config core.hooksPath .githooks`. If `core.hooksPath` already has a value, the installer keeps it and prints the command to run by hand. With `core.hooksPath` set, git stops running the hooks in `.git/hooks`. So if `.git/hooks` has a hook that is not a `.sample` file, the installer names it and does not set `core.hooksPath`. To set it anyway, run the installer again with `--replace-git-hooks`. In a linked worktree, the installer does not set `core.hooksPath`, because git shares that setting with the main checkout.
 
 Without `--update`, the installer never overwrites a file. If a file already exists, the installer skips it and says so. If the project already has `.claude/settings.json`, the installer prints what to add by hand.

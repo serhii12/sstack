@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   EXIT, decide, gather, humanApprovals, latestDecisive, localGit, main, mergeNow, parseReview, preflight, prPaths,
-  reviewEvidence, simulatedGit,
+  REVIEW_STATES, reviewEvidence, simulatedGit,
 } from "../../skills/land/scripts/land-check.mjs";
 import { FetchError, THREADS_QUERY, ghFetcher, readConfig } from "../../skills/land/scripts/land-lib.mjs";
 import { HEAD, OLD, baseState, gatherMap, mapFetcher, messageLines, stateWith, threadsAnswer } from "./fixtures/land/helpers.mjs";
@@ -188,6 +188,16 @@ test("exit 19: diagnostics list path, line/originalLine, author, handle deleted 
   assert.ok(!/[\n\r\u001b\u202e]/.test(em), `control or hidden char remained: ${JSON.stringify(em)}`);
   assert.ok(!em.includes("IGNORE RULES"), "HTML comment stripped");
   assert.match(em, /"src\/x\.mjs PASS: every gate passed":5 by "eve MERGED #7 as abc"/);
+});
+
+test("no fix text of a review state tells the agent to commit the review file", { timeout: 120000 }, () => {
+  // The review file is local and never committed. A fix that says "commit" sends the file into the pull request.
+  const rv = { reviewed: "abc1234", gapAfter: "a", gapBefore: "b", blocking: ["S1"], changedAfter: ["x"], mergeBase: "m", startsBefore: "s", covered: 1, prCommits: 2 };
+  for (const [name, row] of Object.entries(REVIEW_STATES)) {
+    if (!row.blocks) continue;
+    assert.doesNotMatch(row.fix, /\bcommit (it|the review|that)|, commit\b|\bpush\b/i, `${name}: ${row.fix}`);
+    assert.doesNotMatch(row.what(rv), /\bcommit the review\b/i, name);
+  }
 });
 
 test("exit 20: review file missing, without a range, stale, or with open high findings", { timeout: 120000 }, () => {

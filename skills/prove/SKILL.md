@@ -14,7 +14,7 @@ description: Gathers proof that a change works and marks each acceptance check p
 - If a person can see the result of a check, a `pass` needs a screenshot or a video. If you cannot capture one, mark the check `untested` and give the reason. No fence yet
 - Give every check an entry. Name a file for each `pass` and `fail`. Give a reason for each `untested`. Held by: skills/prove/scripts/evidence-check.mjs
 - Never upload evidence to a host outside the repo. No fence yet
-- Evidence files stay in `.artifacts/<task>/evidence/`. Never commit them to the ticket branch. The installer adds `.gitignore` rules for the media types. Held by: scripts/install.mjs (media files only)
+- Evidence files stay in `.artifacts/<task>/evidence/`. Never commit them to the ticket branch. The installer adds the `.gitignore` rule `.artifacts/`. Held by: scripts/install.mjs
 - Everyone who can read the repo can see the evidence. So use test data. If a check needs real client data on the screen, such as names, emails or tokens, mark it `untested`. No fence yet
 - Never edit an evidence file after you index it. Held by: skills/prove/scripts/evidence-check.mjs
 - Add no dependency to the project. No fence yet

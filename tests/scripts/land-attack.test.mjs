@@ -200,7 +200,7 @@ test("risk: a task branch adding files under prototypes/ is also refused with ex
 // The default config (no .stack/risk.json on the default branch). A project can change these levels.
 const dflt = (filename, extra = {}) => one(filename, extra, null);
 expectExit("default config: a new .stack/risk.json where the default branch has none", dflt(".stack/risk.json", { status: "added" }), 21);
-expectExit("default config: the tracker file that agents read for commands", dflt("docs/agents/tracker.md"), 21);
+expectLevel("default config: a file under docs/agents is low and merges with no person", dflt("docs/agents/tracker.md"), "low", 0);
 expectExit("default config: an agent instruction file in a docs folder", dflt("docs/CLAUDE.md"), 21);
 expectExit("default config: an agent instruction file with odd case", dflt("Agents.MD"), 21);
 expectExit("default config: a manifest in a docs folder", dflt("docs/package.json"), 21);
@@ -766,11 +766,12 @@ test("rules: the fences are high with a config that makes every path low", { tim
     assert.ok(builtinRule(p), p);
   }
   // These moved to the default config. A project config can lower them.
-  for (const p of ["AGENTS.md", "package.json", ".gitmodules", ".github/dependabot.yml", "docs/agents/tracker.md", ".cursor/rules.md"]) {
+  for (const p of ["AGENTS.md", "package.json", ".gitmodules", ".github/dependabot.yml", ".cursor/rules.md"]) {
     assert.equal(builtinRule(p), null, p);
     assert.equal(levelOf(p, cfg).level, "low", p);
     assert.equal(levelOf(p, readConfig(null).config).level, "high", p);
   }
+  assert.equal(builtinRule("docs/agents/tracker.md"), null);
 });
 
 test("rules: cleanText removes line and paragraph separators", { timeout: 120000 }, () => {
@@ -1110,6 +1111,9 @@ test("preflight: an evidence branch is refused, and evidence files that git does
     assert.equal(preflight(dir).code, 0, "evidence that git does not track stays local");
     writeFileSync(join(dir, ".artifacts/t/evidence/capture.mjs"), "x");
     assert.equal(preflight(dir).code, 0, "the capture script of prove sits in evidence/ (references/CAPTURE.md)");
+    writeFileSync(join(dir, ".artifacts/t/review.md"), "No findings.\n");
+    writeFileSync(join(dir, ".artifacts/t/ticket.md"), "x\n");
+    assert.equal(preflight(dir).code, 0, "the review file and the ticket copy stay local, also in a project whose .gitignore lacks .artifacts/");
     writeFileSync(join(dir, ".artifacts/t/notes.txt"), "x");
     assert.equal(preflight(dir).code, 33, "another file that git does not track is a change");
     rmSync(join(dir, ".artifacts/t/notes.txt"));

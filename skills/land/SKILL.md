@@ -43,10 +43,10 @@ If the exit code is 0, go on. If it is 30 to 34, stop and print the message. Exi
 
 1. Find the task name. It is the branch name after its last `/`. Examples: `user-auth-0816a` from `agent/user-auth-0816a`, and `worktree-user-auth` from `worktree-user-auth`.
 2. Read the ticket. Use the text after `/land`, or the ticket that the build report names. `docs/agents/tracker.md` says where the tracker is. If that file is missing, read an issue with `gh issue view <n>`.
-3. Find the review file `.artifacts/<task>/review.md`. If it does not exist, stop. Tell the user that the review did not run. The user can type `/peer-review` and commit its review file, or type `/build` again for a ticket. If `peer-review` is missing, tell the user to install it. Never write the review file yourself.
+3. Find the review file `.artifacts/<task>/review.md`. If it does not exist, stop. Tell the user that the review did not run. The user can type `/peer-review`, or type `/build` again for a ticket. The review file is local and is never committed. If `peer-review` is missing, tell the user to install it. Never write the review file yourself.
 4. Print the evidence table: `node ../prove/scripts/evidence-check.mjs report <task>`. If `prove` is missing or the command fails, mark every Acceptance check `untested`.
 5. A check with the result `fail` stops the merge (exit 28). A check with the result `untested` does not. List each one in the body and the report. Held by: skills/land/scripts/land-check.mjs
-6. Never commit evidence images or video to the task branch. The gate refuses media in the pull request. Text files under `.artifacts/` can be in it. Held by: skills/land/scripts/land-check.mjs
+6. Never commit evidence images or video to the task branch. The gate refuses media in the pull request. `.artifacts/` is local, so the pull request holds none of it. Held by: skills/land/scripts/land-check.mjs
 7. Never upload evidence to a host outside the repo. No fence yet
 
 ## 3. Push the branch and the evidence
@@ -115,7 +115,7 @@ node scripts/land-check.mjs --pr <n> --review .artifacts/<task>/review.md --bran
 
 - Exit 0: GitHub shows the merge. The script deleted the head branch. Close the ticket as below. Go to step 9.
 - Exit 12: the branch has conflicts with the default branch, or is behind it. Run `git fetch origin` and `git merge origin/<default branch>`. Resolve each conflict. Run the tests. Commit. Check `gh pr view <n> --json autoMergeRequest`. If auto-merge is on, stop and report. If off, push with a plain `git push` and go to step 6. A clean merge needs no new review. The check compares the merge tree with the head tree. If you resolved a conflict, step 8 then exits 20.
-- Exit 20: if the review is stale or has a gap, load `peer-review` once, as a follow-up for the new commits. If the review does not cover every commit, or starts before the merge base, load `peer-review` with the default branch as the base. Let it write a new review file. Commit the review file. Check `gh pr view <n> --json autoMergeRequest`. If auto-merge is on, stop and report. If off, push and go to step 6. If the review has open findings, stop and list them. The user decides on each one. If `peer-review` is missing, stop and tell the user to install it.
+- Exit 20: if the review is stale or has a gap, load `peer-review` once, as a follow-up for the new commits. If the review does not cover every commit, or starts before the merge base, load `peer-review` with the default branch as the base. Let it write a new review file. Do not commit it. Run the merge check of step 8 again. If the review has open findings, stop and list them. The user decides on each one. If `peer-review` is missing, stop and tell the user to install it.
 - Exit 21: the risk is high and no person approved. Do the hand-off below.
 - Any other exit: do what its row in [REFERENCE.md](references/REFERENCE.md) says. If the row says stop, report the message. That file lists every exit code and every state.
 

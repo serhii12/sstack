@@ -14,7 +14,7 @@ In the States column, a word in backticks is stored in a file, a label or a line
 - Base ref: the ref of the default branch on `origin`. The scripts take the first of these refs that resolves to a commit: the target of `origin/HEAD`, `origin/main`, `origin/master`. `review-range.mjs` then also tries the local `main` and `master`.
 - Built: a local ticket with `Status: closed` and a `Built on branch` line, whose commit is not in the base ref and that has no `Merged` line.
 - Merged: GitHub shows the merge. For a local ticket, its built commit is in the base ref, or it has a line that starts with `Merged`.
-- Fresh: the review ranges make one chain from the merge base of the pull request to the head. After the last reviewed commit, only text files under `.artifacts/` changed.
+- Fresh: the review ranges make one chain from the merge base of the pull request to the head. After the last reviewed commit, no file outside `.artifacts/` changed.
 
 ## Task stage
 
@@ -55,9 +55,9 @@ A `ready-for-agent` issue of `/triage` enters at in work. A hand-made change goe
 | --- | --- | --- | --- | --- | --- |
 | Ticket status | `open`, `closed` | The `Status:` line of a local ticket, or the state of the issue | `/tickets` writes `open`. `/build` and `land-check.mjs close-ticket` write `closed`. The host closes an issue at the merge. | `build/scripts/ticket-ready.mjs`, with the words of `REPORT_STATUSES` in `triage/scripts/triage-check.mjs` | Tracker: yes. `.scratch/`: one machine. |
 | Ticket | blocked, ready, in work, built, merged | Worked out from the `Status:`, `Built on branch` and `Merged` lines, the branches and the base ref | The moves of the status, the branch and the merge | `build/scripts/ticket-ready.mjs`, `build/scripts/ticket-in-work.mjs` | As the status and the pushed branch do |
-| Review finding | `open`, `fixed`, `won't fix: <reason>` | `.artifacts/<task>/review.md`, committed on the task branch | The agent fixes. The agent can set `won't fix` on a `low` or `medium` finding. Only the user can set it on a `high` finding. | `FINDING_STATES` in `land/scripts/land-check.mjs` | Yes, in git |
-| Finding severity | `high`, `medium`, `low` | The `Severity:` line of each finding | The reviewer | `SEVERITIES` in `land/scripts/land-check.mjs` | Yes, in git |
-| Review mode | `parallel subagents`, `same context (weaker)` | The `Mode:` line of the review file | The agent | No script. The pull request body shows it. | Yes, in git |
+| Review finding | `open`, `fixed`, `won't fix: <reason>` | `.artifacts/<task>/review.md`, local and never committed | The agent fixes. The agent can set `won't fix` on a `low` or `medium` finding. Only the user can set it on a `high` finding. | `FINDING_STATES` in `land/scripts/land-check.mjs` | On disk only |
+| Finding severity | `high`, `medium`, `low` | The `Severity:` line of each finding | The reviewer | `SEVERITIES` in `land/scripts/land-check.mjs` | On disk only |
+| Review mode | `parallel subagents`, `same context (weaker)` | The `Mode:` line of the review file | The agent | No script. The pull request body shows it. | On disk only |
 | Review file at the head | `fresh`, `missing`, `too-large`, `no-range`, `gap`, `no-result`, `unknown-commit`, `not-ancestor`, `stale`, `partial`, `open-findings`, `unknown` | Not stored. The gate works it out on each run. | A script | `REVIEW_STATES` in `land/scripts/land-check.mjs` | Not stored |
 | Acceptance check | `pass`, `fail`, `untested` | `.artifacts/<task>/evidence/index.json`. It is never committed. | The agent. A visual `pass` needs the verdict `matches` of the image reviewer. | `STATUSES` in `prove/scripts/evidence-check.mjs` | No. One machine. The pull request body shows the results. |
 | Image verdict | `matches`, `does-not-match`, `cannot-tell` | The evidence index and the saved reply | A fresh reviewer | `VERDICTS` in `prove/scripts/evidence-check.mjs` | No. One machine. |

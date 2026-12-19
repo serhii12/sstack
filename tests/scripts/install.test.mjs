@@ -810,7 +810,7 @@ function realRepo() {
   return t;
 }
 
-test("gitignore: a repo with no .gitignore gets one with the header and every media rule", () => {
+test("gitignore: a repo with no .gitignore gets one with the header and the .artifacts/ rule", () => {
   withDirs((source, target) => {
     install({ source, target, log: quiet });
     const text = readFileSync(join(target, ".gitignore"), "utf8");
@@ -915,7 +915,7 @@ test("gitignore: --dry-run writes no .gitignore", () => {
   });
 });
 
-test("gitignore: in a real repo, git ignores evidence media and keeps the review file, the index and the text output", () => {
+test("gitignore: in a real repo, git ignores the whole .artifacts/ folder, review file included", () => {
   const source = makeSource();
   const target = realRepo();
   try {
@@ -923,21 +923,62 @@ test("gitignore: in a real repo, git ignores evidence media and keeps the review
     const files = [
       ".artifacts/t/evidence/screenshots/after-375x812-light.png",
       ".artifacts/t/evidence/video/flow.webm",
-      ".artifacts/t/evidence/a.jpg",
-      ".artifacts/t/evidence/b.mp4",
       ".artifacts/t/review.md",
+      ".artifacts/t/ticket.md",
       ".artifacts/t/evidence/index.json",
       ".artifacts/t/evidence/output/test.txt",
-      "docs/logo.png",
     ];
     for (const f of files) write(target, f, "x\n");
+    write(target, "docs/logo.png", "x\n");
     const ignored = (f) => gitOut(target, "check-ignore", "-q", "--no-index", f).status === 0;
-    for (const f of files.slice(0, 4)) assert.ok(ignored(f), `${f} must be ignored`);
-    for (const f of files.slice(4)) assert.ok(!ignored(f), `${f} must stay visible to git`);
+    for (const f of files) assert.ok(ignored(f), `${f} must be ignored`);
+    assert.ok(!ignored("docs/logo.png"), "files outside .artifacts/ stay visible to git");
     const status = gitOut(target, "status", "--porcelain", "--untracked-files=all").out;
-    assert.doesNotMatch(status, /evidence\/.*\.(png|webm|jpg|mp4)$/m);
+    assert.doesNotMatch(status, /\.artifacts/);
     assert.match(status, /docs\/logo\.png/);
-    assert.match(status, /\.artifacts\/t\/review\.md/);
+  } finally {
+    rmSync(source, { recursive: true, force: true });
+    rmSync(target, { recursive: true, force: true });
+  }
+});
+
+test("gitignore: a .gitignore from an older install, with only the media rules, gets the .artifacts/ rule", () => {
+  withDirs((source, target) => {
+    const old = ["# sstack: evidence media", ".artifacts/*/evidence/**/*.png", ".artifacts/*/evidence/**/*.mp4"].join("\n") + "\n";
+    write(target, ".gitignore", old);
+    assert.equal(install({ source, target, log: quiet }).gitignore, "added");
+    const text = readFileSync(join(target, ".gitignore"), "utf8");
+    assert.ok(text.startsWith(old), "old lines stay");
+    assert.ok(text.split("\n").includes(".artifacts/"));
+    assert.equal(install({ source, target, log: quiet }).gitignore, "already");
+  });
+});
+
+test("gitignore: files that git already tracks under .artifacts/ stay, and the output names the git rm step", () => {
+  const source = makeSource();
+  const target = realRepo();
+  try {
+    write(target, ".artifacts/t/review.md", "old review\n");
+    gitOut(target, "add", ".artifacts/t/review.md");
+    gitOut(target, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "x");
+    const out = [];
+    install({ source, target, log: (l) => out.push(l) });
+    assert.equal(readFileSync(join(target, ".artifacts/t/review.md"), "utf8"), "old review\n");
+    assert.equal(gitOut(target, "ls-files", ".artifacts").out.trim(), ".artifacts/t/review.md");
+    assert.ok(out.some((l) => l.includes("git rm -r --cached .artifacts")), out.join("\n"));
+  } finally {
+    rmSync(source, { recursive: true, force: true });
+    rmSync(target, { recursive: true, force: true });
+  }
+});
+
+test("gitignore: a repo that tracks nothing under .artifacts/ gets no git rm step", () => {
+  const source = makeSource();
+  const target = realRepo();
+  try {
+    const out = [];
+    install({ source, target, log: (l) => out.push(l) });
+    assert.ok(!out.some((l) => l.includes("git rm")), out.join("\n"));
   } finally {
     rmSync(source, { recursive: true, force: true });
     rmSync(target, { recursive: true, force: true });
