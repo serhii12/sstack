@@ -7,7 +7,7 @@ disable-model-invocation: true
 
 # Setup
 
-`setup` is a **typed workflow**. It runs only when the user types `/setup`. It finds out where this repo tracks work, asks the user to confirm, and writes `docs/agents/tracker.md`. That file is the **tracker mapping**. For each action that the other skills take, it gives the command or file edit to use. The actions are create an issue, add a label, link a blocker and close an issue. When the user types `/spec` or `/tickets`, those commands read the file. If the `triage` skill is installed, `setup` also writes `docs/agents/triage-labels.md`, the **label mapping**.
+`setup` is a **typed workflow**. It runs only when the user types `/setup`. The command `init` already does the common path: the tracker doc, the label doc, the checks and a commit. Use `/setup` for a re-run: to switch trackers, for another tracker, for GitLab details or for renamed labels. It finds out where this repo tracks work, asks the user to confirm, and writes `docs/agents/tracker.md`. That file is the **tracker mapping**. For each action that the other skills take, it gives the command or file edit to use. The actions are create an issue, add a label, link a blocker and close an issue. When the user types `/spec` or `/tickets`, those commands read the file. If the `triage` skill is installed, `setup` also writes `docs/agents/triage-labels.md`, the **label mapping**.
 
 ## Important
 
@@ -41,10 +41,10 @@ The user can also ask for the git hooks or the risk settings. Do the tracker and
 ## Steps
 
 1. **Look before you ask.** Read what exists. Do not assume. Run each check as its own command, so that a denied check hides no other check.
-   - The project files: `AGENTS.md` with the section `## Standing rules`, and `.githooks/prepare-commit-msg`. In Claude Code, also `.claude/hooks/guard-git.mjs`. In Codex, also `.codex/hooks/guard-git.mjs`. If one is missing, stop. Give the user the command `node <path of this skill folder>/scripts/init.mjs`, with the real path filled in. The user runs it from the repo root. Then the user types `/setup` again. Say why the user runs it: it writes the git guard and the git hook, and the agent must not control them. Do not run it yourself. No fence yet
+   - The project files: `AGENTS.md` with the section `## Standing rules`, and `.githooks/prepare-commit-msg`. In Claude Code, also `.claude/hooks/guard-git.mjs`. In Codex, also `.codex/hooks/guard-git.mjs`. If one is missing, stop. Tell the user to run `npx github:serhii12/sstack init` from the repo root, or `node <path of this skill folder>/scripts/init.mjs init` with the real path filled in. Then the user types `/setup` again. Say why the user runs it: it writes the git guard and the git hook, and the agent must not control them. Never run `init` yourself. Only `doctor` is allowed for the agent. Held by: hooks/git-policy.mjs
    - `git remote -v`: does a remote point at `github.com`, at `gitlab.com`, or at a host with "gitlab" in its name? If the command is denied, read the `[remote` sections of `.git/config`.
    - `gh --version` and `glab --version`: which tool is installed, and which version?
-   - `docs/agents/tracker.md` and `docs/agents/triage-labels.md`: if they exist, read them.
+   - `docs/agents/tracker.md` and `docs/agents/triage-labels.md`: if they exist, read them. If the tracker doc exists and the user did not ask to change it, say in one line that `init` already did the setup. Offer "check my setup". If the user accepts or asked for it, run `node <path of this skill folder>/scripts/init.mjs doctor`. It reads files and changes none. Report each line as you see it. Do not run the tracker steps. No fence yet
    - `.scratch/`: if it exists, local files can already be in use.
    - `../triage/`, the folder beside this skill: if it exists, the triage skill is installed, and step 5 runs.
    - If a check is denied or fails, say so in one line and do the next check. Do not ask the user about it. Step 4 checks the tool later.

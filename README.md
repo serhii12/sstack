@@ -95,7 +95,7 @@ You type a typed skill as a command. The agent loads an agent skill when it need
 | `skills/grill` | agent | Interviews you about a plan until every open decision is settled. Each question has a recommended answer. |
 | `skills/domain-memory` | agent | Keeps the project glossary and decision records current during a grill or a design talk. |
 | `skills/decide` | agent | Lists options with effort and undo cost, recommends one, then waits for you to choose. |
-| `skills/setup` | typed | Finds the tracker (GitHub, GitLab, local files, or another tracker as free text), sets up the triage labels, and writes the files in `docs/agents/` after you confirm. It creates missing labels after you confirm. It also holds `scripts/init.mjs` and `assets/`, the generated copies of the installer, the guard and the templates. |
+| `skills/setup` | typed | `init` already does the common path. `/setup` stays for re-runs and can check the setup with `doctor`. Finds the tracker (GitHub, GitLab, local files, or another tracker as free text), sets up the triage labels, and writes the files in `docs/agents/` after you confirm. It creates missing labels after you confirm. It also holds `scripts/init.mjs` and `assets/`, the generated copies of the installer, the guard and the templates. |
 | `skills/spec` | typed | Turns this conversation, usually a confirmed grill summary, into one draft spec with the seven sections of Matt Pocock. Before it writes, it asks if the test boundaries match. It lists the gaps that it finds. |
 | `skills/tickets` | typed | Splits one spec into small tickets with acceptance checks and named blockers. Each new ticket gets the `ready-for-agent` state. It has no cap on the number of tickets. |
 | `skills/build` | typed | Builds one ticket on a task branch in the checkout that it gets: test first, then commit, review, fix, prove, ship and report. It keeps `review.md` and `ticket.md` local and commits neither. It makes no worktree. It ships through the steps of `land`: it opens the pull request with the evidence and merges through the merge gate. A high risk or a high finding that is not fixed stops for a person. It decides a disputed low or medium finding itself, with a reason. It runs the full test suite once on the machine, and CI runs it again. The user can skip a step, and the report names it. |
@@ -113,8 +113,9 @@ You type a typed skill as a command. The agent loads an agent skill when it need
 | `hooks/guard-git.mjs`, `hooks/git-policy.mjs` | hook | The git guard. It blocks git commands that skip checks, force pushes, deletes of `main` or `master` on the remote, and writes to guard files. It is the hook adapter for Claude Code and Codex. |
 | `templates/githooks/prepare-commit-msg` | git hook | Runs `.stack/check` before every commit, also when `git commit -n` skips the other hooks. |
 | `templates/` | template | The files that the installer copies: `AGENTS.md`, `GLOSSARY.md`, the decision record template, the Claude Code settings, the Codex hook file and the git hook. `templates/github/agent-build.yml` is opt-in: a person copies it to `.github/workflows/`. |
-| `scripts/install.mjs` | script | Copies the stack into a project repo for Claude Code, Codex, both or none. With `--update`, it replaces the files of the stack that changed. For Claude Code, it prints the permission list. It writes no allow rule into a settings file. |
-| `scripts/gen-assets.mjs` | script | Copies `hooks/`, `templates/` and `scripts/install.mjs` into the `setup` skill, so the skills CLI carries them. Run `bun run gen:assets` after you change one of them. Never edit a copy. |
+| `scripts/install.mjs` | script | Copies the stack into a project repo for Claude Code, Codex, both or none. `init` also asks the setup questions (see `scripts/wizard-lib.mjs`), and `init --yes` takes every recommended answer. `doctor` checks an installed repo and changes nothing. With `--update`, it replaces the files of the stack that changed. For Claude Code, it prints the permission list. It writes no allow rule into a settings file. |
+| `scripts/wizard-lib.mjs` | script | The questions of `init` (tracker, labels, fast checks, commit, push, branch protection) and the checks of `doctor`. `install.mjs` imports it. |
+| `scripts/gen-assets.mjs` | script | Copies `hooks/`, `templates/`, `scripts/install.mjs` and `scripts/wizard-lib.mjs` into the `setup` skill, so the skills CLI carries them. Run `bun run gen:assets` after you change one of them. Never edit a copy. |
 | `scripts/skill-lint.mjs` | lint | Checks every skill: frontmatter, links, `Held by:` targets, the router list in `start`, and the generated Codex file. It also checks the links and `Held by:` targets of the reference files, in subfolders too. |
 | `scripts/openai-yaml.mjs` | script | Writes `skills/<name>/agents/openai.yaml` for Codex from the frontmatter of each skill. Run `bun run gen:codex` after you change a frontmatter. |
 | `scripts/style-lint.mjs` | lint | Checks the writing rules: STE rules, American spelling and the house rules against slop. Each finding says if it is an STE rule or a house rule. |
@@ -156,18 +157,59 @@ Two routes give the same tree in the project:
 AGENTS.md, GLOSSARY.md, docs/adr/, docs/agents/, .githooks/, .stack/check, .gitignore rules   every agent tool
 ```
 
-Run these two commands in the project repo:
+Run this command in the project repo:
+
+```
+npx github:serhii12/sstack init
+```
+
+A person runs it once in each repo. It installs the stack, with the skills, and needs no skills CLI. Then it asks a few questions. Each question shows a recommended answer, and Enter accepts it:
+
+- The tracker: GitHub, GitLab, local files or another. The recommended answer comes from the `origin` URL.
+- The triage labels: the default names. Creating them on the git host needs a typed `y`.
+- The fast checks: it detects them from `package.json`, a `Makefile`, `pyproject.toml` or `go.mod`. It writes `.stack/check` and the `Project:` and check lines of `AGENTS.md`.
+- A commit of the setup files on the branch `sstack/setup`. The default is yes.
+- A push of that branch. It needs a typed `y`. The default is no.
+- Branch protection. It prints the exact `gh api` command and runs it only after a typed `y`.
+
+Then do these steps:
+
+1. Paste the allow rules that `init` prints into `.claude/settings.local.json`. The installer never writes them.
+2. Merge the branch `sstack/setup` into the default branch. If you did not push it, push it first.
+3. Type `/start`.
+
+`--yes` takes every recommended answer. It never pushes, never creates labels and never changes branch protection. A run with no terminal acts like `--yes`. `--dry-run` asks nothing and writes nothing. A second run in an installed repo acts like `--update` and keeps the files that you already answered. At the end, `init` runs `doctor`.
+
+An agent must not run `init`, because it writes the git guard and the git hook. The git guard blocks that run.
+
+### The skills CLI route
+
+This route gives the same result. Run these two commands in the project repo:
 
 ```
 npx skills@latest add serhii12/sstack
-node .agents/skills/setup/scripts/init.mjs
+node .agents/skills/setup/scripts/init.mjs init
 ```
 
 The first command uses the skills CLI (skills.sh). It copies each skill folder whole to `.agents/skills/<name>/`, with its scripts. For Claude Code, it makes `.claude/skills/<name>` a symlink to `../../.agents/skills/<name>`. Codex, Cursor and most other agent tools read `.agents/skills/` directly. The command also writes `skills-lock.json`. It copies nothing outside the skill folders. To pick the agent tools, add `-a <agent>`. To see the skills and install nothing, add `--list`.
 
-If you pick only Claude Code, the skills CLI makes no `.agents/` folder. It puts the real folders in `.claude/skills/`. Then the second command is `node .claude/skills/setup/scripts/init.mjs`.
+If you pick only Claude Code, the skills CLI makes no `.agents/` folder. It puts the real folders in `.claude/skills/`. Then the second command is `node .claude/skills/setup/scripts/init.mjs init`.
 
-A person runs the second command once in each repo. Do not let the agent run it, because it writes the git guard and the git hook. It writes the project files that "What the installer writes" lists. It copies no skill. Its target is the repo that holds it. It takes the same options as `scripts/install.mjs`, such as `--dry-run` and `--tool`.
+The second command copies no skill. Its target is the repo that holds it. It takes the same options as `scripts/install.mjs`, such as `--dry-run`, `--yes` and `--tool`.
+
+### Check the setup
+
+Run `npx github:serhii12/sstack doctor`, or `node .agents/skills/setup/scripts/init.mjs doctor`. It reads files and changes none. It prints one PASS, FAIL, WARN or INFO line per check and exits with 1 on any FAIL. It checks that:
+
+- the git guard blocks `git commit -n` and a force push to `main`.
+- `core.hooksPath` is `.githooks` and `prepare-commit-msg` is executable.
+- `.stack/check` exists, differs from the placeholder, and runs.
+- `docs/agents/tracker.md` exists.
+- the stack files are on the default branch of `origin` (WARN).
+- `gh` is logged in, if the tracker is GitHub (WARN).
+- Codex needs a trust step (INFO).
+
+An agent can run `doctor`. The git guard blocks every other run of the installer, `init` too. To ask an agent for it, type `/setup check my setup`.
 
 ## Install one skill or a group
 
@@ -206,9 +248,9 @@ node scripts/install.mjs --dry-run /path/to/project
 node scripts/install.mjs /path/to/project
 ```
 
-This route also copies the skills to `.agents/skills/`. `npx github:serhii12/sstack /path/to/project` runs the same file with no clone.
+This route also copies the skills to `.agents/skills/`. To run the questions of `init` from the clone, use `node scripts/install.mjs init /path/to/project`. `npx github:serhii12/sstack init /path/to/project` runs the same file with no clone. Without `init`, `install.mjs` only installs the files and prints the next steps below.
 
-The options are `[--tool claude|codex|both|none] [--dry-run] [--update] [--replace-git-hooks] <target-repo>`. `--tool` picks the agent tool. The default is `claude`. Use `none` for an agent tool that has no guard adapter. `--dry-run` prints each step and writes nothing.
+The options are `[init|doctor] [--yes] [--tool claude|codex|both|none] [--dry-run] [--update] [--replace-git-hooks] <target-repo>`. `--tool` picks the agent tool. The default is `claude`. Use `none` for an agent tool that has no guard adapter. `--dry-run` prints each step and writes nothing.
 
 ## Update
 
@@ -216,7 +258,7 @@ With the skills CLI, update the skills, then the stack's own files:
 
 ```
 npx skills@latest update
-node .agents/skills/setup/scripts/init.mjs --update
+node .agents/skills/setup/scripts/init.mjs init
 ```
 
 From a clone, run `git pull` in the clone, then `node scripts/install.mjs --update /path/to/project`.
@@ -242,7 +284,7 @@ The git hook, the merge gate and branch protection on the git host are the fence
 
 ## What the installer writes
 
-`init.mjs` and `scripts/install.mjs` do these steps. Only `scripts/install.mjs` does the first step.
+`init.mjs` and `scripts/install.mjs` do these steps. Only `scripts/install.mjs` does the first step. With `init`, the installer also asks the questions. It writes the `Project:` line, `.stack/check`, `docs/agents/tracker.md` and the label doc, and it commits them on `sstack/setup`. The next steps below are for a plain `install.mjs <dir>` run.
 
 - It copies the skills to `.agents/skills/`. For Claude Code, it makes each `.claude/skills/<name>` a relative symlink to `../../.agents/skills/<name>`.
 - For Claude Code, it copies the git guard to `.claude/hooks/` and creates `CLAUDE.md` as a symlink to `AGENTS.md`. `.claude/settings.json` gets the hook entry, the deny rules for the guard files and four git variables. With them, git does not wait for an editor or for its own login prompt.
@@ -279,7 +321,7 @@ bun run lint:style
 
 `npm run test:node` runs the same tests on Node. `bun run lint:style` is not part of `bun run test`. CI runs it in both jobs, after the tests and `lint:skills`.
 
-`bun run gen:codex` writes the Codex file of each skill when that file is missing or old. `bun run gen:assets` writes the copies in the `setup` skill when they differ from `hooks/`, `templates/` or `scripts/install.mjs`. `bun run eval -- --dry-run` lists the evals and the budget cap, and starts no agent.
+`bun run gen:codex` writes the Codex file of each skill when that file is missing or old. `bun run gen:assets` writes the copies in the `setup` skill when they differ from `hooks/`, `templates/`, `scripts/install.mjs` or `scripts/wizard-lib.mjs`. `bun run eval -- --dry-run` lists the evals and the budget cap, and starts no agent.
 
 ## Status
 
