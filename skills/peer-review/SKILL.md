@@ -72,6 +72,7 @@ Write the review file in the task folder. If there are no findings, keep the fil
 Range: <base ref> (merge base <sha>) to <head sha>, plus the working tree
 Mode: parallel subagents | same context (weaker)
 Spec: <path> | no spec available
+Allowed: <file:line> <reason>
 
 ## Standards
 ### S1
@@ -90,6 +91,9 @@ Number the findings `S1`, `S2` for Standards and `P1`, `P2` for Spec (P for sPec
 
 Give every finding one `Severity:` value, `high`, `medium` or `low`. Write every finding, and do not filter by severity.
 
+Write one `Allowed: <file:line> <reason>` line in the header for each hit of the `land-cheats` script of the land skill (`node ../land/scripts/land-cheats.mjs --base <base>`) that the Standards reviewer found justified. Omit the line if there is no justified hit. A line with no reason does not count. A hit with no `Allowed:` line blocks the merge gate with exit 23. The build report line `Tests: none because <reason>` means the diff has source and no test file. The reviewer reads that reason.
+Held by: skills/land/scripts/land-check.mjs
+
 Run `node scripts/review-lint.mjs "$(node scripts/artifacts-dir.mjs <task>)/review.md"` to check headings, ranges, statuses, severities and cited file paths.
 Held by: skills/peer-review/scripts/review-lint.mjs
 
@@ -98,3 +102,6 @@ Held by: skills/peer-review/scripts/review-lint.mjs
 
 Do not run the review again and again until it is clean. After the fixes, the caller runs one follow-up review of the fix commits. A follow-up starts one fresh subagent with both briefs, and it writes both blocks. If the user asks for more reviews, run them.
 No fence yet
+
+If no file changed after the reviewed commit, skip the follow-up review. Example: you only set a `low` finding to `won't fix: <reason>` in the review file. A fix that changes any file leaves the head uncovered. The merge gate then reports `stale`, even when the fix is small or fixes only `low` findings. The gate cannot check that a fix touched only the lines in `Where:`. So run the follow-up for every code fix. Its range is only the fix commits, so it stays small.
+Held by: skills/land/scripts/land-check.mjs

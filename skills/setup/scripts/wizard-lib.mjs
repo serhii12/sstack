@@ -170,6 +170,8 @@ export function checkScript(commands, source) {
 # The git hook runs this file before every commit. Keep it fast: lint, format and typecheck.
 # Run the tests in CI, not here.
 # The agent cannot edit this file.
+# To refuse a staged file over a size cap, set a number and remove the leading #:
+# node .agents/skills/setup/scripts/staged-size.mjs --max-tokens 2000
 set -e
 ${commands.join("\n")}
 `;

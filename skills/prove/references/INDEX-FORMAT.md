@@ -71,6 +71,7 @@ An entry:
 - `check`: the text of the acceptance check, word for word. White space does not matter. The checkbox does not count.
 - `status`: `pass`, `fail` or `untested`.
 - `reason`: required for `untested` and `fail`. One line.
+- `negative`: optional. One line that names a failing input and what refused it, for example `empty email: the form test failed with exit 1`. Leave it out when the check has no negative proof.
 - `evidence`: a list of files. Required and not empty for `pass` and `fail`.
 - `review`: required for a visual `pass`. A check is visual when any file is an image or video, or when `"visual": true`.
 - `viewport_waiver`: a reason that lets a visual `pass` go without both widths, for example `terminal output`.

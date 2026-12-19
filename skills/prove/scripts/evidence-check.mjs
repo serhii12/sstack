@@ -8,6 +8,7 @@
 //   - The shape of the index (schema 1).
 //   - Every acceptance check of the ticket has exactly one entry. No entry is unknown.
 //   - Every entry is `pass`, `fail` or `untested`. `untested` has a reason.
+//   - An optional `negative` is one non-empty line: the failing input and what refused it.
 //   - `pass` and `fail` name at least one evidence file.
 //   - The evidence folder and the index are inside the git dir. A link that leaves it fails.
 //   - Every named file exists inside the evidence folder (no `..`, no absolute path, no
@@ -505,6 +506,9 @@ export function check({ repo, task, ticket, strictHead = false, requireFresh = f
     }
     if (e.status === "fail" && !isText(e.reason)) {
       add(ep, "reason", "status fail but there is no `reason`", "say in one line what you saw that does not meet the check.");
+    }
+    if (e.negative !== undefined && (!isText(e.negative) || /[\r\n]/.test(e.negative))) {
+      add(ep, "negative", "`negative` must be one non-empty line of text", "name the failing input and what refused it, for example `empty email: the form test failed with exit 1`, or leave `negative` out.");
     }
     if (typeof e.reason === "string" && /[\r\n]/.test(e.reason)) {
       add(ep, "reason", "`reason` spans multiple lines", "keep `reason` to one line.");

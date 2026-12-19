@@ -13,6 +13,9 @@ description: Gathers proof that a change works and marks each acceptance check p
 - If you did not see a check pass, do not mark it `pass`. `untested` is a valid result. No fence yet
 - If a person can see the result of a check, a `pass` needs a screenshot or a video. If you cannot capture one, mark the check `untested` and give the reason. No fence yet
 - Give every check an entry. Name a file for each `pass` and `fail`. Give a reason for each `untested`. Held by: skills/prove/scripts/evidence-check.mjs
+- For each Acceptance check, also show that a failing input is refused. Prove it with a command or a test run that fails on the bad input, and write one line in `negative` of the entry. If you cannot, mark the check `untested`. Held by: skills/prove/scripts/evidence-check.mjs, tests/scripts/evidence-check.test.mjs
+- For a change that no person can see, the evidence is command output and exit code only. Take no screenshot and no video. No fence yet
+- For a visual change, capture one viewport. Capture a phone width and a desktop width only when the ticket names a responsive layout. No fence yet
 - Never upload evidence to a host outside the repo. No fence yet
 - Evidence files stay in `evidence/` of the task folder, in the git common dir. Print the task folder with `node scripts/artifacts-dir.mjs <task>`. Git never tracks it. Never commit evidence to the ticket branch. No fence yet
 - Everyone who can read the repo can see the evidence. So use test data. If a check needs real client data on the screen, such as names, emails or tokens, mark it `untested`. No fence yet
@@ -66,11 +69,11 @@ Read [CAPTURE.md](references/CAPTURE.md) for the commands. The rules are these:
 - Use the test tool that the project already has: Playwright, Cypress, Puppeteer or Storybook. Look in the dependency list and the config files of the project.
 - If the project has none, look for a browser that is already installed. It can take screenshots with its own flags. It cannot record video, click or switch to dark.
 - If there is no browser, or a check needs video, clicks or dark, run the capture with `scripts/run-playwright.mjs`. It installs Playwright in a temp folder outside the project. Do not wait for a yes. If the install fails, mark the visual checks `untested` with the reason.
-- Capture a phone width (375 px) and a desktop width (1280 px) at least. Capture light and dark when the app has both.
+- Capture one viewport. If the ticket names a responsive layout, capture a phone width (375 px) and a desktop width (1280 px). Capture light and dark when the app has both.
 - When the change alters something that existed, capture a `before` and an `after` of the same view.
 - When the behavior is a sequence, take one screenshot for each step. Record a video too if the tool can. The video is for people. The reviewer reads the screenshots.
 
-The script holds only the widths and the file types, not the choice of tool or the sizes you pick. Held by: skills/prove/scripts/evidence-check.mjs
+The script holds the widths of a visual `pass` (a written `viewport_waiver` lifts them) and the file types, not the choice of tool or the sizes you pick. Held by: skills/prove/scripts/evidence-check.mjs
 
 ## 5. Look at what you captured
 

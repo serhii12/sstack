@@ -142,6 +142,7 @@ The header of `hooks/git-policy.mjs` lists what the guard cannot see. Branch pro
 | A line that the branch adds and that can pass a check with no fix (a lint-disable comment, `@ts-ignore`, a skipped or focused test, a snapshot change, a growing exemption or baseline file, a removed assertion) blocks the merge (exit 23) unless the review file has `Allowed: <file:line> <reason>` for it | | `skills/land/scripts/land-cheats.mjs`, `skills/land/scripts/land-check.mjs` | `tests/scripts/land-cheats.test.mjs` |
 | The default risk of lint, type and test config files and of snapshots is high | | `skills/land/scripts/land-lib.mjs` | `tests/scripts/land-cheats.test.mjs` |
 | The gate warns, and never blocks, when a pull request changes source files and no test file | | `skills/land/scripts/land-check.mjs` | `tests/scripts/land-cheats.test.mjs` |
+| A staged file over a token cap that the user sets is refused in `.stack/check`. With no cap the check is off | | `skills/setup/scripts/staged-size.mjs` | `tests/scripts/staged-size.test.mjs` |
 
 ## The eval runner
 

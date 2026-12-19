@@ -384,6 +384,17 @@ test("evidence-required: pass and fail need a file, untested does not", () => {
   });
 });
 
+test("negative: optional, and a line of text when present", () => {
+  withProject((p) => assert.equal(run(p).code, 0, "an absent negative passes"));
+  withProject((p) => {
+    const r = mutate(p, (i) => (i.checks[1].negative = "empty input: the slugify test failed with exit 1"));
+    assert.equal(r.code, 0, r.err);
+  });
+  for (const bad of [5, true, null, ["x"], {}, "", "   ", "a\nb"]) {
+    withProject((p) => assertProblem(mutate(p, (i) => (i.checks[1].negative = bad)), "negative", "`negative`"));
+  }
+});
+
 test("reason: untested and fail need one", () => {
   withProject((p) => assertProblem(mutate(p, (i) => (i.checks[2] = { check: C3, status: "untested" })), "reason", "untested"));
   withProject((p) => assertProblem(mutate(p, (i) => (i.checks[2] = { check: C3, status: "untested", reason: "   " })), "reason"));

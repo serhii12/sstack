@@ -126,6 +126,7 @@ Checkout: <path>   Branch: <branch>
 Commits: <short sha> <subject> (one per line)
 Size: <output of git diff --shortstat>
 Failing test first: <test>. Failed with: <message>. Passes now: yes | no
+Tests: <test files that this diff adds or changes> | none because <reason> (the gate warns if the diff has source and no test)
 Boundary chosen by build: <interface> (or "none, the ticket named them")
 Acceptance checks: <check>: pass | fail | untested (one per line)
 Checks: <command>: pass | fail | untested (one per line)

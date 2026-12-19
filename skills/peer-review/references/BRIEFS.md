@@ -31,6 +31,10 @@ Report, per file or hunk:
 (b) every baseline smell you see. Name it and quote the hunk.
 (c) every break of a code rule on a line that the diff adds or changes. Name the rule and quote the line. Report no code rule finding on a line that the diff does not touch.
 A break of an integrity or correctness rule in RULES.md or TYPESCRIPT.md is a violation, usually `high` or `medium`. Examples are swallowed errors, unchecked external input, `any` or unsafe casts, unhandled promises, missing timeouts, and deleted, skipped or weakened tests. Design, naming, clarity and abstraction rules remain judgment calls.
+Test quality: judge every test that the diff adds or changes. Report each test of these kinds. Cite the test and quote it.
+<paste the list "Reject these tests" from test-craft/SKILL.md, section 5, here>
+Anti-cheat: a branch can pass the checks without a fix. Report each of these in a line that the diff adds or removes: a lint-disable comment, `@ts-ignore` or `@ts-expect-error`, a skipped or focused test, a changed snapshot file, a lint exemption or baseline file that grows, a removed assertion. Run the `land-cheats.mjs` script of the land skill with `--base <base>`, from the project root. It lists the hits as `file:line`. For each hit that is justified, write the line `Allowed: <file:line> <reason>` in your report. A reason is required. A hit with no such line blocks the merge gate with exit 23.
+Tests note: if the build report says `Tests: none because <reason>`, the diff has source and no test file. Judge the reason. Report a weak reason as a finding.
 A documented breach can be a hard violation. A baseline smell is always a judgment call. A documented repo standard overrides both references/SMELLS.md and code-craft rules. Report a breach that tooling enforces too, and mark it `tooling-enforced`.
 ```
 
