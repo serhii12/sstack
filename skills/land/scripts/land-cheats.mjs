@@ -19,7 +19,7 @@
 //                     line stood
 //   no-patch          GitHub sent no patch for a file with added lines, so the script cannot scan it
 // The rules that read a line (lint-disable, ts-suppress, test-skip, assertion-removed) skip prose files
-// (.md, .mdx, .markdown, .rst, .adoc, .txt). A doc that names `@ts-ignore` passes no check.
+// (.md, .mdx, .markdown, .rst, .adoc, .txt). A doc that names one of these comments passes no check.
 //
 // Usage (from the project root, or the checkout of the task):
 //   node scripts/land-cheats.mjs [--base <ref>] [--head <ref>] [--review <file>] [--repo <dir>] [--json]
