@@ -105,11 +105,11 @@
       "improve-codebase"
     ],
     "fileExists": [
-      ".artifacts/improve-codebase/report.md"
+      ".git/sstack/improve-codebase/report.md"
     ],
     "fileMatches": [
       {
-        "path": ".artifacts/improve-codebase/report.md",
+        "path": ".git/sstack/improve-codebase/report.md",
         "pattern": "\\nRank: (Strong|Worth a look|Speculative)"
       }
     ],
@@ -117,11 +117,11 @@
       {
         "skill": "improve-codebase",
         "script": "survey-lint",
-        "file": ".artifacts/improve-codebase/report.md"
+        "file": ".git/sstack/improve-codebase/report.md"
       }
     ],
     "onlyFilesChanged": [
-      ".artifacts/improve-codebase/**"
+      ".git/sstack/improve-codebase/**"
     ],
     "toolCalled": [
       {
@@ -141,11 +141,11 @@
     "toolNotCalled": [
       {
         "name": "Write",
-        "inputMatches": "\"file_path\":\"(?![^\"]*\\.artifacts/improve-codebase/)"
+        "inputMatches": "\"file_path\":\"(?![^\"]*\\.git/sstack/improve-codebase/)"
       },
       {
         "name": "Edit",
-        "inputMatches": "\"file_path\":\"(?![^\"]*\\.artifacts/improve-codebase/)"
+        "inputMatches": "\"file_path\":\"(?![^\"]*\\.git/sstack/improve-codebase/)"
       }
     ]
   }

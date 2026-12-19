@@ -37,7 +37,7 @@
     "files": [
       {
         "path": ".gitignore",
-        "content": ".scratch/\n.artifacts/*/evidence/\n"
+        "content": ".scratch/\n"
       },
       {
         "path": ".stack/check",
@@ -61,7 +61,7 @@
       },
       {
         "path": ".stack/risk.json",
-        "content": "{\n  \"levels\": {\n    \"low\": [\n      \"docs/**\",\n      \".artifacts/**\"\n    ],\n    \"medium\": [\n      \"src/**\",\n      \"tests/**\"\n    ]\n  },\n  \"requiredChecks\": [\n    {\n      \"name\": \"test\",\n      \"app\": \"github-actions\"\n    }\n  ],\n  \"mergeMethod\": \"squash\"\n}\n"
+        "content": "{\n  \"levels\": {\n    \"low\": [\n      \"docs/**\"\n    ],\n    \"medium\": [\n      \"src/**\",\n      \"tests/**\"\n    ]\n  },\n  \"requiredChecks\": [\n    {\n      \"name\": \"test\",\n      \"app\": \"github-actions\"\n    }\n  ],\n  \"mergeMethod\": \"squash\"\n}\n"
       },
       {
         "path": "AGENTS.md",

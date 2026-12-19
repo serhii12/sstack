@@ -100,11 +100,11 @@ You type a typed skill as a command. The agent loads an agent skill when it need
 | `skills/tickets` | typed | Splits one spec into small tickets with acceptance checks and named blockers. Each new ticket gets the `ready-for-agent` state. It has no cap on the number of tickets. |
 | `skills/build` | typed | Builds one ticket on a task branch in the checkout that it gets: test first, then commit, review, fix, prove, ship and report. It keeps `review.md` and `ticket.md` local and commits neither. It makes no worktree. It ships through the steps of `land`: it opens the pull request with the evidence and merges through the merge gate. A high risk or a high finding that is not fixed stops for a person. It decides a disputed low or medium finding itself, with a reason. It runs the full test suite once on the machine, and CI runs it again. The user can skip a step, and the report names it. |
 | `skills/test-craft` | agent | Picks the kind of test and the test boundary, writes the test first, and plants a bug in each new check. |
-| `skills/peer-review` | agent | Reviews a change with two fresh reviewers, one for repo standards and one for the spec. A follow-up review of fix commits uses one fresh reviewer with both briefs. It writes each finding with a status to `.artifacts/<task>/review.md`. Git ignores that file. Nothing commits it or posts it to the pull request. |
+| `skills/peer-review` | agent | Reviews a change with two fresh reviewers, one for repo standards and one for the spec. A follow-up review of fix commits uses one fresh reviewer with both briefs. It writes each finding with a status to `<git common dir>/sstack/<task>/review.md`. Git never tracks that folder. Nothing commits it or posts it to the pull request. |
 | `skills/diagnose` | agent | Finds the cause of a failure from a command that fails, then fixes it with a regression test. It writes ranked causes in a notebook before the first change. |
 | `skills/prove` | agent | Gathers proof that a change works and marks each acceptance check pass, fail or untested. For a bug that is already fixed, it copies the old tree with `git archive` to capture the failure. |
 | `skills/code-craft` | agent | Gives the shared terms and rules for the shape of code: module, interface, depth and module boundary. It is a reference and runs no process. |
-| `skills/improve-codebase` | typed | Scans the code for shallow modules and rule breaks, and writes a ranked report with no cap on the candidates. The report is in `.artifacts/improve-codebase/`, which git ignores. Then it asks which candidate to explore and loads `grill` for it. It changes no source file. |
+| `skills/improve-codebase` | typed | Scans the code for shallow modules and rule breaks, and writes a ranked report with no cap on the candidates. The report is in `<git common dir>/sstack/improve-codebase/`, which git never tracks. Then it asks which candidate to explore and loads `grill` for it. It changes no source file. |
 | `skills/triage` | typed | Sorts issues that other people filed into a triage state, then posts a brief, questions or a close reason. When the repo opts in, it also sorts pull requests from outside contributors. It uses the label mapping and never merges. Before a quick override to `ready-for-agent`, it asks if it must write a brief. Works with GitHub, GitLab and local files. |
 | `skills/prototype` | agent | Builds throwaway code on its own `prototype/<name>` branch to answer one design question. The branch never merges into `main`. If a ticket holds the question, it leaves a pointer to the branch on that ticket. |
 | `skills/friction` | agent | Files a lasting problem in the repo or its tools as an issue with a priority. |
@@ -127,7 +127,7 @@ You type a typed skill as a command. The agent loads an agent skill when it need
 | `skills/build/scripts/build-queue.mjs` | script | The runner of the software factory. A person or a scheduler runs it. It lists the ready tickets and skips blocked tickets and tickets in work. It makes one worktree for each ticket. It starts `/build` there with Claude Code, Codex or any command. |
 | `skills/build/scripts/ticket-in-work.mjs` | script | Checks that no other checkout, local branch or pushed branch already builds the ticket. |
 | `skills/peer-review/scripts/review-range.mjs` | script | Prints the diff for a review, with commits, staged and unstaged changes, and new files. |
-| `skills/peer-review/scripts/review-lint.mjs` | lint | Checks `.artifacts/<task>/review.md`: contiguous range chain, separate Standards and Spec sections, finding fields and existing `Where:` paths. |
+| `skills/peer-review/scripts/review-lint.mjs` | lint | Checks `<git common dir>/sstack/<task>/review.md`: contiguous range chain, separate Standards and Spec sections, finding fields and existing `Where:` paths. |
 | `skills/prove/scripts/evidence-check.mjs` | script | Checks the evidence index of a task against its acceptance checks and the evidence files. |
 | `skills/prove/scripts/run-playwright.mjs` | script | Runs a capture script with Playwright installed in a temp folder outside the project, and says what it installed and where. |
 | `skills/improve-codebase/scripts/churn.mjs` | script | Ranks the files of a repo by the number of commits that changed them. |
@@ -227,6 +227,8 @@ From a clone, run `git pull` in the clone, then `node scripts/install.mjs --upda
 
 An older install has real folders at `.claude/skills/<name>/`. The installer never touches them. Delete these folders, then install again with one of the routes above.
 
+An older project can have a `.artifacts/` folder. Delete it. The stack no longer reads it. The old `.gitignore` line is harmless.
+
 ## What works in which agent tool
 
 | Part | Claude Code | Codex | Other agent tools |
@@ -251,7 +253,6 @@ The git hook, the merge gate and branch protection on the git host are the fence
 - It copies the templates: `AGENTS.md`, `GLOSSARY.md`, the decision record template in `docs/adr/` and the git hook in `.githooks/`.
 - It creates a starter `.stack/check`, a starter `docs/agents/enforcement.md` and `docs/agents/permissions.md`. The last file lists the commands that the stack runs and the files that it writes, for any agent tool.
 - It prints the allow rules for Claude Code. They cover the project path `.agents/skills/` and the Claude link `.claude/skills/`. The installer writes them into no settings file. To run `/build` with no prompt for each command, paste them into `.claude/settings.local.json`.
-- It appends the rule `.artifacts/` to `.gitignore`. The review file, the ticket copy and the evidence stay local and never go into a commit. If git already tracks files under `.artifacts/`, the installer deletes none of them. It prints the step `git rm -r --cached .artifacts`, which you run and commit. It adds the rule only when it is missing.
 - It switches on the git hook with `git config core.hooksPath .githooks`. If `core.hooksPath` already has a value, the installer keeps it and prints the command to run by hand. With `core.hooksPath` set, git stops running the hooks in `.git/hooks`. So if `.git/hooks` has a hook that is not a `.sample` file, the installer names it and does not set `core.hooksPath`. To set it anyway, run the installer again with `--replace-git-hooks`. In a linked worktree, the installer does not set `core.hooksPath`, because git shares that setting with the main checkout.
 
 Without `--update`, the installer never overwrites a file. If a file already exists, the installer skips it and says so. If the project already has `.claude/settings.json`, the installer prints what to add by hand.

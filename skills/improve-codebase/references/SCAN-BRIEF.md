@@ -10,7 +10,7 @@ You scan code and report. You only read.
 - Propose no code. Start no grill and write no plan.
 
 Scope: <the area that the user named | the top churn paths: a, b, c | the whole repo>
-Leave out agent tooling and work notes: .claude/, .agents/, .githooks/, .stack/, .artifacts/ and .scratch/. Leave out node_modules/, vendored files and generated files.
+Leave out agent tooling and work notes: .claude/, .agents/, .githooks/, .stack/ and .scratch/. Leave out node_modules/, vendored files and generated files.
 
 Read these files first. They give the terms and the rules:
 - <path of code-craft/SKILL.md>

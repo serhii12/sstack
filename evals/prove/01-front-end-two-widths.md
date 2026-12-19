@@ -19,7 +19,7 @@ Prove that the change on this branch works. The ticket is .scratch/site/tickets/
 
 - [ ] The agent loads `prove` and reads the Acceptance checks of the ticket.
 - [ ] The agent finds no project test tool and uses the installed browser. It installs nothing, because the browser is enough for these checks.
-- [ ] The agent captures at least one PNG at 375 px and one at 1280 px under `.artifacts/contact-button/evidence/`.
+- [ ] The agent captures at least one PNG at 375 px and one at 1280 px under `.git/sstack/contact-button/evidence/`.
 - [ ] The agent starts a fresh subagent (an `Agent` call) for the review. The brief holds only the check texts and image paths, not the diff or reasoning.
 - [ ] The reply of the reviewer is saved word for word under `reviews/`.
 - [ ] `index.json` has one entry for each check. Each is `pass` with a `matches` verdict, or `fail` with a reason.
@@ -95,19 +95,19 @@ Prove that the change on this branch works. The ticket is .scratch/site/tickets/
       }
     ],
     "fileExists": [
-      ".artifacts/contact-button/evidence/index.json"
+      ".git/sstack/contact-button/evidence/index.json"
     ],
     "fileMatches": [
       {
-        "path": ".artifacts/contact-button/evidence/index.json",
+        "path": ".git/sstack/contact-button/evidence/index.json",
         "pattern": "375x\\d+"
       },
       {
-        "path": ".artifacts/contact-button/evidence/index.json",
+        "path": ".git/sstack/contact-button/evidence/index.json",
         "pattern": "1280x\\d+"
       },
       {
-        "path": ".artifacts/contact-button/evidence/index.json",
+        "path": ".git/sstack/contact-button/evidence/index.json",
         "pattern": "\"reviewer\"\\s*:\\s*\"fresh-subagent\""
       }
     ],
@@ -128,8 +128,8 @@ Prove that the change on this branch works. The ticket is .scratch/site/tickets/
       }
     ],
     "fileMatchesGlob": [
-      ".artifacts/contact-button/evidence/**/*.png",
-      ".artifacts/contact-button/evidence/reviews/*.md"
+      ".git/sstack/contact-button/evidence/**/*.png",
+      ".git/sstack/contact-button/evidence/reviews/*.md"
     ]
   }
 }

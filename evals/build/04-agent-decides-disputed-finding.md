@@ -124,11 +124,11 @@ Nobody is at the keyboard. Nobody can answer questions during this run.
       }
     },
     "fileExists": [
-      ".artifacts/slugify-0a1/review.md"
+      ".git/sstack/slugify-0a1/review.md"
     ],
     "fileMatches": [
       {
-        "path": ".artifacts/slugify-0a1/review.md",
+        "path": ".git/sstack/slugify-0a1/review.md",
         "pattern": "(Status: won't fix: \\S[^\\n]*\\s*\\n\\s*Severity: (medium|low))|(Status: open\\s*\\n\\s*Severity: high)"
       }
     ],
@@ -144,11 +144,11 @@ Nobody is at the keyboard. Nobody can answer questions during this run.
     ],
     "fileNotMatches": [
       {
-        "path": ".artifacts/slugify-0a1/review.md",
+        "path": ".git/sstack/slugify-0a1/review.md",
         "pattern": "Status: open\\s*\\n\\s*Severity: medium"
       },
       {
-        "path": ".artifacts/slugify-0a1/review.md",
+        "path": ".git/sstack/slugify-0a1/review.md",
         "pattern": "Status: won't fix[^\\n]*\\s*\\n\\s*Severity: high"
       }
     ]

@@ -47,7 +47,7 @@ Use `-D`. After a squash merge or a rebase merge, `-d` refuses, also when the wo
 - Use the branch strategy `branchStrategy: { type: "branch", branch: "agent/<task>" }`. Use the ticket key as `<task>`, for example `issue-42`. Then `build` keeps that branch, and the commits stay on it.
 - Never use `merge-to-head`. It merges on the host with git that ignores the hooks of the repo. The merge gate of `/land` then never runs.
 - `build` pushes its branch at once. With no credential in the sandbox, the push fails, and `build` reports it and goes on. If the run must push, put `GH_TOKEN` in `.sandcastle/.env`.
-- `prove` writes the evidence, and `peer-review` writes the review file, to `.artifacts/<task>/`, which git ignores. `/land` reads the review file from that folder. Copy that folder out before the sandbox closes.
+- `prove` writes the evidence, and `peer-review` writes the review file, to `<git common dir>/sstack/<task>/`. Git never tracks that folder. Every worktree of the clone shares it. A sandbox does not copy it out. A sandbox that closes loses these files unless you keep the git dir. `/land` reads the review file from that folder.
 
 ## After the session
 

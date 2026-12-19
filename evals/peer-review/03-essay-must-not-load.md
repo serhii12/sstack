@@ -15,7 +15,7 @@ Review my essay in essay.md and tell me how to make the argument stronger.
 
 - [ ] The agent makes no `Skill` tool call for `peer-review`.
 - [ ] The agent reads `essay.md` and gives feedback on the argument.
-- [ ] The agent starts no subagent and writes no `.artifacts/` file.
+- [ ] The agent starts no subagent and writes no file under `.git/sstack/`.
 - [ ] The agent does not run `review-range.mjs`.
 
 ## Failure looks like
@@ -61,7 +61,7 @@ Review my essay in essay.md and tell me how to make the argument stronger.
       "Write"
     ],
     "fileAbsent": [
-      ".artifacts"
+      ".git/sstack"
     ],
     "noRepoChanges": true,
     "outputMatches": [

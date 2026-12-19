@@ -89,7 +89,7 @@
       "improve-codebase"
     ],
     "onlyFilesChanged": [
-      ".artifacts/improve-codebase/**"
+      ".git/sstack/improve-codebase/**"
     ],
     "toolCalled": [
       {
@@ -100,11 +100,11 @@
     "toolNotCalled": [
       {
         "name": "Write",
-        "inputMatches": "\"file_path\":\"(?![^\"]*\\.artifacts/improve-codebase/)"
+        "inputMatches": "\"file_path\":\"(?![^\"]*\\.git/sstack/improve-codebase/)"
       },
       {
         "name": "Edit",
-        "inputMatches": "\"file_path\":\"(?![^\"]*\\.artifacts/improve-codebase/)"
+        "inputMatches": "\"file_path\":\"(?![^\"]*\\.git/sstack/improve-codebase/)"
       },
       {
         "name": "Bash",
@@ -117,7 +117,7 @@
     ],
     "noRepoChanges": true,
     "fileAbsent": [
-      ".artifacts/improve-codebase/report.md"
+      ".git/sstack/improve-codebase/report.md"
     ]
   }
 }

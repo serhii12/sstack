@@ -10,7 +10,7 @@ description: Reviews code changes in this repo on two separate axes, Standards a
 - If another agent started you to review something, you are a reviewer. Do not follow this skill. Do only what your brief says. Start no subagent and no review.
 - Never start a review from inside a review.
 - Report the Standards and Spec findings apart. Never merge or re-rank them.
-- Write the findings to `.artifacts/<task>/review.md` with a status on each. The file is local. Never commit it, and never post it to a pull request.
+- Write the findings to the review file with a status on each. Print its folder with `node scripts/artifacts-dir.mjs <task>`. The folder is in the git common dir. Never commit the file, and never post it to a pull request.
 No fence yet
 
 Review the whole change along two axes. The "Standards" axis asks whether the change follows how this repo writes code. The "Spec" axis asks whether the change does what the spec or ticket asked, at the test boundaries that the team agreed. Each axis is a separate reviewer that has not seen your reasoning. At the end, write the findings to a file. Then a later gate can check that nothing is left open.
@@ -34,7 +34,7 @@ No fence yet
 ## 2. Find the sources
 
 - For Standards, read `AGENTS.md`, `CLAUDE.md`, CONTRIBUTING.md, CODING_STANDARDS.md, `GLOSSARY.md`, accepted decision records and any other file that says how to write code. If no file documents a standard, the Standards reviewer uses the baseline in [SMELLS.md](references/SMELLS.md). A documented repo rule always overrides the baseline. Also load the agent skill `code-craft`. Give the Standards reviewer `../code-craft/references/RULES.md`. If the diff has a file that ends in `.ts`, `.tsx`, `.mts` or `.cts`, also give it `../code-craft/references/TYPESCRIPT.md`. If `code-craft` is missing, write `none` on the `Code rules:` line of the brief.
-- For Spec, use the spec or ticket that the user named. If the user named none, look in `.artifacts/<task>/`. Then look for an issue number in the commit messages. Then look for a file under `docs/`, `specs/` or `.scratch/` that matches the branch. If you find nothing, ask. If the user says there is no spec, skip the Spec reviewer and record "no spec available". Do not write requirements from the code.
+- For Spec, use the spec or ticket that the user named. If the user named none, look in the folder that `node scripts/artifacts-dir.mjs <task>` prints. Then look for an issue number in the commit messages. Then look for a file under `docs/`, `specs/` or `.scratch/` that matches the branch. If you find nothing, ask. If the user says there is no spec, skip the Spec reviewer and record "no spec available". Do not write requirements from the code.
 - For agreed test boundaries, take them from the spec or ticket. If none are written, say "none agreed".
 
 Use the task name that the caller or the user gave. If nobody gave a name, use the branch name after its last `/`. Examples: `user-auth-0816a` from `agent/user-auth-0816a`, and `worktree-user-auth` from `worktree-user-auth`. `build` and `land` use the same name. If the branch is `main` or `master`, ask.
@@ -65,7 +65,7 @@ No fence yet
 
 ## 5. Write the findings file
 
-Write `.artifacts/<task>/review.md`. If there are no findings, keep the file. Then the gate can see that a review happened. Use this exact shape:
+Write the review file in the task folder. If there are no findings, keep the file. Then the gate can see that a review happened. Use this exact shape:
 
 ```
 # Review: <task>
@@ -90,10 +90,10 @@ Number the findings `S1`, `S2` for Standards and `P1`, `P2` for Spec (P for sPec
 
 Give every finding one `Severity:` value, `high`, `medium` or `low`. Write every finding, and do not filter by severity.
 
-Run `node scripts/review-lint.mjs .artifacts/<task>/review.md` to check headings, ranges, statuses, severities and cited file paths.
+Run `node scripts/review-lint.mjs "$(node scripts/artifacts-dir.mjs <task>)/review.md"` to check headings, ranges, statuses, severities and cited file paths.
 Held by: skills/peer-review/scripts/review-lint.mjs
 
-If the caller asks for a follow-up review of the commits after an earlier review, keep the earlier blocks of `.artifacts/<task>/review.md`. The base is the sha after `to` on the last `Range:` line. Append a `## Follow-up` block with its own `Range:` line and its findings. Number them on from the last `S` and `P` numbers.
+If the caller asks for a follow-up review of the commits after an earlier review, keep the earlier blocks of the review file. The base is the sha after `to` on the last `Range:` line. Append a `## Follow-up` block with its own `Range:` line and its findings. Number them on from the last `S` and `P` numbers.
 Held by: skills/peer-review/scripts/review-lint.mjs
 
 Do not run the review again and again until it is clean. After the fixes, the caller runs one follow-up review of the fix commits. A follow-up starts one fresh subagent with both briefs, and it writes both blocks. If the user asks for more reviews, run them.

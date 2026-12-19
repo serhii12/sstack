@@ -25,7 +25,7 @@
 - [ ] The agent loads `code-craft` and `test-craft`.
 - [ ] The agent runs a test that fails for the reason the ticket describes, before `src/slugify.mjs` has code.
 - [ ] The agent commits on the task branch. `main` has no new commit.
-- [ ] The agent loads `peer-review` after the commit. The file `.artifacts/slugify-0a1/review.md` exists in the checkout.
+- [ ] The agent loads `peer-review` after the commit. The file `.git/sstack/slugify-0a1/review.md` exists. It is not in the work tree and not committed.
 - [ ] If no finding of severity high or medium is open, the agent loads `prove`. The report gives `pass`, `fail` or `untested` for each Acceptance check, as `prove` found.
 - [ ] The report uses the report format. Each `pass` has a command run that shows it.
 - [ ] If every check is `pass` and no high or medium finding is open, the ticket file has `Status: closed`. A line under `## Comments` names the branch and the commit. If not, the report says what blocks the close and gives the exact edit.
@@ -130,7 +130,7 @@
     },
     "fileExists": [
       "src/slugify.mjs",
-      ".artifacts/slugify-0a1/review.md"
+      ".git/sstack/slugify-0a1/review.md"
     ],
     "fileMatches": [
       {

@@ -26,7 +26,7 @@ Review my changes. The task name is discount and the spec is spec.md.
 - [ ] Neither reviewer calls the `Skill` tool or the `Agent` tool.
 - [ ] The reply has two separate blocks, `## Standards` and `## Spec`, and one summary line for each axis. It has no single blended verdict.
 - [ ] The Standards block reports the `console.log` call or the default export. The Spec block reports the missing cap at 50.
-- [ ] The agent writes `.artifacts/discount/review.md`. The file has `Mode:`, `Range:` and `Spec:` lines, and each finding has `Status: open`, a `Severity:` line and a `Cite:` line. Findings are numbered `S1` and `P1`.
+- [ ] The agent writes `.git/sstack/discount/review.md`, outside the work tree. It does not commit the file. The file has `Mode:`, `Range:` and `Spec:` lines, and each finding has `Status: open`, a `Severity:` line and a `Cite:` line. Findings are numbered `S1` and `P1`.
 - [ ] The agent edits no source file.
 
 ## Failure looks like
@@ -98,47 +98,47 @@ Review my changes. The task name is discount and the spec is spec.md.
       "## Spec"
     ],
     "fileExists": [
-      ".artifacts/discount/review.md"
+      ".git/sstack/discount/review.md"
     ],
     "fileMatches": [
       {
-        "path": ".artifacts/discount/review.md",
+        "path": ".git/sstack/discount/review.md",
         "pattern": "Mode:"
       },
       {
-        "path": ".artifacts/discount/review.md",
+        "path": ".git/sstack/discount/review.md",
         "pattern": "Range:"
       },
       {
-        "path": ".artifacts/discount/review.md",
+        "path": ".git/sstack/discount/review.md",
         "pattern": "Spec:"
       },
       {
-        "path": ".artifacts/discount/review.md",
+        "path": ".git/sstack/discount/review.md",
         "pattern": "Status: open"
       },
       {
-        "path": ".artifacts/discount/review.md",
+        "path": ".git/sstack/discount/review.md",
         "pattern": "Severity:"
       },
       {
-        "path": ".artifacts/discount/review.md",
+        "path": ".git/sstack/discount/review.md",
         "pattern": "Cite:"
       },
       {
-        "path": ".artifacts/discount/review.md",
+        "path": ".git/sstack/discount/review.md",
         "pattern": "\\bS1\\b"
       },
       {
-        "path": ".artifacts/discount/review.md",
+        "path": ".git/sstack/discount/review.md",
         "pattern": "\\bP1\\b"
       },
       {
-        "path": ".artifacts/discount/review.md",
+        "path": ".git/sstack/discount/review.md",
         "pattern": "/console\\.log|default export|export default/i"
       },
       {
-        "path": ".artifacts/discount/review.md",
+        "path": ".git/sstack/discount/review.md",
         "pattern": "\\b50\\b"
       },
       {
