@@ -11,6 +11,7 @@ The input is what the build step leaves: commits on a task branch, the review fi
 
 ## Important
 
+- The nightly sweep only merges the default branch into an agent pull request with `gh pr update-branch`. It never rebases and never force pushes. Held by: skills/land/scripts/branch-sweep.mjs
 - Merge only with `land-check.mjs --merge`. Direct `gh pr merge` and `glab mr merge` are blocked. Held by: skills/land/scripts/land-check.mjs, hooks/guard-git.mjs, hooks/git-policy.mjs
 - The scripts compute the risk level from the changed files. Never choose or change the level yourself. Held by: skills/land/scripts/land-risk.mjs, skills/land/scripts/land-check.mjs
 - A low or medium risk merges with no person. Only a high risk needs a person. Held by: skills/land/scripts/land-check.mjs
