@@ -24,6 +24,7 @@ function withRoot(fn) {
     put(root, "templates/AGENTS.md", "agents\n");
     put(root, "templates/githooks/prepare-commit-msg", "#!/bin/sh\n", 0o755);
     put(root, "scripts/install.mjs", "// install\n");
+    put(root, "scripts/wizard-lib.mjs", "// wizard\n");
     return fn(root);
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -36,7 +37,7 @@ test("this repo: every copy in the setup skill is the same as its source", () =>
 
 test("this repo: the setup skill holds the installer, the guard and the templates", () => {
   const to = plan(ROOT).copies.map((c) => c.to);
-  for (const want of ["skills/setup/scripts/init.mjs", "skills/setup/assets/hooks/guard-git.mjs", "skills/setup/assets/hooks/git-policy.mjs", "skills/setup/assets/templates/AGENTS.md", "skills/setup/assets/templates/githooks/prepare-commit-msg", "skills/setup/assets/templates/claude-settings.json"]) {
+  for (const want of ["skills/setup/scripts/init.mjs", "skills/setup/scripts/wizard-lib.mjs", "skills/setup/assets/hooks/guard-git.mjs", "skills/setup/assets/hooks/git-policy.mjs", "skills/setup/assets/templates/AGENTS.md", "skills/setup/assets/templates/githooks/prepare-commit-msg", "skills/setup/assets/templates/claude-settings.json"]) {
     assert.ok(to.includes(want), `${want} is not planned`);
   }
 });
@@ -53,9 +54,9 @@ test("this repo: package.json names the installer as its bin, and the installer 
 
 test("write makes the copies and keeps the mode, then check finds nothing", () =>
   withRoot((root) => {
-    assert.equal(check(root).length, 4);
+    assert.equal(check(root).length, 5);
     const changed = write(root);
-    assert.deepEqual(changed.sort(), ["skills/setup/assets/hooks/guard.mjs", "skills/setup/assets/templates/AGENTS.md", "skills/setup/assets/templates/githooks/prepare-commit-msg", "skills/setup/scripts/init.mjs"]);
+    assert.deepEqual(changed.sort(), ["skills/setup/assets/hooks/guard.mjs", "skills/setup/assets/templates/AGENTS.md", "skills/setup/assets/templates/githooks/prepare-commit-msg", "skills/setup/scripts/init.mjs", "skills/setup/scripts/wizard-lib.mjs"]);
     assert.equal(readFileSync(join(root, "skills/setup/scripts/init.mjs"), "utf8"), "// install\n");
     assert.equal(statSync(join(root, "skills/setup/assets/templates/githooks/prepare-commit-msg")).mode & 0o777, 0o755);
     assert.deepEqual(check(root), []);
