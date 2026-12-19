@@ -7,14 +7,14 @@
 // current branch and every local ref stay as they are.
 //
 // Rules:
-//   only-indexed   only files that `.artifacts/<task>/evidence/index.json` names go up: every
+//   only-indexed   only files that `<git common dir>/sstack/<task>/evidence/index.json` names go up: every
 //                  `checks[].evidence[].path`, media and text (for example `output/grep.txt`).
 //                  A file that the index does not name never goes up. Reviewer replies
 //                  (`review.reply.path`) never go up. Media only decides how a file shows:
 //                  an image inline (png, jpg, jpeg, gif, webp), any other file as a plain link.
 //   plain-path     a named path must be a plain relative path (no `..`, no absolute path, no
 //                  backslash, no control character), and each part must be a real folder or file.
-//                  A symlink, a symlinked parent folder, a symlinked `.artifacts`, task or `evidence`
+//                  A symlink, a symlinked parent folder, a symlinked `sstack`, task or `evidence`
 //                  folder, or a path that resolves outside the evidence folder is refused.
 //   no-dot-git     a path part named `.git` in any letter case is refused.
 //   real-file      the file must exist, be a regular file and not be empty.
@@ -287,14 +287,15 @@ export function safeCell(text, cap = 300) {
  * Check every named file. Returns { files: [{ path, abs, bytes, buf }] } or throws EvidenceFail with every problem.
  * `files` is empty when the folder, the index or the named files do not exist.
  */
-export function collectFiles(root, task, { maxFile = MAX_FILE_BYTES, maxTotal = MAX_TOTAL_BYTES } = {}) {
+export function collectFiles(commonDir, task, { maxFile = MAX_FILE_BYTES, maxTotal = MAX_TOTAL_BYTES } = {}) {
   // The folders and the index: a missing one means no evidence. A symlink is refused.
-  let cur = root;
-  for (const part of [".artifacts", task, "evidence"]) {
+  const root = commonDir;
+  let cur = commonDir;
+  for (const part of ["sstack", task, "evidence"]) {
     cur = join(cur, part);
     const st = lstatOrNull(cur);
     if (!st) return { files: [], checks: [], first: new Map(), meta: new Map() };
-    if (st.isSymbolicLink()) throw fail(41, `the folder ${quoteName(posix.relative(root.split(sep).join("/"), cur.split(sep).join("/")))} is a symlink`, "make it a real folder in the project and copy the files into it");
+    if (st.isSymbolicLink()) throw fail(41, `the folder ${quoteName(posix.relative(root.split(sep).join("/"), cur.split(sep).join("/")))} is a symlink`, "make it a real folder and copy the files into it");
     if (!st.isDirectory()) throw fail(41, `${quoteName(part)} is not a folder`, "make it a real folder");
   }
   const evDir = realpathSync(cur);
@@ -393,7 +394,9 @@ export function publishEvidence({ dir = ".", task, remote = "origin", dryRun = f
   const branch = `evidence/${task}`;
   const ref = `refs/heads/${branch}`;
 
-  const { files, checks, first, meta } = collectFiles(root, task, { maxFile, maxTotal });
+  const common = git(root, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
+  if (!common.ok) throw new UsageError(msg(`cannot find the git dir of ${quoteName(cwd)}`, "run the script inside the repo, or pass --repo <dir>"));
+  const { files, checks, first, meta } = collectFiles(realpathSync(common.out.trim()), task, { maxFile, maxTotal });
   if (files.length === 0) return { task, branch, commit: null, pushed: false, files: [], checks: [], lines: [], empty: true };
 
   const url = git(root, ["remote", "get-url", remote]);

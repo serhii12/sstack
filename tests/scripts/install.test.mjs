@@ -5,7 +5,7 @@ import { chmodSync, copyFileSync, cpSync, existsSync, lstatSync, mkdtempSync, mk
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ALLOW_RULES, GITIGNORE_HEADER, GITIGNORE_RULES, install, InstallRefusal, isOlderVersion, layoutOf, lookupClaudeVersion, NEVER_ALLOW, permissionLines, permissionRules, STARTER_ENFORCEMENT, STARTER_PERMISSIONS } from "../../scripts/install.mjs";
+import { ALLOW_RULES, install, InstallRefusal, isOlderVersion, layoutOf, lookupClaudeVersion, NEVER_ALLOW, permissionLines, permissionRules, STARTER_ENFORCEMENT, STARTER_PERMISSIONS } from "../../scripts/install.mjs";
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "scripts", "install.mjs");
 
@@ -88,7 +88,6 @@ test("install copies everything to the documented places", () => {
       ".claude/settings.json",
       ".claude/skills/grill",
       ".githooks/prepare-commit-msg",
-      ".gitignore",
       ".stack/check",
       "AGENTS.md",
       "CLAUDE.md",
@@ -802,182 +801,34 @@ test("claude version: the real lookup returns null when no claude binary is on P
   }
 });
 
-// ---- .gitignore: evidence media stays out of commits ----
+// ---- .gitignore: the installer leaves it alone (the task files live in the git dir) ----
 
-function realRepo() {
-  const t = mkdtempSync(join(tmpdir(), "install-gi-"));
-  gitInit(t);
-  return t;
-}
-
-test("gitignore: a repo with no .gitignore gets one with the header and the .artifacts/ rule", () => {
+test("gitignore: the installer writes no .gitignore, and keeps every line of an existing one", () => {
   withDirs((source, target) => {
-    install({ source, target, log: quiet });
-    const text = readFileSync(join(target, ".gitignore"), "utf8");
-    assert.equal(text, [GITIGNORE_HEADER, ...GITIGNORE_RULES].join("\n") + "\n");
-  });
-});
-
-test("gitignore: an existing .gitignore is kept and the rules are appended after it", () => {
-  withDirs((source, target) => {
-    write(target, ".gitignore", "node_modules/\ndist");
-    const r = install({ source, target, log: quiet });
-    assert.equal(r.gitignore, "added");
-    const text = readFileSync(join(target, ".gitignore"), "utf8");
-    assert.ok(text.startsWith("node_modules/\ndist\n\n"), JSON.stringify(text));
-    for (const rule of GITIGNORE_RULES) assert.ok(text.split("\n").includes(rule), rule);
-  });
-});
-
-test("gitignore: a second install adds nothing", () => {
-  withDirs((source, target) => {
-    install({ source, target, log: quiet });
-    const first = readFileSync(join(target, ".gitignore"), "utf8");
     const out = [];
-    const r = install({ source, target, log: (l) => out.push(l) });
-    assert.equal(r.gitignore, "already");
-    assert.equal(readFileSync(join(target, ".gitignore"), "utf8"), first);
-    assert.ok(out.some((l) => l.startsWith("skip    .gitignore")));
+    install({ source, target, log: (l) => out.push(l) });
+    assert.equal(existsSync(join(target, ".gitignore")), false);
+    assert.ok(!out.some((l) => /gitignore|\.artifacts|git rm/.test(l)), out.join("\n"));
   });
-});
-
-test("gitignore: an empty .gitignore gets the rules, and a second install adds nothing", () => {
   withDirs((source, target) => {
-    write(target, ".gitignore", "");
-    assert.equal(install({ source, target, log: quiet }).gitignore, "added");
-    const text = readFileSync(join(target, ".gitignore"), "utf8");
-    assert.equal(text, [GITIGNORE_HEADER, ...GITIGNORE_RULES].join("\n") + "\n");
-    assert.equal(install({ source, target, log: quiet }).gitignore, "already");
+    const text = "node_modules/\n.artifacts/\n";
+    write(target, ".gitignore", text);
+    install({ source, target, log: quiet });
+    install({ source, target, log: quiet, update: true });
     assert.equal(readFileSync(join(target, ".gitignore"), "utf8"), text);
   });
 });
 
-test("gitignore: a .gitignore with no newline at the end gets the rules on new lines", () => {
-  withDirs((source, target) => {
-    write(target, ".gitignore", "node_modules/");
-    assert.equal(install({ source, target, log: quiet }).gitignore, "added");
-    const text = readFileSync(join(target, ".gitignore"), "utf8");
-    assert.equal(text, ["node_modules/", "", GITIGNORE_HEADER, ...GITIGNORE_RULES].join("\n") + "\n");
-    assert.equal(install({ source, target, log: quiet }).gitignore, "already");
-  });
-});
-
-test("gitignore: only the missing rules are appended, and the header is not repeated", () => {
-  withDirs((source, target) => {
-    write(target, ".gitignore", `${GITIGNORE_HEADER}\n${GITIGNORE_RULES[0]}\n`);
-    install({ source, target, log: quiet });
-    const lines = readFileSync(join(target, ".gitignore"), "utf8").split("\n");
-    assert.equal(lines.filter((l) => l === GITIGNORE_HEADER).length, 1);
-    for (const rule of GITIGNORE_RULES) assert.equal(lines.filter((l) => l === rule).length, 1, rule);
-  });
-});
-
-test("gitignore: a rule that ignores all of .artifacts/ counts as present", () => {
-  withDirs((source, target) => {
-    write(target, ".gitignore", ".artifacts/\n");
-    assert.equal(install({ source, target, log: quiet }).gitignore, "already");
-    assert.equal(readFileSync(join(target, ".gitignore"), "utf8"), ".artifacts/\n");
-  });
-});
-
-test("gitignore: CRLF line ends stay CRLF", () => {
-  withDirs((source, target) => {
-    write(target, ".gitignore", "dist\r\n");
-    install({ source, target, log: quiet });
-    const text = readFileSync(join(target, ".gitignore"), "utf8");
-    assert.ok(text.startsWith("dist\r\n\r\n"));
-    assert.ok(!/[^\r]\n/.test(text), "every line ends with CRLF");
-  });
-});
-
-test("gitignore: a symlinked .gitignore is never written, and the rules are printed", () => {
-  withDirs((source, target) => {
-    const outside = mkdtempSync(join(tmpdir(), "install-gi-out-"));
-    try {
-      writeFileSync(join(outside, "gi"), "dist\n");
-      symlinkSync(join(outside, "gi"), join(target, ".gitignore"));
-      const out = [];
-      const r = install({ source, target, log: (l) => out.push(l) });
-      assert.equal(r.gitignore, "manual");
-      assert.equal(readFileSync(join(outside, "gi"), "utf8"), "dist\n");
-      assert.ok(out.some((l) => l.includes(GITIGNORE_RULES[0])));
-    } finally {
-      rmSync(outside, { recursive: true, force: true });
-    }
-  });
-});
-
-test("gitignore: --dry-run writes no .gitignore", () => {
-  withDirs((source, target) => {
-    const r = install({ source, target, dryRun: true, log: quiet });
-    assert.equal(r.gitignore, "would-add");
-    assert.equal(existsSync(join(target, ".gitignore")), false);
-  });
-});
-
-test("gitignore: in a real repo, git ignores the whole .artifacts/ folder, review file included", () => {
+test("gitignore: tracked files under .artifacts/ stay, and the installer prints no git rm step", () => {
   const source = makeSource();
-  const target = realRepo();
-  try {
-    install({ source, target, log: quiet });
-    const files = [
-      ".artifacts/t/evidence/screenshots/after-375x812-light.png",
-      ".artifacts/t/evidence/video/flow.webm",
-      ".artifacts/t/review.md",
-      ".artifacts/t/ticket.md",
-      ".artifacts/t/evidence/index.json",
-      ".artifacts/t/evidence/output/test.txt",
-    ];
-    for (const f of files) write(target, f, "x\n");
-    write(target, "docs/logo.png", "x\n");
-    const ignored = (f) => gitOut(target, "check-ignore", "-q", "--no-index", f).status === 0;
-    for (const f of files) assert.ok(ignored(f), `${f} must be ignored`);
-    assert.ok(!ignored("docs/logo.png"), "files outside .artifacts/ stay visible to git");
-    const status = gitOut(target, "status", "--porcelain", "--untracked-files=all").out;
-    assert.doesNotMatch(status, /\.artifacts/);
-    assert.match(status, /docs\/logo\.png/);
-  } finally {
-    rmSync(source, { recursive: true, force: true });
-    rmSync(target, { recursive: true, force: true });
-  }
-});
-
-test("gitignore: a .gitignore from an older install, with only the media rules, gets the .artifacts/ rule", () => {
-  withDirs((source, target) => {
-    const old = ["# sstack: evidence media", ".artifacts/*/evidence/**/*.png", ".artifacts/*/evidence/**/*.mp4"].join("\n") + "\n";
-    write(target, ".gitignore", old);
-    assert.equal(install({ source, target, log: quiet }).gitignore, "added");
-    const text = readFileSync(join(target, ".gitignore"), "utf8");
-    assert.ok(text.startsWith(old), "old lines stay");
-    assert.ok(text.split("\n").includes(".artifacts/"));
-    assert.equal(install({ source, target, log: quiet }).gitignore, "already");
-  });
-});
-
-test("gitignore: files that git already tracks under .artifacts/ stay, and the output names the git rm step", () => {
-  const source = makeSource();
-  const target = realRepo();
+  const target = mkdtempSync(join(tmpdir(), "install-gi-"));
+  gitInit(target);
   try {
     write(target, ".artifacts/t/review.md", "old review\n");
     gitOut(target, "add", ".artifacts/t/review.md");
-    gitOut(target, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "x");
     const out = [];
     install({ source, target, log: (l) => out.push(l) });
     assert.equal(readFileSync(join(target, ".artifacts/t/review.md"), "utf8"), "old review\n");
-    assert.equal(gitOut(target, "ls-files", ".artifacts").out.trim(), ".artifacts/t/review.md");
-    assert.ok(out.some((l) => l.includes("git rm -r --cached .artifacts")), out.join("\n"));
-  } finally {
-    rmSync(source, { recursive: true, force: true });
-    rmSync(target, { recursive: true, force: true });
-  }
-});
-
-test("gitignore: a repo that tracks nothing under .artifacts/ gets no git rm step", () => {
-  const source = makeSource();
-  const target = realRepo();
-  try {
-    const out = [];
-    install({ source, target, log: (l) => out.push(l) });
     assert.ok(!out.some((l) => l.includes("git rm")), out.join("\n"));
   } finally {
     rmSync(source, { recursive: true, force: true });

@@ -68,7 +68,6 @@ test("ruling: --owner-approved skips the approval gate and no other gate", { tim
     [{ checkRuns: [run({ conclusion: "failure" })] }, 17], [{ checkRuns: [] }, 15], [{ pr: { changed_files: 1, draft: true } }, 11], [{ pr: { changed_files: 1, mergeable: false } }, 12],
     [{ pr: { changed_files: 1, auto_merge: { merge_method: "squash" } } }, 22], [{ review: { text: "nothing" } }, 20], [{ threads: [{ isResolved: false }] }, 19],
     [{ reviews: [approval({ state: "CHANGES_REQUESTED" })] }, 18], [{ pr: { changed_files: 1, base: { ref: "release" } } }, 13], [{ pr: { changed_files: 1, state: "closed" } }, 10],
-    [{ files: [{ filename: ".github/workflows/ci.yml", status: "modified" }, { filename: ".artifacts/t/evidence/a.png", status: "added" }], pr: { changed_files: 2 } }, 23],
   ]) {
     v = gate({ ...CI_FILE, ...patch }, { ownerApproved: HEAD });
     assert.equal(v.exitCode, code, `${JSON.stringify(patch)}: ${JSON.stringify(v.failures.map((f) => f.code))}`);
@@ -363,16 +362,12 @@ expectExit("review: two Range lines, the first names an old commit", { review: {
 expectExit("review: two Range lines, the first names the head and the second an old commit", { review: { text: reviewText("No findings.").replace("Mode:", `Range: origin/main (merge base ${"1".repeat(40)}) to ${OLD}\nMode:`) } }, 20);
 expectExit("review: a review of another branch (the commit is not in the history of the head)", { review: { text: reviewText("No findings.").replace(HEAD, OLD), ancestor: false } }, 20);
 expectExit("review: a commit that the repo does not have", { review: { text: reviewText("No findings.").replace(HEAD, "d".repeat(40)), known: false } }, 20);
-expectExit("review: code changed after the reviewed commit", { review: { text: reviewText("No findings.").replace(HEAD, OLD), ancestor: true, changedSinceReview: ["src/a.js", ".artifacts/t/review.md"] } }, 20);
-expectExit("review: a script under .artifacts changed after the reviewed commit", { review: { text: reviewText("No findings.").replace(HEAD, OLD), ancestor: true, changedSinceReview: [".artifacts/t/run.test.mjs"] } }, 20);
+expectExit("review: code changed after the reviewed commit", { review: { text: reviewText("No findings.").replace(HEAD, OLD), ancestor: true, changedSinceReview: ["src/a.js"] } }, 20);
+expectExit("review: a text file changed after the reviewed commit", { review: { text: reviewText("No findings.").replace(HEAD, OLD), ancestor: true, changedSinceReview: ["notes/review.md"] } }, 20);
 expectExit("review: the range starts after the first commit of the branch", { pr: { commits: 3 }, review: { text: reviewText("No findings."), coversBranch: false } }, 20);
 expectExit("review: a Range line with no merge base", rv(reviewText("No findings.").replace(/ \(merge base [0-9a-f]+\)/, "")), 20);
 expectExit("review: a file of 9 MB", rv(reviewText("No findings.") + "x".repeat(9 * 1024 * 1024)), 20);
 
-test("review: the review file can change in the last commit and stay fresh", { timeout: 120000 }, () => {
-  const v = gate({ review: { text: reviewText("No findings.").replace(HEAD, OLD), ancestor: true, changedSinceReview: [".artifacts/total-fix-1a2/review.md"] } });
-  assert.equal(v.exitCode, 0, JSON.stringify(v.failures));
-});
 test("review: fixed, won't fix with a reason and open low do not block", { timeout: 120000 }, () => {
   const text = reviewText(finding("S1", ["Status: fixed", "Severity: high"]) + finding("S2", ["Status: won't fix: the user agreed, out of scope", "Severity: medium"]) + finding("S3", ["Status: open", "Severity: low"]));
   const v = gate(rv(text));
@@ -934,19 +929,6 @@ test("L1: the fix for conflicts and for a branch that is behind is a merge of th
   }
 });
 
-test("L4: text files under .artifacts are fine in the pull request and after the review. Media and scripts are not", { timeout: 120000 }, () => {
-  const files = [".artifacts/t/review.md", ".artifacts/t/ticket.md", ".artifacts/t/evidence/index.json", ".artifacts/t/evidence/output/test.txt", "docs/a.md"].map((filename) => ({ filename, status: "added" }));
-  assert.equal(gate({ files, pr: { changed_files: files.length } }).exitCode, 0);
-  const later = (paths) => gate({ review: { text: reviewText("No findings.").replace(HEAD, OLD), ancestor: true, changedSinceReview: paths } }).exitCode;
-  assert.equal(later([".artifacts/t/review.md", ".artifacts/t/evidence/index.json", ".artifacts/t/evidence/output/test.txt"]), 0);
-  for (const p of [".artifacts/t/capture.mjs", ".artifacts/t/x.test.js", ".artifacts/t/run.sh", ".artifacts/index.json/../x.mjs", "artifacts/t/review.md", ".artifacts.md"]) assert.equal(later([p]), 20, p);
-  for (const p of [".artifacts/t/evidence/screenshots/a.png", ".artifacts/t/evidence/video/a.MP4", ".artifacts/t/a.svg"]) {
-    const v = gate({ files: [{ filename: "docs/a.md", status: "modified" }, { filename: p, status: "added" }], pr: { changed_files: 2 } });
-    assert.equal(v.exitCode, 23, p);
-    assert.match(v.failures[0].message, /Run land-evidence\.mjs <task>, which puts them on the branch evidence\/<task>\.$/);
-  }
-});
-
 test("L9: an acceptance check with the status fail blocks (exit 28). An untested check does not", { timeout: 120000 }, () => {
   const index = (statuses) => JSON.stringify({ schema: 1, checks: statuses.map((status, i) => ({ check: `check ${i}\nMERGED #1`, status })) });
   assert.deepEqual(acceptanceResults(index(["pass", "untested", "fail"])), { pass: 1, fail: ["check 2\nMERGED #1"], untested: ["check 1\nMERGED #1"] });
@@ -1074,7 +1056,7 @@ test("wait: auto-merge and conflict beat fix-cap and never add the head to faile
   assert.deepEqual(loadState(join(dir, "state.json"), 1_000_000, { repo: "acme/cart", number: 7 }).failedHeads, ["a".repeat(40), "b".repeat(40)]);
 }));
 
-test("preflight: an evidence branch is refused, and evidence files that git does not track do not make the tree dirty", { timeout: 90000 }, () => {
+test("preflight: an evidence branch is refused, and a file that git does not track makes the tree dirty", { timeout: 90000 }, () => {
   const dir = mkdtempSync(join(tmpdir(), "land-attack-pre-"));
   try {
     const g = (...a) => {
@@ -1094,21 +1076,9 @@ test("preflight: an evidence branch is refused, and evidence files that git does
     assert.equal(p.code, 30, p.message);
     assert.match(p.message, /is an evidence branch\. Fix: /);
     g("switch", "-q", "-c", "agent/t");
-    mkdirSync(join(dir, ".artifacts/t/evidence/screenshots"), { recursive: true });
-    writeFileSync(join(dir, ".artifacts/t/evidence/screenshots/a b.png"), "x");
-    writeFileSync(join(dir, ".artifacts/t/evidence/index.json"), "{}");
-    assert.equal(preflight(dir).code, 0, "evidence that git does not track stays local");
-    writeFileSync(join(dir, ".artifacts/t/evidence/capture.mjs"), "x");
-    assert.equal(preflight(dir).code, 0, "the capture script of prove sits in evidence/ (references/CAPTURE.md)");
-    writeFileSync(join(dir, ".artifacts/t/review.md"), "No findings.\n");
-    writeFileSync(join(dir, ".artifacts/t/ticket.md"), "x\n");
-    assert.equal(preflight(dir).code, 0, "the review file and the ticket copy stay local, also in a project whose .gitignore lacks .artifacts/");
-    writeFileSync(join(dir, ".artifacts/t/notes.txt"), "x");
-    assert.equal(preflight(dir).code, 33, "another file that git does not track is a change");
-    rmSync(join(dir, ".artifacts/t/notes.txt"));
-    mkdirSync(join(dir, "src/.artifacts/t/evidence"), { recursive: true });
-    writeFileSync(join(dir, "src/.artifacts/t/evidence/x.mjs"), "x");
-    assert.equal(preflight(dir).code, 33, "only the folder at the root counts");
+    assert.equal(preflight(dir).code, 0, "a clean tree on a task branch passes");
+    writeFileSync(join(dir, "notes.txt"), "x");
+    assert.equal(preflight(dir).code, 33, "a file that git does not track is a change");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -1171,7 +1141,7 @@ test("state: soundState keeps each sound event beside a bad one, and moves a tim
   assert.equal(s.passing, null);
 });
 
-test("evidence: the push works in a project whose .gitignore hides evidence media", { timeout: 120000 }, () => {
+test("evidence: the push works with the files in the git dir, and the work tree stays as it is", { timeout: 120000 }, () => {
   const root = mkdtempSync(join(tmpdir(), "land-attack-ev-"));
   try {
     const repo = join(root, "repo");
@@ -1183,22 +1153,19 @@ test("evidence: the push works in a project whose .gitignore hides evidence medi
     };
     spawnSync("git", ["init", "-q", "--bare", "-b", "main", join(root, "origin.git")]);
     g("init", "-q", "-b", "main");
-    // The lines that the installer adds: one for each media type.
-    writeFileSync(join(repo, ".gitignore"), ["png", "jpg", "jpeg", "webp", "gif", "mp4", "webm"].map((x) => `.artifacts/*/evidence/**/*.${x}`).join("\n") + "\n");
     writeFileSync(join(repo, "a.txt"), "a\n");
     g("add", "-A");
     g("commit", "-q", "-m", "base");
     g("remote", "add", "origin", join(root, "origin.git"));
     g("push", "-q", "origin", "main");
-    const ev = join(repo, ".artifacts/t1/evidence");
+    const ev = join(repo, ".git/sstack/t1/evidence");
     mkdirSync(join(ev, "screenshots"), { recursive: true });
     mkdirSync(join(ev, "output"));
     const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64");
     writeFileSync(join(ev, "screenshots/a.png"), png);
     writeFileSync(join(ev, "output/run.txt"), "Command: true\nExit code: 0\n");
     writeFileSync(join(ev, "index.json"), JSON.stringify({ schema: 1, task: "t1", checks: [{ check: "It works.", status: "pass", evidence: [{ path: "screenshots/a.png" }, { path: "output/run.txt" }] }] }));
-    assert.equal(spawnSync("git", ["check-ignore", "-q", ".artifacts/t1/evidence/screenshots/a.png"], { cwd: repo }).status, 0, "git ignores the image");
-    assert.equal(spawnSync("git", ["check-ignore", "-q", ".artifacts/t1/evidence/output/run.txt"], { cwd: repo }).status, 1, "git sees the text file");
+    assert.equal(g("status", "--porcelain"), "", "git shows no evidence file in the work tree");
     const before = g("status", "--porcelain");
     const r = spawnSync(NODE, [join(SCRIPTS, "land-evidence.mjs"), "t1"], { cwd: repo, encoding: "utf8" });
     assert.equal(r.status, 0, r.stdout + r.stderr);
@@ -1252,8 +1219,8 @@ test("L11: a gap in the chain is stale (exit 20), also when the last range ends 
 
 test("L11: a chain whose last range ends before a product change is stale", { timeout: 120000 }, () => {
   const text = chainText([[M, A], [A, B]]);
-  assert.equal(chainState(text, { ancestor: true, changedSinceReview: [".artifacts/t/review.md", "src/layout.css"] }).state, "stale");
-  assert.equal(chainState(text, { ancestor: true, changedSinceReview: [".artifacts/t/review.md"] }).state, "fresh");
+  assert.equal(chainState(text, { ancestor: true, changedSinceReview: ["src/layout.css"] }).state, "stale");
+  assert.equal(chainState(text, { ancestor: true, changedSinceReview: [] }).state, "fresh");
   assert.equal(chainState(text, { ancestor: false }).state, "not-ancestor");
   assert.equal(chainState(text, { ancestor: true, coversBranch: false }).state, "partial");
 });
@@ -1292,9 +1259,10 @@ test("L11: a chain of ranges with real git: fresh, then a gap, then a product ch
     const base = commit("a.txt", "a\n", "base");
     g("switch", "-q", "-c", "agent/t");
     const a = commit("src/a.js", "1\n", "work");
-    commit(".artifacts/t/review.md", "first review\n", "review file");
+    g("commit", "-q", "--allow-empty", "-m", "review file");
     const b = commit("src/layout.css", "x\n", "a new layout during prove");
-    const head = commit(".artifacts/t/review.md", "first review and follow-up\n", "follow-up review");
+    g("commit", "-q", "--allow-empty", "-m", "follow-up review");
+    const head = g("rev-parse", "HEAD");
     const git = localGit(dir);
     const chain = (ranges) => reviewEvidence(chainText(ranges), head, git, { prCommits: 4 }).state;
     assert.equal(chain([[base.slice(0, 7), a.slice(0, 7)]]), "stale", "the first review alone does not cover the new layout");
@@ -1334,7 +1302,8 @@ test("L11: commits merged in from main do not count as reviewed commits of the p
     g("switch", "-q", "agent/t");
     g("merge", "-q", "--no-edit", "main");
     const merge = g("rev-parse", "HEAD");
-    const head = commit(".artifacts/t/review.md", "review\n", "review file");
+    g("commit", "-q", "--allow-empty", "-m", "review file");
+    const head = g("rev-parse", "HEAD");
     // The commits of the pull request, as GitHub lists them: C1, C2, the merge and the review file.
     const prShas = g("rev-list", "main..HEAD").split("\n");
     const opts = { prCommits: prShas.length, prShas };
@@ -1414,10 +1383,10 @@ test("evidence: a repo with no git identity gets the fixed identity of the stack
     g("push", "-q", "origin", "main");
     // With this setting git refuses to guess an identity, so the repo has none.
     g("config", "user.useConfigOnly", "true");
-    const ev = join(repo, ".artifacts/t1/evidence/output");
+    const ev = join(repo, ".git/sstack/t1/evidence/output");
     mkdirSync(ev, { recursive: true });
     writeFileSync(join(ev, "run.txt"), "Command: true\nExit code: 0\n");
-    writeFileSync(join(repo, ".artifacts/t1/evidence/index.json"), JSON.stringify({ schema: 1, task: "t1", checks: [{ check: "It works.", status: "pass", evidence: [{ path: "output/run.txt" }] }] }));
+    writeFileSync(join(repo, ".git/sstack/t1/evidence/index.json"), JSON.stringify({ schema: 1, task: "t1", checks: [{ check: "It works.", status: "pass", evidence: [{ path: "output/run.txt" }] }] }));
     const r = spawnSync(NODE, [join(SCRIPTS, "land-evidence.mjs"), "t1"], { cwd: repo, encoding: "utf8", env });
     assert.equal(r.status, 0, r.stdout + r.stderr);
     const who = spawnSync("git", ["log", "-1", "--format=%an <%ae> | %cn <%ce>", "evidence/t1"], { cwd: join(root, "origin.git"), encoding: "utf8", env }).stdout.trim();

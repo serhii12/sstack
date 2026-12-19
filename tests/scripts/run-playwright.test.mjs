@@ -57,8 +57,8 @@ function setup(mode) {
     capture,
     `import { chromium } from "playwright";
 import { mkdirSync, writeFileSync } from "node:fs";
-mkdirSync(".artifacts/t/evidence", { recursive: true });
-writeFileSync(".artifacts/t/evidence/out.txt", JSON.stringify({ chromium, args: process.argv.slice(2) }));
+mkdirSync("captures/t/evidence", { recursive: true });
+writeFileSync("captures/t/evidence/out.txt", JSON.stringify({ chromium, args: process.argv.slice(2) }));
 process.exit(Number(process.argv[2] ?? 0));
 `,
   );
@@ -74,7 +74,7 @@ test("runs the capture with playwright from the temp folder, and the paths point
   try {
     const code = go(s, ["0", "x"]);
     assert.equal(code, 0, s.log.join("\n"));
-    const out = JSON.parse(readFileSync(join(s.project, ".artifacts/t/evidence/out.txt"), "utf8"));
+    const out = JSON.parse(readFileSync(join(s.project, "captures/t/evidence/out.txt"), "utf8"));
     assert.deepEqual(out, { chromium: { fake: true }, args: ["0", "x"] });
     const calls = readFileSync(join(s.root, "calls.log"), "utf8");
     assert.match(calls, /prove-playwright-[^ ]* npm ci --no-audit --no-fund --ignore-scripts/);
@@ -88,7 +88,7 @@ test("nothing goes into the project: no package.json, lockfile or node_modules",
   const s = setup();
   try {
     assert.equal(go(s), 0);
-    assert.deepEqual(readdirSync(s.project).sort(), [".artifacts", "capture.mjs"]);
+    assert.deepEqual(readdirSync(s.project).sort(), ["capture.mjs", "captures"]);
   } finally {
     rmSync(s.root, { recursive: true, force: true });
   }
@@ -120,7 +120,7 @@ test("a failed install exits 3 and does not run the capture", () => {
     const s = setup(mode);
     try {
       assert.equal(go(s), EXIT.INSTALL, mode);
-      assert.equal(existsSync(join(s.project, ".artifacts")), false, mode);
+      assert.equal(existsSync(join(s.project, "captures")), false, mode);
       assert.match(s.log.join("\n"), /Fix: /, mode);
     } finally {
       rmSync(s.root, { recursive: true, force: true });
@@ -231,8 +231,8 @@ test("cli: install output goes to stderr, stdout keeps only capture output, and 
       capture,
       `import { chromium } from "playwright";
 import { mkdirSync, writeFileSync } from "node:fs";
-mkdirSync(".artifacts/t/evidence", { recursive: true });
-writeFileSync(".artifacts/t/evidence/out.json", JSON.stringify({ chromium, args: process.argv.slice(2) }));
+mkdirSync("captures/t/evidence", { recursive: true });
+writeFileSync("captures/t/evidence/out.json", JSON.stringify({ chromium, args: process.argv.slice(2) }));
 process.stdout.write("CAPTURE_ONLY\\n");
 `,
     );
@@ -253,7 +253,7 @@ process.stdout.write("CAPTURE_ONLY\\n");
     assert.match(r.stderr, /NPM_INSTALL_NOISE/);
     assert.match(r.stderr, /PLAYWRIGHT_DOWNLOAD_NOISE/);
     assert.match(r.stderr, /run-playwright: installs playwright@/);
-    const out = JSON.parse(readFileSync(join(project, ".artifacts/t/evidence/out.json"), "utf8"));
+    const out = JSON.parse(readFileSync(join(project, "captures/t/evidence/out.json"), "utf8"));
     assert.deepEqual(out, { chromium: { fake: true }, args: ["hello world", "arg two"] });
     assert.deepEqual(readdirSync(tmpRoot), []);
   } finally {

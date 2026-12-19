@@ -14,7 +14,6 @@
 // `master`. The first three follow skills/land/scripts/land-risk.mjs, as a copy, because a
 // skill ships only its own folder. The diff starts at the merge base of that
 // ref and HEAD, so changes that landed on the base after you branched stay out.
-// Files under `.artifacts/` are left out. They hold review notes, not code.
 // Lockfiles stay in the file lists, but their diff is left out. A package manager writes them, and one
 // lockfile can be most of the diff (e2e run 2: 111 KB of a 141 KB diff, and a reviewer cut it with
 // `head -c`). `--include-lockfiles` shows them.
@@ -37,7 +36,6 @@ const USAGE = "Usage: node scripts/review-range.mjs [--base <ref>] [--stat] [--j
 // Tried after the target of `origin/HEAD`, in this order.
 const DEFAULT_BASES = ["origin/main", "origin/master", "main", "master"];
 const BASES_TRIED = "the target of origin/HEAD, origin/main, origin/master, main and master";
-const EXCLUDE = ":(exclude).artifacts";
 // Lockfiles that package managers write. Matched by file name, in any folder.
 export const LOCKFILES = ["package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb", "Cargo.lock", "poetry.lock", "uv.lock", "Gemfile.lock", "composer.lock", "go.sum"];
 const LOCK_EXCLUDES = LOCKFILES.map((f) => `:(exclude,glob)**/${f}`);
@@ -60,7 +58,7 @@ function git(cwd, args) {
 const names = (out) => out.split("\0").filter((s) => s !== "");
 
 function listFiles(top, extra) {
-  const r = git(top, ["diff", "--name-only", "-z", "--no-renames", ...extra, "--", ".", EXCLUDE]);
+  const r = git(top, ["diff", "--name-only", "-z", "--no-renames", ...extra, "--", "."]);
   if (r.status !== 0) throw new UsageError(`git diff failed (${r.err}). Fix: run \`git status\` in the repo and fix what it reports.`);
   return names(r.out);
 }
@@ -108,7 +106,7 @@ export function collect(repoArg, baseArg, { withDiff = true, includeLockfiles = 
   const changed = listFiles(root, [base.mergeBase]);
   const u = git(root, ["ls-files", "--others", "--exclude-standard", "-z"]);
   if (u.status !== 0) throw new UsageError(`git ls-files failed (${u.err}). Fix: run \`git status\` in the repo.`);
-  const untracked = names(u.out).filter((p) => p !== ".artifacts" && !p.startsWith(".artifacts/"));
+  const untracked = names(u.out);
 
   const lockfiles = includeLockfiles ? [] : [...new Set([...changed, ...untracked].filter(isLockfile))].sort();
   const result = { repo: root, base: { ref: base.ref, mergeBase: base.mergeBase }, head: headSha, committed, staged, unstaged, untracked, lockfilesLeftOut: lockfiles };
@@ -118,7 +116,7 @@ export function collect(repoArg, baseArg, { withDiff = true, includeLockfiles = 
 
   if (withDiff) {
     // Tracked files: the merge base against the working tree covers commits, staged and unstaged work in one diff.
-    const d = git(root, ["diff", "--no-ext-diff", "--no-textconv", "--no-color", "--src-prefix=a/", "--dst-prefix=b/", base.mergeBase, "--", ".", EXCLUDE, ...(includeLockfiles ? [] : LOCK_EXCLUDES)]);
+    const d = git(root, ["diff", "--no-ext-diff", "--no-textconv", "--no-color", "--src-prefix=a/", "--dst-prefix=b/", base.mergeBase, "--", ".", ...(includeLockfiles ? [] : LOCK_EXCLUDES)]);
     if (d.status !== 0) throw new UsageError(`git diff failed (${d.err}). Fix: run \`git status\` in the repo and fix what it reports.`);
     let diff = d.out;
     for (const f of untracked) {
@@ -143,7 +141,6 @@ export function header(r) {
     lines.push(`#   ${label}: ${list.length}`);
     for (const f of list) lines.push(`#     ${f}`);
   }
-  lines.push("# Left out: .artifacts/");
   if (r.lockfilesLeftOut?.length) lines.push(`# Diff left out, lockfiles (run with --include-lockfiles to see them): ${r.lockfilesLeftOut.join(", ")}`);
   return lines.join("\n") + "\n";
 }

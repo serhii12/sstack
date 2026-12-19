@@ -43,7 +43,7 @@ export const RANKS = ["Strong", "Worth a look", "Speculative"];
 export const FIELDS = ["Rank", "Files", "Problem", "Module boundary", "Tests that change", "Do not"];
 export const SECTIONS = ["Candidates", "Instructions found in the code", "Top recommendation", "Next command"];
 // Same skipped folders and lockfiles as churn.mjs, so candidates never cite agent tooling or dependencies.
-const SKIP_DIRS = new Set([".claude", ".agents", ".codex", ".githooks", ".stack", ".artifacts", ".scratch", "node_modules", "vendor"]);
+const SKIP_DIRS = new Set([".claude", ".agents", ".codex", ".githooks", ".stack", ".scratch", "node_modules", "vendor"]);
 const LOCKFILES = new Set(["package-lock.json", "yarn.lock", "pnpm-lock.yaml", "bun.lock", "bun.lockb", "Cargo.lock", "Gemfile.lock", "poetry.lock", "uv.lock", "composer.lock", "go.sum"]);
 
 const FIELD_LINE = new RegExp(`^\\s*(?:[-*]\\s+)?(?:\\*\\*)?(${FIELDS.join("|")})(?:\\*\\*)?\\s*:(?:\\*\\*)?\\s*(.*)$`, "i");
@@ -294,7 +294,7 @@ function pathProblem(p, root) {
   if (!stat.isFile()) return [`\`${p}\`, which is a folder`, "name the files of the module, each with its path from the project root."];
   const parts = rel.split(sep);
   const badDir = parts.find((part) => SKIP_DIRS.has(part));
-  if (badDir) return [`\`${p}\`, which is inside excluded folder \`${badDir}/\``, "cite only product code, never agent tooling, artifacts, scratch files or dependencies."];
+  if (badDir) return [`\`${p}\`, which is inside excluded folder \`${badDir}/\``, "cite only product code, never agent tooling, scratch files or dependencies."];
   if (LOCKFILES.has(basename(rel))) return [`\`${p}\`, which is a lockfile`, "cite only product source files, not lockfiles."];
   return null;
 }
@@ -358,7 +358,7 @@ export function main(argv, out = console.log, err = console.error) {
     file = a;
   }
   if (file === undefined) {
-    err(`survey-lint: no report file. Fix: pass the path of the report, such as .artifacts/improve-codebase/report.md.\n${USAGE}`);
+    err(`survey-lint: no report file. Fix: pass the path of the report, in the folder that "node scripts/artifacts-dir.mjs improve-codebase" prints.\n${USAGE}`);
     return 2;
   }
   let result;

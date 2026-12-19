@@ -26,12 +26,10 @@
 //   [18] no reviewer's latest review requests changes (on any commit, bots included)
 //   [19] no review thread is unresolved (outdated threads are ignored only if the config says so)
 //   [20] the ranges of the peer-review file make one chain with no gap, from the merge base of the head
-//        and the base of the pull request to the head commit (or to a commit after which only text
-//        files under `.artifacts/` changed), and no finding is open unless its severity is low
+//        and the base of the pull request to the head commit, and no finding is open unless its severity
+//        is low
 //   [28] no acceptance check in the evidence index of the task has the status `fail` (`untested`
 //        does not block)
-//   [23] no image or video under `.artifacts/` is in the pull request (land-evidence.mjs puts them on
-//        the branch `evidence/<task>`)
 //   [21] the risk (land-lib.mjs computeRisk, config from the default branch) is low or medium. Or the
 //        risk is high and a person approved: a review APPROVED on the head sha, latest for that person,
 //        by an account of type User that is not a bot, not the PR author, not the gh user, not the author
@@ -81,21 +79,15 @@ export const EXIT = {
   ok: 0, usage: 2, data: 3,
   notOpen: 10, draft: 11, notMergeable: 12, wrongBase: 13, noChecks: 14, checkMissing: 15, checkPending: 16,
   checkFailed: 17, changesRequested: 18, unresolvedThreads: 19, reviewStale: 20, approvalMissing: 21, autoMerge: 22,
-  evidenceMedia: 23, mergeMethod: 24, mergeFailed: 25, mergeNotSeen: 26, noteFailed: 27, acceptanceFailed: 28, ticketNotClosed: 29,
+  mergeMethod: 24, mergeFailed: 25, mergeNotSeen: 26, noteFailed: 27, acceptanceFailed: 28, ticketNotClosed: 29,
   onDefault: 30, detached: 31, noCommits: 32, dirtyTree: 33, noBase: 34,
 };
 
 // The order in which gates report. The exit code is the code of the first failure in this list.
-export const ORDER = [10, 11, 13, 22, 12, 14, 17, 15, 16, 18, 19, 20, 28, 23, 21];
+export const ORDER = [10, 11, 13, 22, 12, 14, 17, 15, 16, 18, 19, 20, 28, 21];
 const WRITE_ASSOCIATION = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
 const WRITE_PERMISSION = new Set(["admin", "maintain", "write"]);
-const MEDIA = /\.(png|jpe?g|gif|webp|avif|bmp|tiff?|svg|mp4|mov|webm|mkv|avi|m4v)$/i;
 const FULL_SHA = /^[0-9a-f]{40}$/;
-// The review file and the rest of `.artifacts/` are local: the installer makes git ignore them, and
-// this script reads the review from the path of `--review`. An older project can still track text
-// files there. Such a file can change after the reviewed commit and does not make the review stale.
-// A script cannot.
-const ARTIFACT_TEXT = /^\.artifacts\/.+\.(md|json|txt)$/;
 export const EVIDENCE_PREFIX = "evidence/";
 // The branch and directory of the prototype skill. Prototype code is throwaway and has no tests, so it never merges.
 export const PROTOTYPE_PREFIX = "prototype/";
@@ -201,9 +193,8 @@ const sameCommit = (a, b) => typeof a === "string" && typeof b === "string" && M
  * range before it ends. The chain must start at or before the first commit of the pull request
  * (`prCommits` is the number of its commits, `prShas` their shas). With `baseSha` (the base of the pull
  * request on GitHub), it must start at the merge base of that commit and the head. It must end at the
- * head, or at an ancestor of the head after which only text files under `.artifacts/` changed.
- * Exception: when the head is the reviewed end plus a clean merge of the base (`mergeTree` gives the
- * head tree, apart from text files under `.artifacts/`), no new review is needed.
+ * head. Exception: when the head is the reviewed end plus a clean merge of the base (`mergeTree` gives
+ * the head tree), no new review is needed.
  */
 export function reviewEvidence(text, headSha, repoGit, { prCommits = null, prShas = null, baseSha = null } = {}) {
   if (text === null || text === undefined) return { state: "missing" };
@@ -239,7 +230,7 @@ export function reviewEvidence(text, headSha, repoGit, { prCommits = null, prSha
       if (mergeBase && repoGit.isAncestor(chain[0].start, mergeBase) && repoGit.isAncestor(last, headSha)) {
         const tree = repoGit.mergeTree?.(last, mergeBase) ?? null;
         const diff = tree ? repoGit.changedPaths(tree, headSha) : null;
-        baseMergeOnly = diff !== null && diff.every((p) => ARTIFACT_TEXT.test(p));
+        baseMergeOnly = diff !== null && diff.length === 0;
       }
     }
     return baseMergeOnly;
@@ -258,12 +249,11 @@ export function reviewEvidence(text, headSha, repoGit, { prCommits = null, prSha
     if (!repoGit?.isAncestor(last, headSha)) return { ...base, state: "not-ancestor" };
     const changed = repoGit.changedPaths(last, headSha);
     if (changed === null) return { ...base, state: "unknown-commit" };
-    const code = changed.filter((p) => !ARTIFACT_TEXT.test(p));
-    if (code.length && !(mergeBaseNow && onlyBaseMerge(mergeBaseNow))) return { ...base, state: "stale", changedAfter: code };
+    if (changed.length && !(mergeBaseNow && onlyBaseMerge(mergeBaseNow))) return { ...base, state: "stale", changedAfter: changed };
   }
-  // Count from the start of the chain to the head. The commits after the last reviewed commit hold
-  // only text files under `.artifacts/` (checked above), so the chain covers the branch when its start
-  // is at or before the first commit of the pull request.
+  // Count from the start of the chain to the head. The head and the last reviewed commit have
+  // the same tree (checked above), so the chain covers the branch when its start is at or before the
+  // first commit of the pull request.
   const covered = repoGit.countCommits(chain[0].start, headSha);
   if (covered === null || (Number.isInteger(prCommits) && covered < prCommits)) return { ...base, state: "partial", covered, prCommits };
   // The count above also holds commits that a merge of the default branch brought in. So a chain that
@@ -393,12 +383,12 @@ export const FINDING_STATES = { open: ["fixed", "won't fix: <reason>"], fixed: [
  *                 open findings (20 with the review state `open-findings`: the user decides on each one)
  *   wait          the checks are not done (15, 16)
  *   fix           the agent can act: conflicts or behind (12), a failed CI check (17), a stale review or
- *                 a gap (20), media in the branch (23)
+ *                 a gap (20)
  *   stopped       every other code, such as a failed acceptance check (28). `land` writes no new code for
  *                 it. Report it and stop
  */
 export const GATE_STATES = ["pass", "merged", "needs-person", "wait", "fix", "stopped"];
-const STATE_OF_EXIT = { 21: "needs-person", 18: "needs-person", 19: "needs-person", 15: "wait", 16: "wait", 12: "fix", 17: "fix", 20: "fix", 23: "fix" };
+const STATE_OF_EXIT = { 21: "needs-person", 18: "needs-person", 19: "needs-person", 15: "wait", 16: "wait", 12: "fix", 17: "fix", 20: "fix" };
 export function gateState(exitCode, merged = false, reviewState = null) {
   if (exitCode === 0) return merged ? "merged" : "pass";
   if (exitCode === EXIT.reviewStale && reviewState === "open-findings") return "needs-person";
@@ -559,9 +549,6 @@ export function decide(state, { review = { state: "missing" }, branch = null, ow
   if (row.blocks) fail(EXIT.reviewStale, row.what(rv), row.fix);
   // 28: a failed acceptance check blocks. An untested one does not: the body and the report list it.
   if (acceptance?.fail?.length) fail(EXIT.acceptanceFailed, `${acceptance.fail.length} acceptance check(s) have the status fail in the evidence index: ${acceptance.fail.slice(0, 5).map((c) => quoteName(c, 80)).join(", ")}`, "stop and report it. land writes no new code for it. The user can type /build to fix the change, and prove runs again there. If the user tells you to merge with a failed check, the user merges by hand on GitHub");
-  // 23: media in the PR.
-  const media = prPaths(state.files).filter((p) => p.startsWith(".artifacts/") && MEDIA.test(p));
-  if (media.length) fail(EXIT.evidenceMedia, `the pull request adds evidence media (${media.slice(0, 3).map((p) => quoteName(p)).join(", ")}${media.length > 3 ? ", more" : ""})`, "remove the images and video from the task branch. Run land-evidence.mjs <task>, which puts them on the branch evidence/<task>");
   // 21: risk and approval. Only a high risk needs a person.
   const files = Array.isArray(state.files) ? state.files : [];
   const incomplete = !Number.isInteger(pr.changed_files) || pr.changed_files > files.length || files.some((f) => typeof f?.filename !== "string");
@@ -672,11 +659,8 @@ export function preflight(dir = ".", baseArg) {
   const ahead = git(root, ["rev-list", "--count", `${base}..HEAD`]);
   const count = ahead.ok ? Number(ahead.out.trim()) : 0;
   if (count === 0) return { code: EXIT.noCommits, message: msg(`branch ${branch} has no commit that ${base} lacks`, "commit the work of the ticket first. Type /build to do it"), branch, base };
-  // The review file, the ticket copy and the evidence of `prove` stay local and are never committed.
-  // So these files that git does not track do not count as changes. This also holds in a project
-  // whose .gitignore has no `.artifacts/` rule yet.
   const st = git(root, ["status", "--porcelain=v1", "-z", "--untracked-files=all"]);
-  const dirty = st.out.split("\0").filter((l) => l !== "" && !/^\?\? \.artifacts\/[^/]+\/(evidence\/|review\.md$|ticket\.md$)/.test(l));
+  const dirty = st.out.split("\0").filter((l) => l !== "");
   if (!st.ok || dirty.length > 0) return { code: EXIT.dirtyTree, message: msg(`the work tree of ${branch} has changes that are not committed`, "commit or remove them, then run this check again. Do not use git stash"), branch, base };
   return { code: EXIT.ok, message: `Branch ${branch} is ready to push: ${count} commit(s) ahead of ${base}, clean work tree.`, branch, base, ahead: count };
 }
@@ -799,7 +783,7 @@ export function main(argv, { fetcher = ghFetcher(), out = (s) => process.stdout.
   let merged = null;
   try {
     let review;
-    // The evidence index of the task sits beside the review file: .artifacts/<task>/evidence/index.json.
+    // The evidence index of the task sits beside the review file: <git common dir>/sstack/<task>/evidence/index.json.
     const acceptance = o.review ? acceptanceResults(readSmall(join(dirname(resolve(cwd, o.review)), "evidence", "index.json"))) : null;
     if (o.input) {
       state = JSON.parse(readFileSync(o.input, "utf8"));
