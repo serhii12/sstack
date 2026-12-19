@@ -7,7 +7,7 @@ disable-model-invocation: true
 
 # Spec
 
-`spec` is a typed workflow. It runs only when the user types `/spec`. It reads this conversation, turns it into one spec, and goes on to the ticket breakdown in the same run. The user approves the breakdown once. A spec is a written record of what the user decided. A fresh session can then pick up the work without the user explaining it again. A spec records decisions the user made. It is never the place to make new decisions.
+`spec` is a typed workflow. The user types `/spec`, or `grill` goes on to it after the user confirms the summary. It reads this conversation, turns it into one spec, and goes on to the ticket breakdown in the same run. The user approves the breakdown once. A spec is a written record of what the user decided. A fresh session can then pick up the work without the user explaining it again. A spec records decisions the user made. It is never the place to make new decisions.
 
 ## It asks nothing new
 

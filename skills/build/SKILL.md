@@ -62,7 +62,7 @@ Load two skills before any other step of this section, in this order: the agent 
 
 Then read `../code-craft/references/RULES.md`. If the ticket touches a file that ends in `.ts`, `.tsx`, `.mts` or `.cts`, also read `../code-craft/references/TYPESCRIPT.md`. If `code-craft` is missing, skip both files and say so in the report. Write one test at the test boundary of the ticket yourself. A test boundary is the public interface where a test watches behavior without reaching inside.
 
-- `test-craft` waits for the user to confirm test boundaries. `build` must not wait. Tell `test-craft` that the boundaries are agreed. Give it the boundaries that the Acceptance checks of the ticket or the spec name. No fence yet
+- Give `test-craft` the boundaries that the Acceptance checks of the ticket or the spec name. Then it does not wait for the user. No fence yet
 - If neither names a boundary, pick the public interface that the first Acceptance check observes. Name it under "Boundary chosen by build". If the ticket has no public interface to test at, that is a design question: stop and report it. No fence yet
 - Before you write the code, run the test. Watch it fail for the reason that the ticket describes. Keep the failing output for the report. No fence yet
 - Work one slice at a time: one failing test, then its code, then the next test.

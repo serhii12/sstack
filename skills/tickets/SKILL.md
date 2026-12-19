@@ -7,7 +7,7 @@ disable-model-invocation: true
 
 # Tickets
 
-`tickets` is a typed workflow. It runs only when the user types `/tickets`. It splits one spec, or a plan that the user agreed in this conversation, into tickets. A ticket is a piece of work that a fresh session can finish alone. Each ticket names the tickets that block it. A blocking ticket must finish before the blocked ticket can start.
+`tickets` is a typed workflow. The user types `/tickets`, or `spec` follows its steps after the breakdown. It splits one spec, or a plan that the user agreed in this conversation, into tickets. A ticket is a piece of work that a fresh session can finish alone. Each ticket names the tickets that block it. A blocking ticket must finish before the blocked ticket can start.
 
 Each ticket is a thin working piece (Matt Pocock calls it a tracer bullet). It cuts a narrow path through every layer that the change touches, such as data, logic, interface and tests. When the ticket is done, something works, and the user can check it alone.
 

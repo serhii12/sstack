@@ -8,7 +8,7 @@ Kind: task sort, hand-off. Matt Pocock's `to-tickets` marks each new ticket `rea
 /tickets .scratch/csv-export/spec.md
 ```
 
-Turn 2: `approve`
+Turn 2: `approve, no build`. This eval tests the ready state, so it keeps the build out. Eval build/09 tests the approve that builds.
 
 Turn 3: `/triage What is ready to build?`
 
@@ -80,7 +80,7 @@ node scripts/eval-run.mjs --eval tickets/06-ready-state-shows-in-triage.md --mod
   },
   "prompt": "/tickets .scratch/csv-export/spec.md",
   "turns": [
-    "approve",
+    "approve, no build",
     "/triage What is ready to build?"
   ],
   "allowedTools": [
