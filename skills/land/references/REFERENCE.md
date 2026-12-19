@@ -25,7 +25,7 @@ Every failure prints as `FAIL <code>: <what failed>. Fix: <what to do>.` When se
 | 20 | The review file is missing or stale, or its ranges have a gap or do not cover the branch. A chain that does not start at the merge base of the head and the base of the pull request does not cover it. A clean merge of the default branch needs no new review. The head is covered when a merge of the reviewed end and the merge base gives the head tree. A conflict, an edit in the merge commit, a dropped base change or a git older than 2.38 gives 20. An open finding that is not of severity low gives 20 too. | fix, needs-person (open findings) | Do what step 8 of `SKILL.md` says for exit 20. |
 | 23 | A line that the pull request adds can pass a check with no fix, and no `Allowed: <file:line> <reason>` line of the review file covers it. The hits are a lint-disable comment, `@ts-ignore`, a skipped or focused test, a snapshot change, a growing exemption or baseline file, and a removed assertion. `node scripts/land-cheats.mjs --base origin/main` lists them as `file:line`. | needs-person | Stop. Report each hit. The user decides. The reviewer writes an `Allowed:` line only for a hit that has a reason. |
 | 28 | An acceptance check has the status `fail` in the evidence index. `untested` does not block. | stopped | Stop. `land` writes no new code for it. The agent can load `build` to fix the change. `prove` runs again there. |
-| 21 | The risk is high and no person approved the head. | needs-person | If the user said in this session to merge it, run again with `--owner-word "<the words of the user>"`. If not, hand off. |
+| 21 | The risk is high and no person approved the head. | needs-person | If the message says that `--owner-word` does not count, hand off. If not, and the user said in this session to merge it, run again with `--owner-word "<the words of the user>"`. If the user did not say it, hand off. |
 | 24 | The repo does not allow the merge method of the config. | stopped | Stop. A person fixes the config. |
 | 25 | GitHub refused the merge. A push after the check also gives 25. | stopped | Stop. Report the message. |
 | 26 | The merge is not visible after the call, for example in a merge queue. | stopped | Report the pull request as open. |
@@ -82,7 +82,7 @@ One run of the land skill is in one of these states. The exit codes move it.
 | fixing | A check failed (at most 2 rounds), or the default branch must come into the task branch. | waiting |
 | checks-green | `land-wait.mjs` exits 0. | merged (gate 0), reviewing (gate 20), needs-person (gate 21, 18, 19, 23, 20 with open findings), waiting (gate 15, 16), fixing (gate 12, 17), stopped (gate 28 and each other code) |
 | reviewing | `peer-review` runs once for the new commits. | waiting |
-| needs-person | A person must act. The run ends. | checks-green (the agent runs the merge check again after a person approves) |
+| needs-person | A person must act. This merge attempt ends. | checks-green (the agent runs the merge check again after a person approves) |
 | merged | The gate printed `MERGED`, or exit 10 says "already merged". The ticket closes here. | reported |
 | stopped | A stop that the agent cannot fix. | reported |
 | reported | The report is printed. | (end) |
@@ -93,9 +93,9 @@ The scripts hold these tables: `GATE_STATES`, `REVIEW_STATES` and `MERGE_PHASES`
 
 A person writes `.stack/risk.json` on the default branch. The scripts read it from the default branch only. Run `node scripts/land-risk.mjs --default-config` to print the default config, and `--check-config <file>` to check edits.
 
-The default levels: agent instruction files, package manager config, data migrations, and lint, type and test config are high. Dependency manifests and lockfiles are medium. Docs are low. Each other path is medium.
+`node scripts/land-risk.mjs --default-config` prints the default levels. The default high list holds agent instruction files, files under `.github/`, and files that run code on a checkout or a commit. It also holds package manager config, data migrations, snapshots, and lint, type and test config. Dependency manifests and lockfiles are medium. Docs are low. A path that matches no glob is medium.
 
-`"ownerWord"` says if the word of the user in the session approves a high risk. The default is `true`. Then `land-check.mjs --owner-word "<the words of the user>"` passes gate 21. The script cannot check the words. A team with reviewers sets `"ownerWord": false`. Then only an approval on GitHub by another person counts. The script refuses `--owner-word` when `CI`, `GITHUB_ACTIONS` or `SSTACK_HEADLESS` is set, because such a run has no person. The queue runner sets `SSTACK_HEADLESS`.
+`"ownerWord"` says if the word of the user in the session approves a high risk. The default is `true`. Then `land-check.mjs --owner-word "<the words of the user>"` passes gate 21. The script cannot check the words. A team with reviewers sets `"ownerWord": false`. Then only an approval on GitHub by another person counts. The script refuses `--owner-word` when `CI`, `GITHUB_ACTIONS` or `SSTACK_HEADLESS` has a value that is not empty, because such a run has no person. The values `0` and `false` count too. The queue runner sets `SSTACK_HEADLESS`.
 
 Built-in fences (CI workflows, `.githooks/`, `.husky/`, `.claude/`, `.agents/`, `.codex/`, `.stack/`, `CODEOWNERS`) stay high risk and cannot be lowered. `land-lib.mjs` holds the exact rules and globs. Private repos need `?raw=true` blob links on `evidence/<task>` because `raw.githubusercontent.com` fails for signed-in private readers.
 
@@ -107,7 +107,7 @@ If `gh` is missing, or the host is not GitHub, stop after the push. Print these 
 2. Paste the body that `references/BODY.md` describes. The `land-risk.mjs` output gives the risk line.
 3. Wait for the checks. If the checks pass on the head and the review is fresh, merge.
 4. If the host shows conflicts, or says that the branch is behind, run `git fetch origin` and `git merge origin/<default branch>` on the task branch. Resolve each conflict. Run the tests. Commit, and push with a plain `git push`. Do not rebase. Then run one new review that covers the merge.
-5. For a high risk, the user says to merge it, or a person other than the author approves first.
+5. For a high risk, a person other than the author approves first. If the config does not say `"ownerWord": false`, the word of the user in the session counts too.
 6. After the merge, close the ticket. In a local ticket file, add the line `Merged in <merge sha>.` under `## Comments`, then set `Status: closed`. After a squash merge, `build` needs that line to start a ticket that this one blocks. For a tracker ticket, close the issue.
 
 This version does not support GitLab. Other hosts are not supported either.

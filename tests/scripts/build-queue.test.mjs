@@ -196,6 +196,73 @@ test("the agent of a run gets SSTACK_HEADLESS=1, so the merge gate refuses the w
   assert.deepEqual(records(w).map((r) => r.headless), ["1"]);
 });
 
+/** A fake agent that builds a ticket: it sets `Status: closed` in the ticket file of the prompt. */
+function closingAgent(w) {
+  const f = join(w.base, "closer.mjs");
+  writeFileSync(f, `import { readFileSync, writeFileSync, appendFileSync } from "node:fs";
+const t = process.argv[2].replace(/^\\/build /, "");
+appendFileSync(${JSON.stringify(join(w.base, "order.txt"))}, t.split("/").pop() + "\\n");
+if (t.endsWith("-bad.md")) process.exit(7);
+writeFileSync(t, readFileSync(t, "utf8").replace("Status: open", "Status: closed"));
+`);
+  return `node ${f} {prompt}`;
+}
+
+test("--drain repeats the pass until nothing starts: a blocked ticket starts after its blocker closes", () => {
+  const w = world();
+  ticket(w, "01-first.md", TICKET("open"));
+  ticket(w, "02-second.md", TICKET("open", "01-first.md"));
+  ticket(w, "03-third.md", TICKET("open", "02-second.md"));
+  const r = runWith(w, closingAgent(w), ["--drain"]);
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.deepEqual(readFileSync(join(w.base, "order.txt"), "utf8").trim().split("\n"), ["01-first.md", "02-second.md", "03-third.md"]);
+  assert.match(r.out, /drain done: 4 pass\(es\), 3 run\(s\), 0 failed, 0 ticket\(s\) not started\. Stopped because a pass started no ticket\./);
+  const rep = JSON.parse(readFileSync(join(w.queue, "report.json"), "utf8"));
+  assert.equal(rep.passes, 4);
+  assert.deepEqual(rep.runs.map((x) => [x.pass, x.key, x.exit]), [[1, "first", 0], [2, "second", 0], [3, "third", 0]]);
+  assert.deepEqual(rep.waiting, []);
+});
+
+test("--drain goes on after a failed ticket, and the report names what waits and why", () => {
+  const w = world();
+  ticket(w, "01-bad.md", TICKET("open"));
+  ticket(w, "02-needs-bad.md", TICKET("open", "01-bad.md"));
+  ticket(w, "03-free.md", TICKET("open"));
+  ticket(w, "04-needs-free.md", TICKET("open", "03-free.md"));
+  const r = runWith(w, closingAgent(w), ["--drain"]);
+  assert.equal(r.code, 1, r.out + r.err);
+  const rep = JSON.parse(readFileSync(join(w.queue, "report.json"), "utf8"));
+  assert.deepEqual(rep.runs.map((x) => [x.key, x.exit]).sort(), [["bad", 7], ["free", 0], ["needs-free", 0]]);
+  // The failed ticket is in `runs` with its exit code. The ticket that it blocks is in `waiting` with the reason.
+  assert.equal(rep.waiting.length, 1, JSON.stringify(rep.waiting));
+  assert.match(rep.waiting[0].ticket, /02-needs-bad\.md$/);
+  assert.match(rep.waiting[0].why, /blocked: .*01-bad\.md/);
+  assert.match(r.out, /drain done: 3 pass\(es\), 3 run\(s\), 1 failed, 1 ticket\(s\) not started/);
+});
+
+test("--drain stops at --max-passes, does one pass in a dry run, and refuses --watch", () => {
+  const w = world();
+  ticket(w, "01-first.md", TICKET("open"));
+  ticket(w, "02-second.md", TICKET("open", "01-first.md"));
+  ticket(w, "03-third.md", TICKET("open", "02-second.md"));
+  const dry = runWith(w, closingAgent(w), ["--drain", "--dry-run"]);
+  assert.equal(dry.code, 0, dry.out + dry.err);
+  assert.match(dry.out, /drain done: 1 pass\(es\), 0 run\(s\)/);
+  assert.ok(!existsSync(join(w.queue, "report.json")), "a dry run writes no report");
+  assert.ok(!existsSync(join(w.base, "order.txt")), "a dry run starts no agent");
+  const r = runWith(w, closingAgent(w), ["--drain", "--max-passes", "2"]);
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.match(r.out, /Stopped because --max-passes 2 reached\./);
+  const rep = JSON.parse(readFileSync(join(w.queue, "report.json"), "utf8"));
+  assert.equal(rep.runs.length, 2);
+  assert.equal(rep.stopped, "--max-passes 2 reached");
+  assert.equal(run(w, ["--drain", "--watch", "5"]).code, 2);
+  assert.equal(run(w, ["--drain", "--max-passes", "0"]).code, 2);
+  assert.equal(parseArgs(["--drain"]).drain, true);
+  assert.equal(parseArgs(["--drain"]).maxPasses, 50);
+  assert.equal(parseArgs([]).drain, false);
+});
+
 test("a failing agent gives exit 1 and the log path", () => {
   const w = world();
   ticket(w, "01-slugify.md", TICKET("open"));

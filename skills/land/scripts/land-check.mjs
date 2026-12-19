@@ -4,7 +4,7 @@
 // Adapted from kcd-skills skills/autopilot/scripts/ship-pr.mjs (MIT, Copyright (c) 2026 Kent C. Dodds):
 // a pure decide() over a gathered PR state, a fixed order of gates, one exit code per stop, a state
 // that can come from `gh` or from a JSON file, and a person only for high risk. Fixed here: zero checks
-// is not green, the agent never picks the risk, a review or approval counts only on the head commit, a
+// is not green, the agent never picks the risk, a review or approval on GitHub counts only on the head commit, a
 // COMMENTED review is not an approval, checks and people match by exact identity (never by a
 // substring), every list is paged, and the merge call pins the head sha and is read back before anyone
 // reports it.
@@ -39,7 +39,8 @@
 //        of a commit of the pull request, not in `notHuman`, and that has write access. Or the user
 //        approved in the session: `--owner-word "<the words of the user>"`. The script cannot check
 //        those words. It refuses them when the config says `"ownerWord": false`, and in a run with no
-//        person (CI, GITHUB_ACTIONS or SSTACK_HEADLESS is set). The word lifts only this gate
+//        person (CI, GITHUB_ACTIONS or SSTACK_HEADLESS has a value that is not empty). The word lifts
+//        only this gate. Hidden characters do not count as words. The report shows at most 200 characters
 // With --merge, after exit 0 on fresh data:
 //   [24] the repo allows the merge method of the config (default squash)
 //   [25] the merge call failed (it sends the head sha, so a push after the check makes it fail)
@@ -57,7 +58,7 @@
 // Usage (from the project root, or the checkout of the task):
 //   node scripts/land-check.mjs preflight [--base <ref>]
 //   node scripts/land-check.mjs --pr <n> --review <file> [--branch <name>] [--repo owner/name] [--merge] [--owner-word <text>] [--json]
-//   node scripts/land-check.mjs --input <state.json> [--review <file>] [--json]
+//   node scripts/land-check.mjs --input <state.json> [--review <file>] [--owner-word <text>] [--json]
 //   node scripts/land-check.mjs close-ticket <ticket file> --pr <n> [--repo owner/name]
 // `close-ticket` sets `Status: closed` in a local ticket file, only when GitHub shows the pull request
 // as merged [29 if not]. The evidence index is read from `evidence/index.json` beside the review file.
@@ -74,7 +75,7 @@ import {
 const USAGE = [
   "Usage: node scripts/land-check.mjs preflight [--base <ref>]",
   "       node scripts/land-check.mjs --pr <n> --review <file> [--branch <name>] [--repo owner/name] [--merge] [--owner-word <text>] [--json]",
-  "       node scripts/land-check.mjs --input <state.json> [--review <file>] [--json]",
+  "       node scripts/land-check.mjs --input <state.json> [--review <file>] [--owner-word <text>] [--json]",
   "       node scripts/land-check.mjs close-ticket <ticket file> --pr <n> [--repo owner/name]",
 ].join("\n");
 
@@ -504,6 +505,20 @@ function failCheats(cheats, fail) {
   fail(EXIT.cheatsOpen, `${cheats.open.length} line(s) of the pull request can pass a check without a fix and no Allowed line covers them: ${shown}${cheats.open.length > 5 ? ", more" : ""}`, "stop and report them. Remove each one, or let peer-review read it and write `Allowed: <file:line> <reason>` in the review file. Run node scripts/land-cheats.mjs to list them");
 }
 
+export const WORD_CAP = 200;
+
+/**
+ * The words of the user as the report shows them: one line, no hidden or control character, no HTML
+ * comment, at most WORD_CAP characters. Null when nothing visible is left, so an empty or invisible
+ * value never counts as a word.
+ */
+export function visibleWord(text) {
+  if (typeof text !== "string") return null;
+  const chars = Array.from(cleanText(text, 100000).replace(/\s+/g, " ").trim());
+  if (chars.length === 0) return null;
+  return chars.length > WORD_CAP ? `${chars.slice(0, WORD_CAP).join("")} [cut]` : chars.join("");
+}
+
 /**
  * The gate. `state` is the gathered state. `review` is the result of reviewEvidence. `branch` is the
  * local branch name when known. Returns the exit code, every failure, the risk
@@ -588,14 +603,14 @@ export function decide(state, { review = { state: "missing" }, branch = null, ac
   const risk = computeRisk(prPaths(files), config, { incomplete });
   const approvals = humanApprovals(state, config);
   // The word of the user in the session. It counts only for a high risk with no approval on GitHub.
-  const word = typeof ownerWord === "string" && ownerWord.trim() !== "" ? ownerWord.trim() : null;
+  const word = visibleWord(ownerWord);
   const needsPerson = risk.level === "high" && approvals.length === 0;
   const wordRefused = !needsPerson || !word ? null : headless ? "headless" : config.ownerWord !== true ? "config" : null;
   const wordUsed = needsPerson && word !== null && wordRefused === null;
   if (needsPerson && !wordUsed) {
     const why = `the risk is high (rule ${risk.rule}${risk.path ? ` on ${quoteName(risk.path)}` : ""}) and no person approved the head commit ${head.slice(0, 7)}`;
-    if (wordRefused === "headless") fail(EXIT.approvalMissing, `${why}. This run has no person in the session (CI, GITHUB_ACTIONS or SSTACK_HEADLESS is set), so --owner-word does not count`, "stop with the pull request open and report the risk. A person approves it on GitHub, or merges it on GitHub");
-    else if (wordRefused === "config") fail(EXIT.approvalMissing, `${why}. The config on the default branch says "ownerWord": false, so --owner-word does not count`, "stop with the pull request open and report the risk. A person other than the author approves it on GitHub, or merges it on GitHub");
+    if (wordRefused === "headless") fail(EXIT.approvalMissing, `${why}. This run has no person in the session (CI, GITHUB_ACTIONS or SSTACK_HEADLESS is set), so --owner-word does not count`, "do not pass --owner-word again. Stop with the pull request open and report the risk. A person other than the author approves it on GitHub, or merges it on GitHub");
+    else if (wordRefused === "config") fail(EXIT.approvalMissing, `${why}. The config on the default branch says "ownerWord": false, so --owner-word does not count`, "do not pass --owner-word again. Stop with the pull request open and report the risk. A person other than the author approves it on GitHub, or merges it on GitHub");
     else if (config.ownerWord === true && !headless) fail(EXIT.approvalMissing, why, 'if the user said in this session to merge this high-risk change, run the check again with --owner-word "<the words of the user>". If not, report the risk and ask the user once. Never write the words yourself');
     else fail(EXIT.approvalMissing, why, "stop with the pull request open and report the risk. A person other than the author approves it on GitHub, or merges it on GitHub");
   }
@@ -604,7 +619,7 @@ export function decide(state, { review = { state: "missing" }, branch = null, ac
     exitCode: fails.length ? fails[0].code : EXIT.ok,
     pr: n, head, risk: { level: risk.level, rule: risk.rule, path: risk.path },
     approvedBy: approvals.map((a) => a.user.login),
-    ownerWord: wordUsed ? word.slice(0, 200) : null,
+    ownerWord: wordUsed ? word : null,
     review: rv, acceptance: acceptance ? { pass: acceptance.pass, fail: acceptance.fail.length, untested: acceptance.untested.length } : null,
     failures: fails, mergeMethod: config.mergeMethod, checksMode: checks.mode, noChecks: checks.none,
     warnings: testWarning(files).length ? [`the pull request changes ${testWarning(files).length} source file(s) (${testWarning(files).slice(0, 3).map((p) => quoteName(p, 80)).join(", ")}) and no test file. The build report must say "Tests: none because <reason>", and the reviewer reads that reason`] : [],
@@ -721,7 +736,12 @@ function parseArgs(argv) {
     else if (a === "--input") o.input = val();
     else if (a === "--base") o.base = val();
     else if (a === "--merge") o.merge = true;
-    else if (a === "--owner-word") o.ownerWord = val();
+    else if (a === "--owner-word") {
+      if (o.ownerWord !== undefined) throw new UsageError(msg("--owner-word is given two times", "pass it one time, with the exact words of the user"));
+      const v = argv[++i];
+      if (v === undefined || v.startsWith("-")) throw new UsageError(msg("--owner-word needs a value", "pass the exact words of the user in quotes"));
+      o.ownerWord = v;
+    }
     else if (a === "--json") o.json = true;
     else if (a === "-h" || a === "--help") o.help = true;
     else throw new UsageError(msg(`unknown argument ${quoteName(a)}`, "use only the arguments in the usage lines. There is no --admin and no --risk"));
@@ -761,8 +781,12 @@ function readReviewText(path) {
   }
 }
 
-/** True when no person is in the session: a CI job, or a run that the queue runner started. */
-export const isHeadless = (env) => ["CI", "GITHUB_ACTIONS", "SSTACK_HEADLESS"].some((k) => !["", "0", "false"].includes(String(env?.[k] ?? "").trim().toLowerCase()));
+/**
+ * True when no person is in the session: a CI job, or a run that the queue runner started. A variable
+ * counts when its value is not empty. `0` and `false` count too: only a missing or empty variable says
+ * that a person is there.
+ */
+export const isHeadless = (env) => ["CI", "GITHUB_ACTIONS", "SSTACK_HEADLESS"].some((k) => String(env?.[k] ?? "").trim() !== "");
 
 export function main(argv, { fetcher = ghFetcher(), out = (s) => process.stdout.write(s + "\n"), err = (s) => process.stderr.write(s + "\n"), cwd = ".", sleep = sleepMs, repoGit = null, env = process.env } = {}) {
   let o;
@@ -857,7 +881,7 @@ export function main(argv, { fetcher = ghFetcher(), out = (s) => process.stdout.
   out(`Risk: ${verdict.risk.level} (rule ${quoteName(verdict.risk.rule, 200)}${verdict.risk.path ? `, path ${quoteName(verdict.risk.path)}` : ""}). Computed from the default branch config.`);
   out(`Checks: ${verdict.checksMode === "named" ? "the required checks of the config" : verdict.noChecks ? "none on the head" : "every check on the head (the config names no required check)"}.`);
   out(`Human approval on the head: ${verdict.approvedBy.length ? verdict.approvedBy.map((a) => quoteName(a)).join(", ") : "none"}`);
-  if (verdict.ownerWord) out(`Approval by the word of the user in this session: ${quoteName(verdict.ownerWord, 200)}. The script cannot check these words. Put them in the report.`);
+  if (verdict.ownerWord) out(`Approval by the word of the user in this session: ${quoteName(verdict.ownerWord, WORD_CAP + 10)}. The script cannot check these words. Put them in the report.`);
   out(`Review file: ${verdict.review.state}${verdict.review.openLow?.length ? `, open low findings: ${verdict.review.openLow.slice(0, 20).map((id) => quoteName(id, 40)).join(", ")}` : ""}`);
   if (verdict.acceptance) out(`Acceptance checks in the evidence index: ${verdict.acceptance.pass} pass, ${verdict.acceptance.fail} fail, ${verdict.acceptance.untested} untested.`);
   else out("Acceptance checks: no evidence index was found beside the review file. Report every check as untested.");

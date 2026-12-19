@@ -33,10 +33,12 @@ test("built-in rules: only the fences (CI, hook folders, .claude, .agents, .code
 test("default levels: agent files, package manager config and check config are high, manifests and lockfiles are medium, docs are low", { timeout: 120000 }, () => {
   const D = readConfig(null).config;
   const high = ["AGENTS.md", "sub/CLAUDE.md", "gemini.md", ".mcp.json", "x/.cursorrules", ".cursor/rules/a.mdc", ".github/dependabot.yml",
-    "bunfig.toml", ".npmrc", "web/.NPMRC", ".yarnrc.yml", "web/.pnpmfile.cjs", "eslint.config.mjs", "web/tsconfig.build.json", ".gitmodules", ".envrc", "lefthook.yml", ".pre-commit-config.yaml"];
+    "bunfig.toml", ".npmrc", "web/.NPMRC", ".yarnrc", ".yarnrc.yml", "web/.pnpmfile.cjs", "pnpm-workspace.yaml", "docs/pnpm-workspace.yaml", "gradle/wrapper/gradle-wrapper.properties", "setup.cfg", "eslint.config.mjs", "web/tsconfig.build.json", ".gitmodules", ".envrc", "lefthook.yml", ".pre-commit-config.yaml"];
   for (const p of high) assert.equal(levelOf(p, D).level, "high", p);
   // Dependency manifests and lockfiles are medium. The medium list names them, so a docs glob cannot lower one.
-  const manifests = ["package.json", "web/Package-Lock.JSON", "yarn.lock", "requirements-dev.txt", "api/go.sum", "x.gemspec", "app/App.csproj", "Cargo.lock", "docs/package.json", "docs/pnpm-lock.yaml"];
+  // Each one sits under docs/, where a low glob matches too. So a medium glob that is missing shows as low.
+  const manifests = ["package.json", "web/Package-Lock.JSON", "yarn.lock", "requirements-dev.txt", "api/go.sum", "x.gemspec", "app/App.csproj", "Cargo.lock", "docs/package.json", "docs/pnpm-lock.yaml",
+    "docs/bun.lockb", "docs/bun.lock", "docs/pyproject.toml", "docs/setup.py", "docs/build.gradle.kts", "docs/settings.gradle", "docs/deno.json", "docs/go.mod", "docs/Cargo.toml", "docs/conanfile.py", "docs/Gemfile.lock", "docs/pom.xml", "docs/uv.lock"];
   for (const p of manifests) assert.equal(levelOf(p, D).level, "medium", p);
   for (const p of manifests) assert.match(levelOf(p, D).rule, /^config:medium:/, p);
   for (const p of ["docs/a.md", "README.md", "docs/img/x.txt", "pkg/notes.md", "docs/agents/tracker.md"]) assert.equal(levelOf(p, D).level, "low", p);

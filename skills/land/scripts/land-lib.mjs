@@ -88,19 +88,23 @@ export const DEFAULT_LEVELS = {
     "**/.codex/**", "**/.gemini/**", "**/.cursor/**", ".github/**",
     // Repo files that run code on a checkout or a commit, or that pull code in.
     "**/.gitmodules", "**/.envrc", "lefthook.yml", "lefthook.yaml", ".lefthook.yml", ".lefthook.yaml", ".pre-commit-config.yaml",
-    // Package manager config: it can change the registry, or run code on each install.
-    "**/.npmrc", "**/.yarnrc", "**/.yarnrc.yml", "**/.pnpmfile.cjs", "**/bunfig.toml",
+    // Package manager config: it can change the registry or the download source, allow install scripts,
+    // or run code on each install.
+    "**/.npmrc", "**/.yarnrc", "**/.yarnrc.yml", "**/.pnpmfile.cjs", "**/bunfig.toml", "**/pnpm-workspace.yaml", "**/gradle-wrapper.properties",
     // Data migrations: a one-way door, hard to undo however small the diff is.
     "**/migrations/**", "**/migration/**", "**/migrate/**", "**/alembic/**", "**/*.sql",
     // Lint, type and test config, and snapshots: a change here can make a check pass with no fix.
     "**/.eslintrc*", "**/eslint.config.*", "**/.oxlintrc*", "**/biome.json*", "**/tsconfig*.json", "**/jest.config.*", "**/vitest.config.*", "**/.prettierrc*", "**/pytest.ini", "**/setup.cfg", "**/.coveragerc", "**/__snapshots__/**", "**/*.snap",
   ],
   medium: [
-    // Dependency manifests and lockfiles, in any folder.
-    "**/package.json", "**/package-lock.json", "**/npm-shrinkwrap.json", "**/yarn.lock", "**/pnpm-lock.yaml", "**/pnpm-workspace.yaml", "**/bun.lock", "**/bun.lockb", "**/deno.json", "**/deno.jsonc", "**/deno.lock",
+    // Dependency manifests and lockfiles, in any folder. Some of them also hold other things: a build
+    // script (`setup.py`, `build.gradle`), or lint and test settings (`package.json`, `pyproject.toml`,
+    // `deno.json`). They are medium all the same, because each new dependency changes them. A project
+    // that wants a person on them names them in its own high list.
+    "**/package.json", "**/package-lock.json", "**/npm-shrinkwrap.json", "**/yarn.lock", "**/pnpm-lock.yaml", "**/bun.lock", "**/bun.lockb", "**/deno.json", "**/deno.jsonc", "**/deno.lock",
     "**/Pipfile", "**/Pipfile.lock", "**/pyproject.toml", "**/poetry.lock", "**/uv.lock", "**/pdm.lock", "**/setup.py", "**/requirements*.txt", "**/requirements*.in",
     "**/Gemfile", "**/Gemfile.lock", "**/*.gemspec", "**/go.mod", "**/go.sum", "**/go.work", "**/go.work.sum", "**/Cargo.toml", "**/Cargo.lock", "**/composer.json", "**/composer.lock",
-    "**/pom.xml", "**/build.gradle", "**/build.gradle.kts", "**/settings.gradle", "**/settings.gradle.kts", "**/gradle.lockfile", "**/gradle-wrapper.properties", "**/mix.exs", "**/mix.lock",
+    "**/pom.xml", "**/build.gradle", "**/build.gradle.kts", "**/settings.gradle", "**/settings.gradle.kts", "**/gradle.lockfile", "**/mix.exs", "**/mix.lock",
     "**/Podfile", "**/Podfile.lock", "**/Package.swift", "**/Package.resolved", "**/packages.lock.json", "**/Directory.Packages.props", "**/*.csproj", "**/*.fsproj", "**/*.vbproj", "**/*.nuspec",
     "**/pubspec.yaml", "**/pubspec.lock", "**/flake.nix", "**/flake.lock", "**/vcpkg.json", "**/conanfile.txt", "**/conanfile.py",
   ],
@@ -538,11 +542,17 @@ export function reviewThreads(fetcher, owner, name, number, { maxPages = MAX_PAG
 
 const encodeRef = (ref) => ref.split("/").map(encodeURIComponent).join("/");
 
-/** Read the risk config from the default branch. A missing file gives null. */
+/**
+ * Read the risk config from the default branch. Only a missing file (404) gives null, and then the
+ * default config applies. An answer that the script cannot read stops the gate. GitHub sends such an
+ * answer for a file above 1 MB, and for a folder. The default config must never replace a config that exists.
+ */
 export function fetchConfigText(fetcher, repo, ref) {
   try {
     const body = fetcher({ api: `repos/${repo}/contents/${CONFIG_PATH}?ref=${encodeURIComponent(ref)}` });
-    if (!body || body.encoding !== "base64" || typeof body.content !== "string") return null;
+    if (!body || Array.isArray(body) || body.encoding !== "base64" || typeof body.content !== "string") {
+      throw new FetchError(msg(`GitHub sent ${CONFIG_PATH} of the default branch in a form that the script cannot read`, "a person makes it one JSON file smaller than 1 MB on the default branch"));
+    }
     return Buffer.from(body.content.replace(/\s+/g, ""), "base64").toString("utf8");
   } catch (e) {
     if (e instanceof FetchError && e.status === 404) return null;
