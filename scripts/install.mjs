@@ -73,6 +73,12 @@
 // symlink, the installer copies the folder there and says so. checkDestinations() refuses a link
 // whose folder leads out of the target.
 //
+// init: `install.mjs init [--yes] [<repo>]` installs, then asks the questions of scripts/wizard-lib.mjs (tracker,
+// labels, checks, commit) and runs doctor. A repo that already has the stack gets --update. The target
+// defaults to the current folder. `doctor [<repo>]` only reads: it checks that the guard blocks, the git
+// hook is on, .stack/check runs and the tracker doc exists. The git guard lets an agent run `doctor` and
+// blocks every other run of this file. scripts/wizard-lib.mjs holds both; the skill copy is wizard-lib.mjs next to init.mjs.
+//
 // Usage: node scripts/install.mjs [--tool claude|codex|both|none] [--dry-run] [--update] [--replace-git-hooks] <target-repo>
 //        node .agents/skills/setup/scripts/init.mjs [the same options] [<target-repo>]
 // Exit 0 done, 1 refused (not a git repo, the target is this repo, no target from outside a repo,
@@ -180,7 +186,11 @@ const DEFAULT_LAYOUT = layoutOf(realOrSame(fileURLToPath(import.meta.url)));
 /** The usage line for a layout. The "kept" hook message names --replace-git-hooks, so the usage line names it. */
 export function usage(layout = DEFAULT_LAYOUT) {
   const tgt = layout.kind === "skill" ? "[<target-repo>]" : "<target-repo>";
-  return `Usage: ${layout.command} [--tool claude|codex|both|none] [--dry-run] [--update] [--replace-git-hooks] ${tgt}`;
+  return [
+    `Usage: ${layout.command} [--tool claude|codex|both|none] [--dry-run] [--update] [--replace-git-hooks] ${tgt}`,
+    `       ${layout.command} init [--yes] [--tool ...] [--dry-run] [--update] [<repo>]   install, then ask a few questions (a person runs it)`,
+    `       ${layout.command} doctor [<repo>]   read-only: print PASS or FAIL for each part of the setup`,
+  ].join("\n");
 }
 export const USAGE = usage(DEFAULT_LAYOUT);
 
@@ -928,11 +938,24 @@ export function install({ source, layout, target, tool = "claude", dryRun = fals
   return { items, notes, stale, counts, hooksPath, nextSteps: steps, layout: lay, target: tgt };
 }
 
-function main(argv, layout = DEFAULT_LAYOUT) {
+const INIT_FLAGS = new Set(["--yes", "-y"]);
+
+/** The tool that an installed repo uses, from its guard files. Null when it has none. */
+function installedTool(tgt) {
+  const c = existsSync(join(tgt, ".claude", "hooks", "guard-git.mjs"));
+  const x = existsSync(join(tgt, ".codex", "hooks", "guard-git.mjs"));
+  return c && x ? "both" : c ? "claude" : x ? "codex" : null;
+}
+
+async function main(argv, layout = DEFAULT_LAYOUT) {
+  const sub = argv[0] === "init" || argv[0] === "doctor" ? argv[0] : null;
+  if (sub) argv = argv.slice(1);
   let dryRun = false;
   let update = false;
   let replaceGitHooks = false;
-  let tool = "claude";
+  let yes = false;
+  let answers;
+  let tool;
   let target;
   let source;
   const fail = (text, lay = layout) => {
@@ -945,10 +968,16 @@ function main(argv, layout = DEFAULT_LAYOUT) {
       console.log(usage(layout));
       return 0;
     }
+    if (sub === "doctor" && a.startsWith("-")) return fail(`doctor takes no option (${a}). Fix: run doctor with the repo folder only.`);
+    if (sub !== "init" && (INIT_FLAGS.has(a) || a === "--answers")) return fail(`${a} works only with init. Fix: run init ${a}.`);
     if (a === "--dry-run") dryRun = true;
     else if (a === "--update") update = true;
     else if (a === "--replace-git-hooks") replaceGitHooks = true;
-    else if (a === "--source") {
+    else if (INIT_FLAGS.has(a)) yes = true;
+    else if (a === "--answers") {
+      // A hook for tests: one answer for each question, split at |. An empty answer takes the recommended one.
+      answers = (argv[++i] ?? "").split("|");
+    } else if (a === "--source") {
       source = argv[++i];
       if (source === undefined) return fail("--source needs a folder. Fix: name the root of a stack repo after --source.");
     } else if (a === "--tool") tool = argv[++i] ?? "";
@@ -961,7 +990,26 @@ function main(argv, layout = DEFAULT_LAYOUT) {
   if (source !== undefined && layout.kind === "skill") return fail("--source works only in the stack repo, not from an installed skill folder. Fix: leave out --source.");
   const lay = source !== undefined ? repoLayout(source) : layout;
   try {
-    install({ layout: lay, target, tool, dryRun, update, replaceGitHooks });
+    if (sub === "doctor") {
+      const { doctor } = await import("./wizard-lib.mjs");
+      const dir = resolve(target ?? lay.defaultTarget ?? process.cwd());
+      if (!isDir(dir)) throw new InstallUsageError(`${dir} is not a directory. Fix: name the root folder of a git repo.`);
+      return doctor(dir).ok ? 0 : 1;
+    }
+    if (sub === "init") {
+      const { runInit } = await import("./wizard-lib.mjs");
+      const dir = resolve(target ?? lay.defaultTarget ?? process.cwd());
+      if (!isDir(dir)) throw new InstallUsageError(`${dir} is not a directory. Fix: name the root folder of a git repo.`);
+      // A repo that has the stack is updated, so a plain re-run is safe.
+      const had = existsSync(join(dir, ".githooks", "prepare-commit-msg")) && existsSync(join(dir, "AGENTS.md"));
+      if (had && !update && !dryRun) {
+        update = true;
+        console.log("The stack is already here, so init runs as --update. It keeps your files and your earlier answers.");
+      }
+      const res = await runInit({ install, opts: { layout: lay, target: dir, tool: tool ?? (had ? installedTool(dir) : null) ?? "claude", dryRun, update, replaceGitHooks }, yes, answers });
+      return res.code;
+    }
+    install({ layout: lay, target, tool: tool ?? "claude", dryRun, update, replaceGitHooks });
     return 0;
   } catch (e) {
     if (e instanceof InstallRefusal) {
@@ -985,5 +1033,5 @@ function isMain() {
 }
 
 if (isMain()) {
-  process.exitCode = main(process.argv.slice(2));
+  process.exitCode = await main(process.argv.slice(2));
 }

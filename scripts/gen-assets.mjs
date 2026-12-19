@@ -8,6 +8,7 @@
 //   hooks/**             -> skills/setup/assets/hooks/**
 //   templates/**         -> skills/setup/assets/templates/**
 //   scripts/install.mjs  -> skills/setup/scripts/init.mjs
+//   scripts/wizard-lib.mjs   -> skills/setup/scripts/wizard-lib.mjs
 //
 // Never edit a copy. Edit the source, then run this script.
 //
@@ -27,7 +28,10 @@ export const TREES = [
   { from: "templates", to: "skills/setup/assets/templates" },
 ];
 /** Each source file and its copy. */
-export const FILES = [{ from: "scripts/install.mjs", to: "skills/setup/scripts/init.mjs" }];
+export const FILES = [
+  { from: "scripts/install.mjs", to: "skills/setup/scripts/init.mjs" },
+  { from: "scripts/wizard-lib.mjs", to: "skills/setup/scripts/wizard-lib.mjs" },
+];
 
 function walk(dir) {
   const out = [];
