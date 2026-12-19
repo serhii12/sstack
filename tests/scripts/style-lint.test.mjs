@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync } from "node
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { RULES, StyleLintError, checkText, countWords, houseScan, lintStyle, splitSentences } from "../../scripts/style-lint.mjs";
+import { StyleLintError, checkText, countWords, houseScan, lintStyle, splitSentences } from "../../scripts/style-lint.mjs";
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "scripts", "style-lint.mjs");
 

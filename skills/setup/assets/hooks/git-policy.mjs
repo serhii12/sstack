@@ -1184,8 +1184,6 @@ const firstVerdict = (texts) => {
   return null;
 };
 
-const URL_WORD = /^[a-z][a-z0-9+.-]*:\/\//iu;
-
 // Words that carry code, not a path: a quote, a space, a bracket, a comma or a semicolon.
 const CODE_WORD = /[\s'"(),;]/u;
 const codeVerdict = (texts) => firstVerdict(texts.filter((text) => CODE_WORD.test(text)));

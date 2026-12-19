@@ -17,7 +17,7 @@
 // Usage: node scripts/skill-lint.mjs [--json] [rootDir]
 // Exit 0 clean, 1 problems found, 2 usage or read error.
 
-import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { FILES as GENERATED_FILES, TREES as GENERATED_TREES } from "./gen-assets.mjs";
