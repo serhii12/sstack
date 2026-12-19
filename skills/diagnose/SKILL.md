@@ -49,7 +49,7 @@ Build the command with a failing test at the boundary that reaches the bug. If n
 
 If the failure happens only sometimes, raise the reproduction rate until you can debug against it. Give the rate as counts, for example "7 of 10 runs".
 
-If you cannot build the command, stop and say so. List what you tried. Ask the user for access to an environment that reproduces the bug, a redacted capture, or permission to add temporary logging.
+If you cannot build the command, stop and say so. List what you tried. Ask the user for access to an environment that reproduces the bug, or for a redacted capture. Temporary logging on your branch needs no permission.
 
 You are done with this phase when you ran one command at least once. Show the invocation and the redacted output. The command must have these properties:
 

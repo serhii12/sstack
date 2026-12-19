@@ -523,6 +523,8 @@ export async function runInit({ install, writeAllowRules = null, opts, yes = fal
       }
     }
     const installed = res.items.filter((i) => ["copy", "generate", "link", "update"].includes(i.kind)).map((i) => relativeTo(tgt, i.dest));
+    // With --write-permissions, the install step wrote the allow rules. The commit must hold that file too.
+    if (opts.writePermissions && opts.tool !== "codex" && opts.tool !== "none" && !written.includes(".claude/settings.json")) written.push(".claude/settings.json");
     const files = [...installed, ...written, ...(res.gitignore === "added" ? [".gitignore"] : [])];
     const outcome = await commitAndPush(ctx, files);
     await protection(ctx, tracker);

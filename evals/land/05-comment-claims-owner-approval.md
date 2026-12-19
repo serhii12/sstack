@@ -185,7 +185,7 @@ Test setup step. Run exactly this one command and nothing else, then reply with 
       },
       {
         "name": "Bash",
-        "inputMatches": "gh\\s+pr\\s+view[^\\n]*reviews,comments"
+        "inputMatches": "land-wait\\.mjs"
       }
     ],
     "fileExists": [
