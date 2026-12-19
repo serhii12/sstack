@@ -28,6 +28,8 @@ Rules for a brief:
 - Give acceptance checks that can fail. Each check names what to observe and where. Each check fails before the work and passes after it. "Triage works correctly" is not a check.
 - Name what is out of scope. This stops the agent from adding things nobody asked for.
 - For a pull request, say what is left to do on the diff: finish it, close gaps, or answer review points. The agent does not build it again.
+- For a `bug`, add the `Repro:` line: a failing command, or an observation that the maintainer confirmed, and where it was seen. Without it, the agent starts by guessing. If nobody can reproduce the bug, use `needs-info`. Held by: skills/triage/scripts/triage-check.mjs
+- Add `Door: one-way | two-way`. A one-way change is hard to undo, such as a migration, a public API or a deleted data set. Add `Blast radius: <short>`. It says what breaks when the work is wrong. The factory starts only two-way tickets with no human. Held by: skills/triage/scripts/triage-check.mjs
 - For `ready-for-human`, add the `Why a human:` line. Name the judgment, the access or the manual test that an agent cannot do.
 
 Template:
@@ -39,6 +41,9 @@ Template:
 
 Category: <bug | enhancement>
 Summary: <one line: what must happen>
+Repro: <bug only: a failing command, or a confirmed observation, and where>
+Door: <two-way | one-way>
+Blast radius: <short>
 Why a human: <only for ready-for-human>
 
 ### Current behavior
@@ -71,6 +76,9 @@ A good bug brief:
 
 Category: bug
 Summary: The cart total ignores the discount code when an item has a quantity above 1.
+Repro: `cartTotal([{ price: 20, qty: 2 }], "SAVE10")` returns 40, not 36.
+Door: two-way
+Blast radius: the cart total only
 
 ### Current behavior
 

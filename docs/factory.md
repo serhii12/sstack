@@ -62,7 +62,7 @@ A runner on your machine shares its CPU and its checkout folder with you. A disp
 5. Turn on branch protection that requires the CI checks.
 6. Add the test and lint commands of your project to the allow list in the last step of the workflow.
 
-Then a person adds the label `ready-for-agent` to an issue. The workflow runs `/build <issue number>` in a new runner. Only people with the triage role or higher can add a label, so the label is the approval.
+Then a person adds the label `ready-for-agent` to an issue. The workflow runs `/build <issue number>` in a new runner. Only people with the triage role or higher can add a label, so the label is the approval. `/tickets` adds it for you after your "approve".
 
 The workflow is the orchestrator and the runner. The tracker is GitHub issues, and the git host is GitHub. The stack has no dashboard for cost and success rate yet. Read the run logs in the Actions tab.
 
@@ -102,12 +102,23 @@ Stop it: disable the workflow. To keep one pull request out, add `agent-blocked`
 
 ## The one human step
 
-A person marks a ticket ready.
+A person approves WHAT gets built. This is one approval, not two. A person answers "approve" to the ticket breakdown that `/spec` or `/tickets` shows. That answer is also the approval of the `ready-for-agent` label. The skill then publishes the tickets with the label, so nobody labels them again by hand.
 
-- Local: write `Status: open` and the `ready-for-agent` label in the ticket. The `tickets` skill does this.
-- GitHub: add the `ready-for-agent` label to the issue.
+- Local: the skill writes `Status: open` and the `ready-for-agent` label in the ticket.
+- GitHub: the skill adds the `ready-for-agent` label to the issue.
+- A ticket from `/triage` gets the label after the maintainer says yes to it.
 
-Nothing else waits for a person. Review a ticket list before you mark it ready, because the agent builds every ticket that has the label.
+Nothing else waits for a person, except a one-way ticket and a high-risk merge. Read the breakdown with care before you approve it, because the agent builds every ticket that has the label.
+
+### One-way and two-way tickets
+
+Each ticket has a `Door:` line. A two-way ticket is easy to undo. A one-way ticket is hard to undo, such as a migration, a public API or deleted data. The `Blast radius:` line says what breaks if the ticket is wrong.
+
+- The runner and the workflow start a two-way ticket by themselves.
+- A one-way ticket is not started by them. A person reads it and then adds the `ready-for-agent` label by hand. The `tickets` skill adds no label to a one-way ticket, unless the user asked for it in the approval.
+- A ticket with no `Door:` line counts as one-way. The runner must not guess.
+
+Lint a GitHub ticket before the build with `node scripts/tickets-lint.mjs --issue <n>`. In CI, pipe `gh issue view <n> --json body,labels` into `node scripts/tickets-lint.mjs --stdin`.
 
 ## How a run ends
 

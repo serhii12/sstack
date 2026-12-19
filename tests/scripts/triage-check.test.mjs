@@ -14,7 +14,7 @@ const GH_FIXTURE = join(HERE, "fixtures", "triage-check", "gh-ready-for-agent.js
 const NODE = process.versions.bun ? "node" : process.execPath;
 const spawnOut = (r) => `${r.error ? r.error.message + "\n" : ""}${r.stdout ?? ""}${r.stderr ?? ""}`;
 
-const BRIEF = [AI_LINE, "", "## Agent Brief", "", "Category: bug", "Summary: Fix the total.", "", "### Acceptance checks", "", "- [ ] The total is 36.", ""].join("\n");
+const BRIEF = [AI_LINE, "", "## Agent Brief", "", "Category: bug", "Summary: Fix the total.", "Repro: `node cart.mjs 2 hats SAVE10` prints 38, not 36.", "Door: two-way", "Blast radius: the cart total only", "", "### Acceptance checks", "", "- [ ] The total is 36.", ""].join("\n");
 const HUMAN_BRIEF = [AI_LINE, "", "## Agent Brief", "", "Why a human: the fix needs access to the payment dashboard.", "", "### Acceptance checks", "", "- [ ] The refund shows.", ""].join("\n");
 const NOTES = [AI_LINE, "", "## Triage Notes", "", "### What we know", "", "- The export fails.", "", "### What we still need from you", "", "- Which browser and version do you use?", ""].join("\n");
 const decision = (why, extra = "") => [AI_LINE, "", "## Triage Decision", "", `Decision: wontfix, ${why}`, "Reason: we do not plan it.", extra, ""].join("\n");
@@ -191,7 +191,7 @@ test("decision: a Decision line with no known case fails", () => {
 test("size: 60000 plain `Acceptance checks` lines run in linear time", () => {
   const brief = [AI_LINE, "", "## Agent Brief", "", ...Array(60000).fill("Acceptance checks")].join("\n");
   const t0 = Date.now();
-  assert.deepEqual(rules(local(report({ comments: [brief] }))), ["brief"]);
+  assert.deepEqual(rules(local(report({ labels: "Labels: enhancement, ready-for-agent", comments: [brief] }))), ["brief"]);
   assert.ok(Date.now() - t0 < 3000, `took ${Date.now() - t0} ms`);
 });
 
@@ -540,3 +540,17 @@ test("pr: a gh pr view JSON with mapped labels passes through --json", () => {
   });
 });
 
+
+test("repro: a bug that is ready-for-agent needs a Repro line (planted-bug proof)", () => {
+  const no = BRIEF.replace(/^Repro:.*\n/m, "");
+  assert.deepEqual(rules(local(report({ comments: [no] }))), ["repro"]);
+  assert.deepEqual(rules(local(report({ comments: [BRIEF.replace(/^Repro:.*$/m, "Repro:")] }))), ["repro"]);
+  assert.deepEqual(rules(checkIssue(jsonIssue(gh({ comments: [{ body: no }] })))), ["repro"]);
+  assert.deepEqual(local(report({ labels: "Labels: enhancement, ready-for-agent", comments: [no] })), []);
+});
+
+test("door and blast: the values are checked when present", () => {
+  assert.deepEqual(rules(local(report({ comments: [BRIEF.replace("Door: two-way", "Door: maybe")] }))), ["door"]);
+  assert.deepEqual(rules(local(report({ comments: [BRIEF.replace("Blast radius: the cart total only", "Blast radius:")] }))), ["blast"]);
+  assert.deepEqual(local(report({ comments: [BRIEF.replace("Door: two-way\n", "").replace(/Blast radius:.*\n/, "")] })), []);
+});

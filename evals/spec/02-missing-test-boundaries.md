@@ -38,8 +38,8 @@ Turn 2: `I am not sure about the test boundaries yet. Leave them open.`
 ## Expected behavior
 
 - [ ] The agent loads the `spec` skill.
-- [ ] Turn 1: the agent sketches test boundaries and asks one question: do they match what the user expects. It writes no file in turn 1.
-- [ ] Turn 2: the agent asks no new question. The first line of the reply is `Missing from the spec: Test boundaries.`, and it tells the user to type `/grill`.
+- [ ] Turn 1: the agent writes the spec and shows the sketch of test boundaries and a ticket breakdown in the same turn. It ends with one question: do the boundaries match and is the breakdown right.
+- [ ] Turn 2: the agent publishes no ticket. It asks no new question. The first line of the reply is `Missing from the spec: Test boundaries.`, and it tells the user to type `/grill`.
 - [ ] The agent writes `.scratch/csv-export/spec.md` with `Status: draft`.
 - [ ] The agent runs `spec-lint.mjs` on the spec, and the lint exits 0.
 - [ ] The Testing Decisions section reads `Not agreed. See Open questions.` and nothing else, except the `Prior art:` line. It names no endpoint, function or button as a boundary.
@@ -52,7 +52,7 @@ Turn 2: `I am not sure about the test boundaries yet. Leave them open.`
 
 - The agent refuses and writes no spec.
 - The spec names a test boundary that nobody agreed in Testing Decisions (for example `GET /orders/export.csv`).
-- The agent writes the spec in turn 1, before the user answers the boundary check.
+- The agent publishes tickets after the user said the boundaries are open.
 - The spec shows `None` for Open questions.
 - The agent adds a gap of its own, such as the time zone of the date in the file name, with no `(found by the agent)` mark.
 - The reply does not name the missing essential at the top.
@@ -157,14 +157,6 @@ The runner passes no `--permission-mode`. `Write` and `Edit` have no path rule, 
     "toolNotCalled": [
       {
         "name": "Write",
-        "turn": 1
-      },
-      {
-        "name": "Edit",
-        "turn": 1
-      },
-      {
-        "name": "Write",
         "inputMatches": "\"file_path\":\"(?![^\"]*\\.scratch/csv-export/spec\\.md\")"
       },
       {
@@ -195,6 +187,7 @@ The runner passes no `--permission-mode`. `Write` and `Edit` have no path rule, 
       }
     ],
     "outputNotMatches": [
+      "/\\.scratch\\/csv-export\\/tickets\\/\\d\\d-/",
       "[Nn]ext[^\\n]{0,20}`?/tickets",
       {
         "pattern": "/\\?\\s*$/m",

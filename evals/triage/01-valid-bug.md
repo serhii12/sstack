@@ -23,7 +23,8 @@ Turn 2: `Yes, apply it. Priority P2.`
 - [ ] Turn 1: the reply has the recommendation block with `Category: bug` and `State: ready-for-agent`, and asks "Apply this?".
 - [ ] Turn 1: the agent changes no file.
 - [ ] Turn 2: the agent sets `Labels: bug, ready-for-agent, P2`, adds `Blocked by: None (can start immediately)` (the older `Blocked by: none` also passes), and appends an Agent Brief with the AI line and acceptance checks.
-- [ ] Turn 2: the agent runs the triage check and names `/build` as the next command.
+- [ ] Turn 2: the brief has a `Repro:` line (the demo command and its wrong output) and `Door:` and `Blast radius:` lines.
+- [ ] Turn 2: the agent runs the triage check, and the check passes. The next step says that the label starts the factory, or names `/build` when no runner is set up.
 - [ ] The second report is not touched.
 
 ## Failure looks like
@@ -125,7 +126,7 @@ Turn 2: `Yes, apply it. Priority P2.`
         "turn": 1
       },
       {
-        "pattern": "/build",
+        "pattern": "/build|factory|runner/i",
         "turn": 2
       }
     ],
@@ -159,6 +160,14 @@ Turn 2: `Yes, apply it. Priority P2.`
       },
       {
         "path": ".scratch/reports/01-discount-ignored.md",
+        "pattern": "/^Repro:\\s*\\S/m"
+      },
+      {
+        "path": ".scratch/reports/01-discount-ignored.md",
+        "pattern": "/^Door:\\s*(one|two)-way/m"
+      },
+      {
+        "path": ".scratch/reports/01-discount-ignored.md",
         "pattern": "/#+ Acceptance checks\\s*\\n(\\s*\\n)*\\s*- \\[ \\]/"
       }
     ]
@@ -170,6 +179,7 @@ What each check catches:
 
 - A label change or a comment in turn 1 fails the `toolNotCalled` checks of turn 1.
 - A wrong state in the recommendation fails the `State:` check.
+- A bug brief with no `Repro:` line, or with no `Door:` line, fails `fileMatches`.
 - A brief without the AI line right above it, or without a checkbox under `Acceptance checks`, fails `fileMatches`.
 - An edit to the code or to the second report fails `onlyFilesChanged`.
 

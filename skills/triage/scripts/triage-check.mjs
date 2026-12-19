@@ -36,6 +36,10 @@
 //                `- [ ]` item under an `Acceptance checks` heading
 //   brief-paths  an Agent Brief names no source file paths (`src/foo.mjs`) or line numbers
 //                (`file.mjs:10`, `line 14`), because they go stale before `/build` runs
+//   repro        a `bug` that is ready-for-agent has a `Repro:` line with text in the brief: a failing
+//                command, or an observation that the maintainer confirmed, and where
+//   door         a `Door:` line in the brief, when present, says `one-way` or `two-way`
+//   blast        a `Blast radius:` line in the brief, when present, has text
 //   human        ready-for-human needs a `Why a human:` line in the brief
 //   notes        needs-info needs Triage Notes with at least one item under "What we still need"
 //   decision     wontfix needs a Triage Decision with a `Decision:` line
@@ -86,6 +90,10 @@ const LABELS = key("Labels");
 const BLOCKED_BY = key("Blocked by");
 const WHY_HUMAN = key("Why a human");
 const DECISION = key("Decision");
+const REPRO = key("Repro");
+const DOOR = key("Door");
+const BLAST = key("Blast radius");
+export const DOORS = ["one-way", "two-way"];
 const NONE = /^none(?:\s*\([^)]*\))?\.?$/i;
 const SOURCE_EXT = "(?:mjs|cjs|js|jsx|ts|tsx|py|go|rs|rb|java|kt|swift|c|cc|cpp|h|hpp|cs|php|vue|svelte|sh)";
 const BRIEF_SOURCE_PATH = new RegExp(`(?:^|[\\s\`("'])((?:\\.?\\/)?(?:[A-Za-z0-9_.*-]+\\/)+[A-Za-z0-9_.*-]+\\.${SOURCE_EXT})(?=$|[\\s\`)"',.;:!?])`, "i");
@@ -233,6 +241,17 @@ export function checkIssue(issue) {
     } else {
       if (!sectionHasItem(brief, /^Acceptance checks$/i, CHECKBOX)) {
         add(brief.line, "brief", "The Agent Brief has no `- [ ]` item under an `Acceptance checks` heading", "add `### Acceptance checks` with at least one `- [ ] <check>` line.");
+      }
+      if (state === "ready-for-agent" && cats[0]?.toLowerCase() === "bug" && !blockLine(brief, REPRO)?.t.match(REPRO)[1]) {
+        add(brief.line, "repro", "The issue is a `bug` and `ready-for-agent`, and its brief has no `Repro:` line with text", "add `Repro: <a failing command, or an observation that you confirmed, and where>`. If nobody can reproduce it, use `needs-info`.");
+      }
+      const door = blockLine(brief, DOOR);
+      if (door && !DOORS.includes(door.t.match(DOOR)[1].toLowerCase())) {
+        add(brief.line, "door", `The \`Door:\` line \`${door.t.match(DOOR)[1]}\` is not one-way or two-way`, "write `Door: one-way` or `Door: two-way`.");
+      }
+      const blast = blockLine(brief, BLAST);
+      if (blast && !blast.t.match(BLAST)[1]) {
+        add(brief.line, "blast", "The `Blast radius:` line is empty", "write what breaks if this work is wrong, in a short phrase.");
       }
       if (state === "ready-for-human" && !blockLine(brief, WHY_HUMAN)?.t.match(WHY_HUMAN)[1]) {
         add(brief.line, "human", "The issue is `ready-for-human` and its brief has no `Why a human:` line", "add `Why a human: <the judgment, access or manual test that an agent cannot do>`.");

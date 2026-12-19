@@ -15,24 +15,39 @@
 //   number      no two ticket files in one folder start with the same number
 //   cycle       no ticket is blocked, directly or through others, by itself
 //   first       the ticket with the lowest number in a folder has no blockers
+//   repro       a ticket with the `bug` and `ready-for-agent` labels has a `Repro:` line with text
+//   door        a `Door:` line, when present, says `one-way` or `two-way`
+//   blast       a `Blast radius:` line, when present, has text
 //   cap         only with `--max <n>`: no tickets folder holds more than n ticket files
 //               (one spec, one folder). With no `--max` there is no cap.
 //
 // The skill folder ships to projects, so this file runs from the project root as
 //   node scripts/tickets-lint.mjs [--max <n>] [rootDir]
+//   node scripts/tickets-lint.mjs --issue <n>        (reads the issue with `gh issue view`)
+//   gh issue view <n> --json body,labels | node scripts/tickets-lint.mjs --stdin
+// The two issue forms check one GitHub or GitLab ticket body: the acceptance checks, the
+// `Blocked by:` line (`None (can start immediately)` or `#<n>` entries) and the rules above.
+// Plain Markdown on stdin works too. Labels then come from a `Labels:` line, if any.
 // In the stack repo it is skills/tickets/scripts/tickets-lint.mjs.
 // Exit 0 clean, 1 problems found, 2 usage or read error.
 
+import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const USAGE = "Usage: node scripts/tickets-lint.mjs [--max <n>] [rootDir]";
+const USAGE = "Usage: node scripts/tickets-lint.mjs [--max <n>] [rootDir] [--issue <n> | --stdin]";
 const FILE_NAME = /^\d{2,}-[a-z0-9]+(?:-[a-z0-9]+)*\.md$/;
 const BLOCKED_BY = /^\s*(?:[-*]\s+)?(?:\*\*)?Blocked by:(?:\*\*)?\s*(.*\S|)\s*$/i;
 const NONE = /^none(?:\s*\([^)]*\))?\.?$/i;
 const ACCEPTANCE_HEADING = /^##\s+Acceptance checks\s*$/i;
 const CHECKBOX = /^\s*[-*]\s+\[[ xX]\]\s+\S/;
+const field = (name) => new RegExp(`^\\s*(?:[-*]\\s+)?(?:\\*\\*)?${name}:(?:\\*\\*)?\\s*(.*\\S|)\\s*$`, "i");
+const REPRO = field("Repro");
+const DOOR = field("Door");
+const BLAST = field("Blast radius");
+const LABELS_LINE = field("Labels");
+export const DOORS = ["one-way", "two-way"];
 
 export class TicketsLintError extends Error {}
 
@@ -96,7 +111,7 @@ function entryTarget(entry) {
 }
 
 /** Parse one ticket file. Returns { problems, blockers: [{ target, line }], blockedByLine }. */
-export function checkTicket(name, text) {
+export function checkTicket(name, text, labels = []) {
   const problems = [];
   const add = (line, rule, message, fix) => problems.push({ line, rule, message, fix });
   const lines = scan(text);
@@ -148,7 +163,93 @@ export function checkTicket(name, text) {
       }
     }
   }
+  checkFields(lines, labelsOf(lines, labels), add);
   return { problems, blockers, blockedByLine: blockedLines[0]?.n ?? 1 };
+}
+
+/** The labels from a `Labels:` line, lower case. */
+function labelsOf(lines, extra = []) {
+  const l = lines.find((x) => !x.fence && LABELS_LINE.test(x.t));
+  const raw = l ? l.t.match(LABELS_LINE)[1] : "";
+  return [...raw.split(","), ...extra].map((x) => x.replace(/`/g, "").trim().toLowerCase()).filter(Boolean);
+}
+
+/** The rules for the repro, door and blast radius lines. */
+function checkFields(lines, labels, add) {
+  const prose = lines.filter((l) => !l.fence);
+  const of = (re) => prose.filter((l) => re.test(l.t));
+  if (labels.includes("bug") && labels.includes("ready-for-agent")) {
+    const r = of(REPRO)[0];
+    if (!r || r.t.match(REPRO)[1] === "") {
+      add(r?.n ?? 1, "repro", "the ticket is a `bug` and `ready-for-agent`, and has no `Repro:` line with text", "add `Repro: <a failing command, or an observation that the user confirmed, and where>`.");
+    }
+  }
+  for (const l of of(DOOR)) {
+    const v = l.t.match(DOOR)[1].toLowerCase();
+    if (!DOORS.includes(v)) add(l.n, "door", `\`Door: ${v}\` is not one-way or two-way`, "write `Door: one-way` or `Door: two-way`.");
+  }
+  for (const l of of(BLAST)) {
+    if (l.t.match(BLAST)[1] === "") add(l.n, "blast", "the `Blast radius:` line is empty", "write what breaks if this ticket is wrong, in a short phrase.");
+  }
+}
+
+/**
+ * Check the body of one GitHub or GitLab ticket. `labels` come from the tracker.
+ * Blockers are `None (can start immediately)` or `#<n>` entries. Nothing here reads other files.
+ */
+export function checkIssueBody(text, labels = []) {
+  const problems = [];
+  const add = (line, rule, message, fix) => problems.push({ line, rule, message, fix });
+  const lines = scan(text);
+  const heading = lines.find((l) => !l.fence && ACCEPTANCE_HEADING.test(l.t));
+  let items = 0;
+  if (heading) {
+    for (const l of lines) {
+      if (l.n <= heading.n || l.fence) continue;
+      if (/^#{1,2}\s/.test(l.t)) break;
+      if (CHECKBOX.test(l.t)) items++;
+    }
+  }
+  if (!heading || items === 0) {
+    add(heading?.n ?? 1, "acceptance", "no `- [ ]` item under `## Acceptance checks`", "add `## Acceptance checks` with at least one `- [ ] <check>` line.");
+  }
+  const blocked = lines.filter((l) => !l.fence && BLOCKED_BY.test(l.t));
+  if (blocked.length > 1) {
+    add(blocked[1].n, "blocked-by", "more than one `Blocked by:` line", "keep one `Blocked by:` line and list every blocker on it.");
+  } else if (blocked.length === 1) {
+    const v = blocked[0].t.match(BLOCKED_BY)[1].trim();
+    if (v === "") add(blocked[0].n, "blocked-by", "`Blocked by:` is empty", "write `Blocked by: None (can start immediately)`, or `#<n>` entries.");
+    else if (!NONE.test(v) && !v.split(/\s*,\s*/).every((e) => /^#\d+$/.test(e.trim()))) {
+      add(blocked[0].n, "blocked-by", `\`Blocked by: ${v}\` is not \`None (can start immediately)\` or a list of \`#<n>\` entries`, "name each blocker as `#<n>`.");
+    }
+  } else {
+    add(1, "blocked-by", "no `Blocked by:` line", "add `Blocked by: None (can start immediately)`, or the `#<n>` blockers. If the tracker holds native blocking links, add the line anyway.");
+  }
+  checkFields(lines, labelsOf(lines, labels), add);
+  return problems.sort((a, b) => a.line - b.line || a.rule.localeCompare(b.rule));
+}
+
+/** Read the body and labels from stdin text. JSON from `gh issue view --json body,labels`, or plain Markdown. */
+export function parseIssueInput(raw) {
+  const t = String(raw).replace(/^\uFEFF/, "");
+  if (t.trim().startsWith("{")) {
+    let o;
+    try {
+      o = JSON.parse(t);
+    } catch (e) {
+      throw new TicketsLintError(`the input looks like JSON but does not parse (${e.message})`);
+    }
+    if (typeof o.body !== "string") throw new TicketsLintError("the issue JSON has no `body` text");
+    const labels = (o.labels ?? []).map((l) => (typeof l === "string" ? l : l?.name)).filter((l) => typeof l === "string");
+    return { body: o.body, labels };
+  }
+  return { body: t, labels: [] };
+}
+
+function readIssue(n) {
+  const r = spawnSync("gh", ["issue", "view", String(n), "--json", "body,labels"], { encoding: "utf8" });
+  if (r.error || r.status !== 0) throw new TicketsLintError(`cannot read issue ${n} with gh (${r.error?.message ?? r.stderr.trim()})`);
+  return parseIssueInput(r.stdout);
 }
 
 /** Strongly connected components (Tarjan). nodes: sorted names. edges: Map name -> names. */
@@ -324,6 +425,8 @@ export function formatProblem(p) {
 function main(argv) {
   let root;
   let max;
+  let issue;
+  let stdin = false;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "-h" || a === "--help") {
@@ -339,6 +442,19 @@ function main(argv) {
       max = Number(v);
       continue;
     }
+    if (a === "--issue") {
+      const v = argv[++i];
+      if (v === undefined || !/^[1-9]\d*$/.test(v)) {
+        console.error(`tickets-lint: --issue needs an issue number\n${USAGE}`);
+        return 2;
+      }
+      issue = v;
+      continue;
+    }
+    if (a === "--stdin") {
+      stdin = true;
+      continue;
+    }
     if (a.startsWith("-")) {
       console.error(`tickets-lint: unknown option ${a}\n${USAGE}`);
       return 2;
@@ -348,6 +464,25 @@ function main(argv) {
       return 2;
     }
     root = a;
+  }
+  if (issue !== undefined || stdin) {
+    if (root !== undefined || max !== undefined || (issue !== undefined && stdin)) {
+      console.error(`tickets-lint: use \`--issue <n>\` or \`--stdin\` alone\n${USAGE}`);
+      return 2;
+    }
+    let found;
+    try {
+      const got = issue !== undefined ? readIssue(issue) : parseIssueInput(readFileSync(0, "utf8"));
+      found = checkIssueBody(got.body, got.labels);
+    } catch (e) {
+      if (!(e instanceof TicketsLintError)) throw e;
+      console.error(`tickets-lint: ${e.message}`);
+      return 2;
+    }
+    const name = issue !== undefined ? `#${issue}` : "stdin";
+    for (const p of found) console.log(`${name}:${p.line}  ${p.rule}  ${p.message}  Fix: ${p.fix}`);
+    console.log(`1 ticket issue checked, ${found.length} problem(s).`);
+    return found.length === 0 ? 0 : 1;
   }
   let result;
   try {

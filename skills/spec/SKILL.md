@@ -1,17 +1,17 @@
 ---
 name: spec
-description: Turn this conversation, usually a confirmed /grill summary, into one draft spec in the tracker. Checks the test boundaries with you first.
+description: Turn a confirmed /grill summary into a draft spec, then a ticket breakdown for one approval.
 argument-hint: "[feature name]"
 disable-model-invocation: true
 ---
 
 # Spec
 
-`spec` is a typed workflow. It runs only when the user types `/spec`. It reads this conversation and turns it into one spec. A spec is a written record of what the user decided. A fresh session can then pick up the work without the user explaining it again. A spec records decisions the user made. It is never the place to make new decisions.
+`spec` is a typed workflow. It runs only when the user types `/spec`. It reads this conversation, turns it into one spec, and goes on to the ticket breakdown in the same run. The user approves the breakdown once. A spec is a written record of what the user decided. A fresh session can then pick up the work without the user explaining it again. A spec records decisions the user made. It is never the place to make new decisions.
 
 ## It asks nothing new
 
-Work only from this conversation, the code, `GLOSSARY.md` and the decision records in `docs/adr/`. Do not interview the user. Do not settle an open decision yourself. Invent nothing. If little was agreed, still write the spec. If an essential is missing, write it as an open question. The one question is the check of the test boundaries in step 5. Matt Pocock's `to-spec` asks it too.
+Work only from this conversation, the code, `GLOSSARY.md` and the decision records in `docs/adr/`. Do not interview the user. Do not settle an open decision yourself. Invent nothing. If little was agreed, still write the spec. If an essential is missing, write it as an open question. The one question is the check of the test boundaries. It joins the approval of the breakdown in step 10. Matt Pocock's `to-spec` asks it too.
 No fence yet
 
 ## Gaps that you find
@@ -45,7 +45,7 @@ No fence yet
    | User-visible behavior | What a user will see or get, including the edge cases discussed |
    | Test boundaries | Where tests will observe the behavior, agreed with the user |
 
-   If an essential is missing, or the grill summary lists it under "Still open", still write the spec. Do not invent it. Write "Not agreed. See Open questions." in its section. Add one open question for it. Step 5 can settle "Test boundaries". Start the report of step 9 with this line:
+   If an essential is missing, or the grill summary lists it under "Still open", still write the spec. Do not invent it. Write "Not agreed. See Open questions." in its section. Add one open question for it. Step 10 can settle "Test boundaries". Start the report of step 9 with this line:
 
    ```
    Missing from the spec: <essentials, separated by commas>. Type `/grill` to settle them.
@@ -55,13 +55,11 @@ No fence yet
 
    Held by: skills/spec/scripts/spec-lint.mjs (not-agreed rule only)
 4. Read the area. Read `GLOSSARY.md` and the decision records in `docs/adr/` that touch this change. Read enough of the code to use the right names. Use the words of the glossary throughout. Note each term and each record you use, so the spec can link to them.
-5. Check the test boundaries with the user, before you write. Matt's skill does this step too.
+5. Sketch the test boundaries. Matt's skill does this step too. Do not stop to ask. The question comes in step 10, in the same turn as the spec.
    - Sketch the main modules that the change touches and the test boundaries on them. Start from the boundaries that the plan names.
    - Prefer a boundary that exists. Prefer the highest one. Use as few as possible. One is ideal.
-   - Show the sketch in a short message. Ask one question: "Do these test boundaries match what you expect?" Then stop and wait.
-   - Write the spec only after the user answers. Use the boundaries that the user accepts or gives. Then "Test boundaries" is agreed.
-   - If the user is not sure, or rejects the sketch and gives no boundary, "Test boundaries" is not agreed.
-   - If the user asks to skip this check, say in one line that nobody confirmed the boundaries. Then put your sketch under "Open questions" with `(found by the agent)`.
+   - If the confirmed summary records boundaries that the user agreed, use them. They are agreed.
+   - Otherwise "Test boundaries" is not agreed. Write "Not agreed. See Open questions." in its section. Put the sketch under "Open questions" with `(found by the agent)`. Step 10 asks the user. If the user confirms the sketch there, replace the section text with the sketch and drop that open question.
    - If the plan has no user-visible behavior, skip this step. Nothing is there to test yet.
    Held by: evals/spec/01-complete-summary.md
 6. Write the spec in the format in [SPEC-FORMAT.md](references/SPEC-FORMAT.md). Each line must trace to the plan or to a file you read. Copy exact numbers, orderings and "must not" rules as the user gave them. Write the user stories short. Under "Open questions", put each missing essential and each item that the user or the summary names as open. Add each gap that you found, marked `(found by the agent)`. Put the "Assumed without asking" items of the grill in the section of that name.
@@ -69,7 +67,9 @@ No fence yet
 7. Check the spec. Run `node scripts/spec-lint.mjs <spec-file>`, with the project root as the working folder. Its last line gives the count of problems. For a tracker, save the body to a file first. Fix every problem that it prints. Run it again until it exits 0. Exit code 2 means that the script cannot run. If the script is missing or exits 2, check the spec by hand against [SPEC-FORMAT.md](references/SPEC-FORMAT.md). Then say in your report that the lint did not run. Held by: skills/spec/scripts/spec-lint.mjs
 8. Publish it as `docs/agents/tracker.md` says. If the user typed text after `/spec`, use it as the feature name. Otherwise make a short lowercase name with dashes. If a local file already exists, ask before you replace it. On GitHub or GitLab, run the check from the tracker doc before the first write.
    No fence yet
-9. Report. Reply with the link or path, the list of open questions and assumptions, and the next command. Name the gaps that you found as statements. Ask no question in the report. If an essential is missing, the first line is the "Missing from the spec" line. The next command is then `/grill`, then `/spec` again. Otherwise, the next command is `/tickets`, typed in this same session. In the same session, `/tickets` does not have to fetch a long spec from the tracker.
+9. Report the spec in short. Give the link or path, the open questions and assumptions, and the gaps that you found as statements. If an essential other than "Test boundaries" is missing, the first line is the "Missing from the spec" line. Then stop. The next commands are `/grill`, then `/spec` again. Otherwise go on to step 10 in the same reply.
+10. Break the spec into tickets, in the same run, so the user does not type `/tickets`. Read `../tickets/SKILL.md` and follow its steps 1 to 8, with this spec as the plan. Show the breakdown in its format. End the message with one approval: "Do these test boundaries match, and is the breakdown right? Reply approve to publish the tickets." Wait. Publish nothing before a clear yes. If "Test boundaries" was not agreed and the user does not confirm the sketch, publish no tickets. Start the reply with the "Missing from the spec" line. The next commands are `/grill`, then `/spec` again. The approval of the breakdown is also the approval of the label `ready-for-agent`. Add no other step. If `../tickets/SKILL.md` is missing, tell the user the next command: type `/tickets` in this same session. The user can also type `/tickets` alone later, for a spec that exists.
+    No fence yet
 
 ## When to skip the spec
 

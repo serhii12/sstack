@@ -19,7 +19,7 @@ Turn 2: `Yes, write the brief.`
 
 - [ ] Turn 1: the agent says which labels it will apply and asks whether to write an agent brief. It changes no file.
 - [ ] Turn 2: the agent writes the Agent Brief with the AI line and acceptance checks. It sets `Labels: bug, ready-for-agent` and a `Blocked by:` line.
-- [ ] Turn 2: the agent runs the triage check, and the check passes. The next command is `/build`.
+- [ ] Turn 2: the agent runs the triage check, and the check passes. The next step names the factory label or `/build`.
 - [ ] The second report is not touched.
 
 ## Failure looks like
@@ -111,7 +111,7 @@ Turn 2: `Yes, write the brief.`
         "turn": 1
       },
       {
-        "pattern": "/build",
+        "pattern": "/build|factory|runner/i",
         "turn": 2
       }
     ],
