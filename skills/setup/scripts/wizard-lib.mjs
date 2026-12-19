@@ -484,7 +484,7 @@ async function protection(ctx, tracker) {
  * The whole of init, after the user chose the options.
  * install: the install function of install.mjs. opts: its options. Returns { code, doctor }.
  */
-export async function runInit({ install, opts, yes = false, answers, input, output = process.stdout, log = (l) => output.write(`${l}\n`) }) {
+export async function runInit({ install, writeAllowRules = null, opts, yes = false, answers, input, output = process.stdout, log = (l) => output.write(`${l}\n`) }) {
   const buffered = [];
   const res = install({ ...opts, log: (l) => buffered.push(l) });
   const permAt = buffered.findIndex((l) => l.startsWith("Permissions"));
@@ -510,15 +510,27 @@ export async function runInit({ install, opts, yes = false, answers, input, outp
     const tracker = await askTracker(ctx, written);
     await askLabels(ctx, tracker, written);
     await askChecks(ctx, written);
+    // Before the commit, so that the commit holds .claude/settings.json and the checkout stays clean.
+    let wrotePermissions = false;
+    if (writeAllowRules && perm.some((l) => l.includes("Paste these rules"))) {
+      const ok = await yesNo(ctx, "Add the allow rules of the stack to the settings of Claude Code? Without them, a build with no person stops at each command.", { recommended: true });
+      if (ok) {
+        const w = writeAllowRules(tgt);
+        log(`Added ${w.shared.added} allow rule(s) to .claude/settings.json and ${w.local.added} to .claude/settings.local.json. Git ignores the second file in this clone.`);
+        log("Add one rule for the test command of the project, for example Bash(npm test:*).");
+        if (w.shared.added > 0 && !written.includes(".claude/settings.json")) written.push(".claude/settings.json");
+        wrotePermissions = true;
+      }
+    }
     const installed = res.items.filter((i) => ["copy", "generate", "link", "update"].includes(i.kind)).map((i) => relativeTo(tgt, i.dest));
     const files = [...installed, ...written, ...(res.gitignore === "added" ? [".gitignore"] : [])];
     const outcome = await commitAndPush(ctx, files);
     await protection(ctx, tracker);
     log("");
     const doc = doctor(tgt, { log });
-    if (perm.length > 0) {
+    if (perm.length > 0 && !wrotePermissions) {
       log("");
-      log("One manual step: allow the commands of the stack, or an unattended /build stops many times.");
+      if (perm.some((l) => l.includes("Paste these rules"))) log("One manual step: allow the commands of the stack, or an unattended /build stops many times.");
       for (const l of perm) log(l);
     }
     log("");

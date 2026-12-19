@@ -79,7 +79,7 @@
 // hook is on, .stack/check runs and the tracker doc exists. The git guard lets an agent run `doctor` and
 // blocks every other run of this file. scripts/wizard-lib.mjs holds both; the skill copy is wizard-lib.mjs next to init.mjs.
 //
-// Usage: node scripts/install.mjs [--tool claude|codex|both|none] [--dry-run] [--update] [--replace-git-hooks] <target-repo>
+// Usage: node scripts/install.mjs [--tool claude|codex|both|none] [--dry-run] [--update] [--replace-git-hooks] [--write-permissions] <target-repo>
 //        node .agents/skills/setup/scripts/init.mjs [the same options] [<target-repo>]
 // Exit 0 done, 1 refused (not a git repo, the target is this repo, no target from outside a repo,
 // an update over text that git does not hold), 2 usage or read error.
@@ -187,7 +187,7 @@ const DEFAULT_LAYOUT = layoutOf(realOrSame(fileURLToPath(import.meta.url)));
 export function usage(layout = DEFAULT_LAYOUT) {
   const tgt = layout.kind === "skill" ? "[<target-repo>]" : "<target-repo>";
   return [
-    `Usage: ${layout.command} [--tool claude|codex|both|none] [--dry-run] [--update] [--replace-git-hooks] ${tgt}`,
+    `Usage: ${layout.command} [--tool claude|codex|both|none] [--dry-run] [--update] [--replace-git-hooks] [--write-permissions] ${tgt}`,
     `       ${layout.command} init [--yes] [--tool ...] [--dry-run] [--update] [<repo>]   install, then ask a few questions (a person runs it)`,
     `       ${layout.command} doctor [<repo>]   read-only: print PASS or FAIL for each part of the setup`,
   ].join("\n");
@@ -625,10 +625,13 @@ export function nextSteps(tgt, { checkIsPlaceholder = false, agentsHasPlaceholde
   return lines;
 }
 
-// Permissions. Owner ruling: the installer PRINTS the allow list and writes it to
-// docs/agents/permissions.md. It never writes a rule into a settings file. A later
-// --write-permissions option is possible. In e2e runs 1 and 2 an unattended /build stopped at
-// each command that needed approval, and no file named the commands that the stack runs.
+// Permissions. The installer PRINTS the allow list and writes it to docs/agents/permissions.md.
+// By default it writes no rule into a settings file. With --write-permissions, or a yes to the
+// question of `init`, it adds the rules to the settings of Claude Code: the rules that are the same on
+// each machine go to .claude/settings.json, and the rules with a path of this machine go to
+// .claude/settings.local.json (see writeAllowRules).
+// In e2e runs 1 and 2 an unattended /build stopped at each command that needed approval, and no
+// file named the commands that the stack runs. A factory run with no allow list cannot work.
 // Each entry: [Claude Code rule, the same thing in plain words for other agent tools].
 // A skill names its script from the skill root, so an agent can run it in four forms: through
 // .agents/skills/, through the Claude Code link .claude/skills/, or with the absolute path of either.
@@ -642,7 +645,7 @@ export const ALLOW_RULES = [
   ["Bash(node .claude/skills/*)", null],
   ["Bash(./.stack/check)", "`./.stack/check`: the project check, the same file that the commit hook runs."],
   // `gh pr merge` is here only for `gh pr merge <n> --disable-auto`. The git guard blocks every other merge form (tests/hooks/git-policy.test.mjs).
-  ["Bash(gh --version)", "`gh --version`, `gh auth status`, `gh repo view`, `gh issue view|list|create|edit|comment|close`, `gh label list|create`, `gh pr list|view|diff|create|checks|edit|comment|close`, `gh pr merge <n> --disable-auto`, `gh run view|rerun`: read, create, label, comment, close or rerun, for /setup, /tickets, /triage, /build and the land skill. The git guard blocks every other `gh pr merge` form."],
+  ["Bash(gh --version)", "`gh --version`, `gh auth status`, `gh repo view`, `gh issue view|list|create|edit|comment|close`, `gh label list|create`, `gh pr list|view|diff|create|checks|edit|comment|close|ready`, `gh pr merge <n> --disable-auto`, `gh run view|rerun`: read, create, label, comment, close or rerun, for /setup, /tickets, /triage, /build and the land skill. The git guard blocks every other `gh pr merge` form."],
   ["Bash(gh auth status)", null],
   ["Bash(gh repo view:*)", null],
   ["Bash(gh issue view:*)", null],
@@ -662,6 +665,7 @@ export const ALLOW_RULES = [
   ["Bash(gh pr comment:*)", null],
   ["Bash(gh pr close:*)", null],
   ["Bash(gh pr merge:*)", null],
+  ["Bash(gh pr ready:*)", null],
   ["Bash(gh run view:*)", null],
   ["Bash(gh run rerun:*)", null],
   ["Bash(glab --version)", "`glab --version`: /setup looks for the GitLab tool."],
@@ -705,7 +709,7 @@ export const STARTER_PERMISSIONS = `# Permissions
 
 The stack runs the commands below and writes the files below. If your agent tool asks before each command, allow these. If not, an unattended run stops at each one, and the first /build stops many times.
 
-With \`--tool claude\` or \`--tool both\`, the installer printed the same list in the syntax of Claude Code. It wrote no allow rule into a settings file. You decide what to allow.
+With \`--tool claude\` or \`--tool both\`, the installer printed the same list in the syntax of Claude Code. You decide what to allow. By default the installer writes no allow rule into a settings file. With \`--write-permissions\`, or a yes to the question of \`init\`, it adds the rules to \`.claude/settings.json\`. Commit that file, so each checkout of a factory run gets the rules. The rules that hold a path of your machine go to \`.claude/settings.local.json\`, which git ignores in your clone.
 
 ## Commands
 
@@ -746,6 +750,85 @@ export const NONE_PERMISSION_LINES = [
   "docs/agents/permissions.md lists the commands that the stack runs and the files that it writes.",
 ];
 
+export const LOCAL_SETTINGS = join(".claude", "settings.local.json");
+export const SHARED_SETTINGS = join(".claude", "settings.json");
+
+/** Add rules to the "permissions.allow" list of one settings file. Every other key stays. Returns { file, added, total }. */
+function mergeAllow(tgt, rel, rules, dryRun) {
+  const file = join(tgt, rel);
+  const fix = `Fix: correct the file, or remove it, then run the installer again with --write-permissions.`;
+  let settings = {};
+  if (existsSync(file)) {
+    try {
+      settings = JSON.parse(readFileSync(file, "utf8"));
+    } catch (e) {
+      throw new InstallRefusal(`${rel} is not valid JSON (${e.message}). ${fix}`);
+    }
+    if (settings === null || typeof settings !== "object" || Array.isArray(settings)) throw new InstallRefusal(`${rel} is not a JSON object. ${fix}`);
+  }
+  const perms = settings.permissions;
+  if (perms !== undefined && (perms === null || typeof perms !== "object" || Array.isArray(perms))) throw new InstallRefusal(`"permissions" in ${rel} is not an object. ${fix}`);
+  const had = perms?.allow;
+  if (had !== undefined && !(Array.isArray(had) && had.every((r) => typeof r === "string"))) throw new InstallRefusal(`"permissions.allow" in ${rel} is not a list of rules. ${fix}`);
+  const allow = [...(had ?? [])];
+  let added = 0;
+  for (const rule of rules) {
+    if (NEVER_ALLOW.includes(rule) || allow.includes(rule)) continue;
+    allow.push(rule);
+    added++;
+  }
+  return { file, rel, added, total: allow.length, text: `${JSON.stringify({ ...settings, permissions: { ...perms, allow } }, null, 2)}\n` };
+}
+
+/** Make git ignore the local settings file in this clone, with a line in <git common dir>/info/exclude. Nothing is committed. */
+function excludeLocalSettings(tgt) {
+  const common = git(tgt, ["rev-parse", "--git-common-dir"]);
+  if (common.status !== 0) return false;
+  const file = join(resolve(tgt, common.stdout.trim()), "info", "exclude");
+  const line = LOCAL_SETTINGS.split(sep).join("/");
+  const text = existsSync(file) ? readFileSync(file, "utf8") : "";
+  if (text.split("\n").some((l) => l.trim() === line || l.trim() === `/${line}`)) return true;
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, `${text}${text === "" || text.endsWith("\n") ? "" : "\n"}${line}\n`);
+  return true;
+}
+
+/**
+ * Add the allow rules of the stack to the settings of Claude Code in the target.
+ *   .claude/settings.json        the rules that are the same on each machine. The file is in git, so each
+ *                                worktree of a factory run and each clone gets them.
+ *   .claude/settings.local.json  the rules that hold a path of this machine. Git ignores the file in this
+ *                                clone (info/exclude), so the checkout stays clean for /build.
+ * Existing rules and every other key stay. A rule of NEVER_ALLOW is never added. A file that is not a
+ * JSON object is refused, and then no file is changed. Returns { shared, local, added }. With dryRun, nothing is written.
+ */
+export function writeAllowRules(tgt, { tmp = tmpdir(), dryRun = false } = {}) {
+  const portable = [...ALLOW_RULES.map(([rule]) => rule), "Bash(echo $TMPDIR)"];
+  const machine = permissionRules(tgt, tmp).allow.filter((r) => !portable.includes(r));
+  const shared = mergeAllow(tgt, SHARED_SETTINGS, portable, dryRun);
+  const local = mergeAllow(tgt, LOCAL_SETTINGS, machine, dryRun);
+  if (!dryRun) {
+    for (const f of [shared, local]) {
+      if (f.added === 0) continue;
+      mkdirSync(dirname(f.file), { recursive: true });
+      writeFileSync(f.file, f.text);
+    }
+    if (existsSync(local.file)) excludeLocalSettings(tgt);
+  }
+  const strip = ({ file, rel, added, total }) => ({ file, rel, added, total });
+  return { shared: strip(shared), local: strip(local), added: shared.added + local.added };
+}
+
+/** The lines that say what writeAllowRules did. */
+export function writtenPermissionLines(res, dryRun = false) {
+  const verb = dryRun ? "The installer would add" : "The installer added";
+  return [
+    `Permissions for Claude Code. ${verb} ${res.shared.added} allow rule(s) to ${res.shared.rel} and ${res.local.added} to ${res.local.rel}.`,
+    `${res.shared.rel} is in git: commit it, so each worktree of a factory run gets the rules. ${res.local.rel} is for your machine, and git ignores it in this clone.`,
+    "Add one rule for the test command of the project, for example Bash(npm test:*). docs/agents/permissions.md has the same list for other agent tools.",
+  ];
+}
+
 /** The lines to print: where to paste the rules, why, and the rules as JSON. */
 export function permissionLines(tgt, tmp = tmpdir()) {
   const { allow } = permissionRules(tgt, tmp);
@@ -754,6 +837,7 @@ export function permissionLines(tgt, tmp = tmpdir()) {
     "Paste these rules into the \"permissions\" of .claude/settings.local.json. Without them, the first /build stops for permission many times.",
     "Add one rule for the test command of the project, for example Bash(npm test:*). docs/agents/permissions.md has the same list for other agent tools.",
     ...JSON.stringify({ allow }, null, 2).split("\n").map((l) => `    ${l}`),
+    "To let the installer add these rules, run it again with --write-permissions.",
   ];
 }
 
@@ -813,7 +897,7 @@ function copySkillFolder(from, dest) {
  * refuses symlinks. claudeVersion returns the output of `claude --version` or null. Tests pass a
  * fake, so no real binary runs.
  */
-export function install({ source, layout, target, tool = "claude", dryRun = false, update = false, replaceGitHooks = false, log = console.log, symlink = symlinkSync, claudeVersion = lookupClaudeVersion }) {
+export function install({ source, layout, target, tool = "claude", dryRun = false, update = false, replaceGitHooks = false, writePermissions = false, log = console.log, symlink = symlinkSync, claudeVersion = lookupClaudeVersion }) {
   const lay = layout ?? (source !== undefined ? repoLayout(source) : DEFAULT_LAYOUT);
   if (!TOOLS.includes(tool)) throw new InstallUsageError(`unknown tool "${tool}". Fix: use claude, codex, both or none.`);
   let tgtArg = target;
@@ -932,8 +1016,12 @@ export function install({ source, layout, target, tool = "claude", dryRun = fals
     log(`note    The Claude Code adapter uses onFailure: block in the hook settings. This setting needs Claude Code ${MIN_CLAUDE_VERSION} or later. Your version is older, so please update Claude Code.`);
   }
   log("");
-  if (claude) for (const l of permissionLines(tgt)) log(l);
-  else for (const l of tool === "codex" ? CODEX_PERMISSION_LINES : NONE_PERMISSION_LINES) log(l);
+  if (claude && writePermissions) for (const l of writtenPermissionLines(writeAllowRules(tgt, { dryRun }), dryRun)) log(l);
+  else if (claude) for (const l of permissionLines(tgt)) log(l);
+  else {
+    for (const l of tool === "codex" ? CODEX_PERMISSION_LINES : NONE_PERMISSION_LINES) log(l);
+    if (writePermissions) log("--write-permissions writes only the settings of Claude Code, so it wrote nothing for this tool.");
+  }
   log("");
   const created = counts.copy + counts.generate + counts.link;
   const updated = update ? ` ${counts.update} to update,` : "";
@@ -965,6 +1053,7 @@ async function main(argv, layout = DEFAULT_LAYOUT) {
   let dryRun = false;
   let update = false;
   let replaceGitHooks = false;
+  let writePermissions = false;
   let yes = false;
   let answers;
   let tool;
@@ -985,6 +1074,7 @@ async function main(argv, layout = DEFAULT_LAYOUT) {
     if (a === "--dry-run") dryRun = true;
     else if (a === "--update") update = true;
     else if (a === "--replace-git-hooks") replaceGitHooks = true;
+    else if (a === "--write-permissions") writePermissions = true;
     else if (INIT_FLAGS.has(a)) yes = true;
     else if (a === "--answers") {
       // A hook for tests: one answer for each question, split at |. An empty answer takes the recommended one.
@@ -1018,10 +1108,10 @@ async function main(argv, layout = DEFAULT_LAYOUT) {
         update = true;
         console.log("The stack is already here, so init runs as --update. It keeps your files and your earlier answers.");
       }
-      const res = await runInit({ install, opts: { layout: lay, target: dir, tool: tool ?? (had ? installedTool(dir) : null) ?? "claude", dryRun, update, replaceGitHooks }, yes, answers });
+      const res = await runInit({ install, writeAllowRules, opts: { layout: lay, target: dir, tool: tool ?? (had ? installedTool(dir) : null) ?? "claude", dryRun, update, replaceGitHooks, writePermissions }, yes, answers });
       return res.code;
     }
-    install({ layout: lay, target, tool: tool ?? "claude", dryRun, update, replaceGitHooks });
+    install({ layout: lay, target, tool: tool ?? "claude", dryRun, update, replaceGitHooks, writePermissions });
     return 0;
   } catch (e) {
     if (e instanceof InstallRefusal) {

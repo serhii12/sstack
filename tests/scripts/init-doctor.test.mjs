@@ -240,7 +240,7 @@ test("init --answers: a typed yes pushes the branch to origin", { timeout: 60000
     git(bare, "init", "-q", "--bare");
     git(dir, "remote", "add", "origin", bare);
     // tracker (local, recommended for a path origin), keep labels, write checks, commit, push
-    const r = run(dir, ["init", "--answers", "||||y", "."]);
+    const r = run(dir, ["init", "--answers", "|||||y", "."]);
     assert.equal(r.status, 0, r.out);
     assert.match(git(bare, "branch", "--list", "sstack/setup").stdout, /sstack\/setup/);
     assert.match(r.out, /^push {4}origin sstack\/setup/m);
@@ -252,7 +252,7 @@ test("init --answers: a typed yes pushes the branch to origin", { timeout: 60000
 test("init --answers: pick local files, refuse the checks and the commit", { timeout: 60000 }, () => {
   const dir = repo();
   try {
-    const r = run(dir, ["init", "--answers", "3||n|n", "."]);
+    const r = run(dir, ["init", "--answers", "3||n||n", "."]);
     assert.equal(r.status, 1, r.out);
     assert.match(read(dir, "docs/agents/tracker.md"), /^Tracker: local$/m);
     assert.match(read(dir, ".stack/check"), /PLACEHOLDER/);
@@ -260,6 +260,39 @@ test("init --answers: pick local files, refuse the checks and the commit", { tim
     assert.match(r.out, /FAIL {2}\.stack\/check/);
   } finally {
     cleanup(dir);
+  }
+});
+
+test("init: a yes to the permissions question writes the allow rules before the commit, and a no leaves the manual step", { timeout: 60000 }, () => {
+  // Answers: tracker (local), labels, checks, permissions, commit.
+  const yes = repo();
+  try {
+    const r = run(yes, ["init", "--answers", "3|||y|y", "."]);
+    assert.match(r.out, /Added \d+ allow rule\(s\) to \.claude\/settings\.json and \d+ to \.claude\/settings\.local\.json/, r.out);
+    assert.doesNotMatch(r.out, /Paste these rules/, "nothing to paste after the write");
+    assert.ok(JSON.parse(read(yes, ".claude/settings.json")).permissions.allow.includes("Bash(git:*)"));
+    assert.ok(JSON.parse(read(yes, ".claude/settings.local.json")).permissions.allow.length > 0);
+    // The commit of init holds the shared file with its rules, and git ignores the local file. So the checkout is clean for /build.
+    assert.match(git(yes, "show", "HEAD:.claude/settings.json").stdout, /"Bash\(git:\*\)"/);
+    assert.equal(git(yes, "status", "--short", "--untracked-files=all").stdout.trim(), "", "the checkout is clean after init");
+  } finally {
+    cleanup(yes);
+  }
+  const no = repo();
+  try {
+    const r = run(no, ["init", "--answers", "3|||n|y", "."]);
+    assert.match(r.out, /One manual step: allow the commands of the stack/);
+    assert.match(r.out, /Paste these rules/);
+    assert.equal(JSON.parse(read(no, ".claude/settings.json")).permissions?.allow, undefined);
+    assert.throws(() => read(no, ".claude/settings.local.json"));
+    // A second run of init is an update. The settings file is there already, so the install step does not
+    // write it. A yes now adds the rules, and the commit of this run must hold the file.
+    const again = run(no, ["init", "--yes", "."]);
+    assert.match(again.out, /Added \d+ allow rule\(s\) to \.claude\/settings\.json/, again.out);
+    assert.match(git(no, "show", "HEAD:.claude/settings.json").stdout, /"Bash\(git:\*\)"/, "the commit of the second run holds the rules");
+    assert.equal(git(no, "status", "--short", "--untracked-files=all").stdout.trim(), "", "the checkout is clean after the second run");
+  } finally {
+    cleanup(no);
   }
 });
 
@@ -306,7 +339,7 @@ test("init, second run: it acts as --update and keeps the answers of the first r
     writeFileSync(join(dir, "docs/agents/tracker.md"), `${read(dir, "docs/agents/tracker.md")}\nMy own line.\n`);
     writeFileSync(join(dir, ".stack/check"), "#!/bin/sh\necho mine\n");
     const before = read(dir, "AGENTS.md");
-    const r = run(dir, ["init", "--answers", "3||n|n", "."]);
+    const r = run(dir, ["init", "--answers", "3||n||n", "."]);
     assert.equal(r.status, 0, r.out);
     assert.match(r.out, /init runs as --update/);
     assert.match(r.out, /docs\/agents\/tracker\.md exists\. I keep it/);

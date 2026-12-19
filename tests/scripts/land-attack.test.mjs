@@ -183,10 +183,15 @@ expectExit("default config: a new .stack/risk.json where the default branch has 
 expectLevel("default config: a file under docs/agents is low and merges with no person", dflt("docs/agents/tracker.md"), "low", 0);
 expectExit("default config: an agent instruction file in a docs folder", dflt("docs/CLAUDE.md"), 21);
 expectExit("default config: an agent instruction file with odd case", dflt("Agents.MD"), 21);
-expectExit("default config: a manifest in a docs folder", dflt("docs/package.json"), 21);
-expectExit("default config: a lockfile", dflt("pnpm-lock.yaml"), 21);
-expectExit("default config: a requirements file", dflt("api/requirements-dev.txt"), 21);
-expectExit("default config: a rename of a lockfile to a doc", dflt("docs/lock.md", { status: "renamed", previous_filename: "Cargo.lock" }), 21);
+// Dependency manifests and lockfiles are medium: they merge with no person, and a docs glob cannot lower them.
+expectLevel("default config: a manifest in a docs folder is medium, never low", dflt("docs/package.json"), "medium", 0);
+expectLevel("default config: a lockfile is medium", dflt("pnpm-lock.yaml"), "medium", 0);
+expectLevel("default config: a requirements file is medium", dflt("api/requirements-dev.txt"), "medium", 0);
+expectLevel("default config: a rename of a lockfile to a doc is medium, never low", dflt("docs/lock.md", { status: "renamed", previous_filename: "Cargo.lock" }), "medium", 0);
+expectExit("default config: a package manager config", dflt("web/.npmrc"), 21);
+expectExit("default config: an install hook of the package manager", dflt(".pnpmfile.cjs"), 21);
+expectExit("default config: a lint config", dflt("eslint.config.mjs"), 21);
+expectExit("default config: a rename of a lint config to a doc", dflt("docs/lint.md", { status: "renamed", previous_filename: "eslint.config.mjs" }), 21);
 expectExit("default config: an issue template under .github", dflt(".github/ISSUE_TEMPLATE/bug.md"), 21);
 expectLevel("default config: a doc is low", dflt("docs/guide/intro.md"), "low", 0);
 expectLevel("default config: code is medium and merges with no person", dflt("src/total.js"), "medium", 0);
@@ -195,8 +200,9 @@ expectLevel("default config: a doc folder with odd case is medium, never lower",
 expectLevel("risk: a rename from a medium path to a low path is medium", one("docs/total.md", { status: "renamed", previous_filename: "src/total.js" }), "medium", 0);
 expectLevel("risk: a medium glob wins over a low glob for one path", one("src/a.js", {}, { levels: { low: ["src/**"], medium: ["src/**"] } }), "medium", 0);
 expectLevel("risk: a high glob of the project config ignores case", one("SRC/Auth/login.js", {}, { levels: { low: ["**"], high: ["src/auth/**"] } }), "high", 21);
-expectLevel("risk: a project config that names only low keeps the default high list", one("web/package.json", {}, { levels: { low: ["**"] } }), "high", 21);
-expectLevel("risk: a project config can clear the default high list", one("web/package.json", {}, { levels: { low: ["**"], high: [] } }), "low", 0);
+expectLevel("risk: a project config that names only low keeps the default high list", one("web/.npmrc", {}, { levels: { low: ["**"] } }), "high", 21);
+expectLevel("risk: a project config can clear the default high list", one("web/.npmrc", {}, { levels: { low: ["**"], high: [] } }), "low", 0);
+expectLevel("risk: a project config can clear the default medium list", one("web/package.json", {}, { levels: { low: ["**"], medium: [] } }), "low", 0);
 
 test("risk: land-risk on a real repo: a merge commit, a rename and back, a config change on the branch, a symlink and a submodule pointer", { timeout: 90000 }, () => {
   const dir = mkdtempSync(join(tmpdir(), "land-attack-risk-"));
@@ -742,7 +748,7 @@ test("rules: the fences are high with a config that makes every path low", { tim
     assert.ok(builtinRule(p), p);
   }
   // These moved to the default config. A project config can lower them.
-  for (const p of ["AGENTS.md", "package.json", ".gitmodules", ".github/dependabot.yml", ".cursor/rules.md"]) {
+  for (const p of ["AGENTS.md", ".npmrc", ".gitmodules", ".github/dependabot.yml", ".cursor/rules.md"]) {
     assert.equal(builtinRule(p), null, p);
     assert.equal(levelOf(p, cfg).level, "low", p);
     assert.equal(levelOf(p, readConfig(null).config).level, "high", p);

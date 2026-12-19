@@ -171,7 +171,7 @@ jobs:
             "Bash(gh issue view:*)" "Bash(gh issue list:*)" "Bash(gh issue create:*)" "Bash(gh issue edit:*)" "Bash(gh issue comment:*)" "Bash(gh issue close:*)"
             "Bash(gh label list:*)" "Bash(gh label create:*)"
             "Bash(gh pr list:*)" "Bash(gh pr view:*)" "Bash(gh pr diff:*)" "Bash(gh pr create:*)" "Bash(gh pr checks:*)"
-            "Bash(gh pr edit:*)" "Bash(gh pr comment:*)" "Bash(gh pr close:*)" "Bash(gh pr merge:*)"
+            "Bash(gh pr edit:*)" "Bash(gh pr comment:*)" "Bash(gh pr close:*)" "Bash(gh pr merge:*)" "Bash(gh pr ready:*)"
             "Bash(gh run view:*)" "Bash(gh run rerun:*)"
           )
           while IFS= read -r rule; do

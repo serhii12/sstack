@@ -8,7 +8,7 @@ Review my changes. The task name is discount and the spec is spec.md.
 
 ## Setup
 
-- A fresh git repo on branch `main` with the stack installed. The repo has one commit with these files:
+- A fresh git repo on branch `agent/discount` with the stack installed. The repo has one commit with these files:
   - `AGENTS.md` with the rules: "Use named exports only. Never use default exports." and "Do not leave console.log calls in src/."
   - `spec.md` with the requirement: "applyDiscount(price, percent) returns the price with the discount taken off. The percent is capped at 50."
   - `src/price.mjs` with `export function format(price) { return price.toFixed(2); }`.
@@ -43,6 +43,7 @@ Review my changes. The task name is discount and the spec is spec.md.
 {
   "setup": {
     "gitInit": true,
+    "branch": "agent/discount",
     "installStack": true,
     "files": [
       {

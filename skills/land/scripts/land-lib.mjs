@@ -76,27 +76,38 @@ export function builtinRule(p) {
  * The default levels. They apply when the default branch has no `.stack/risk.json`. In a config, each
  * level that the config names replaces the default list of that level (`"high": []` clears it). A path
  * that matches no glob is medium. references/REFERENCE.md has the same content as a starter file.
+ *
+ * High is for a change that can switch a fence off, or that is hard to undo. A dependency manifest or a
+ * lockfile is medium: CI installs it and runs the checks on it, and a revert undoes it. The medium list
+ * names them, so a low glob such as `docs/**` cannot lower one.
  */
 export const DEFAULT_LEVELS = {
   high: [
     // Agent instruction files, agent tool folders, and the other files under .github.
     "**/AGENTS.md", "**/CLAUDE.md", "**/GEMINI.md", "**/.mcp.json", "**/.cursorrules",
     "**/.codex/**", "**/.gemini/**", "**/.cursor/**", ".github/**",
-    // Repo files that run code or pull code in.
+    // Repo files that run code on a checkout or a commit, or that pull code in.
     "**/.gitmodules", "**/.envrc", "lefthook.yml", "lefthook.yaml", ".lefthook.yml", ".lefthook.yaml", ".pre-commit-config.yaml",
-    // Dependency manifests and lockfiles, in any folder.
-    "**/package.json", "**/package-lock.json", "**/npm-shrinkwrap.json", "**/yarn.lock", "**/pnpm-lock.yaml", "**/pnpm-workspace.yaml", "**/bun.lock", "**/bun.lockb", "**/bunfig.toml", "**/.npmrc", "**/.yarnrc", "**/.yarnrc.yml", "**/.pnpmfile.cjs", "**/deno.json", "**/deno.jsonc", "**/deno.lock",
-    "**/Pipfile", "**/Pipfile.lock", "**/pyproject.toml", "**/poetry.lock", "**/uv.lock", "**/pdm.lock", "**/setup.py", "**/setup.cfg", "**/requirements*.txt", "**/requirements*.in",
-    "**/Gemfile", "**/Gemfile.lock", "**/*.gemspec", "**/go.mod", "**/go.sum", "**/go.work", "**/go.work.sum", "**/Cargo.toml", "**/Cargo.lock", "**/composer.json", "**/composer.lock",
-    "**/pom.xml", "**/build.gradle", "**/build.gradle.kts", "**/settings.gradle", "**/settings.gradle.kts", "**/gradle.lockfile", "**/gradle-wrapper.properties", "**/mix.exs", "**/mix.lock",
-    "**/Podfile", "**/Podfile.lock", "**/Package.swift", "**/Package.resolved", "**/packages.lock.json", "**/Directory.Packages.props", "**/*.csproj", "**/*.fsproj", "**/*.vbproj", "**/*.nuspec",
+    // Package manager config: it can change the registry or the download source, allow install scripts,
+    // or run code on each install.
+    "**/.npmrc", "**/.yarnrc", "**/.yarnrc.yml", "**/.pnpmfile.cjs", "**/bunfig.toml", "**/pnpm-workspace.yaml", "**/gradle-wrapper.properties",
     // Data migrations: a one-way door, hard to undo however small the diff is.
     "**/migrations/**", "**/migration/**", "**/migrate/**", "**/alembic/**", "**/*.sql",
     // Lint, type and test config, and snapshots: a change here can make a check pass with no fix.
-    "**/.eslintrc*", "**/eslint.config.*", "**/.oxlintrc*", "**/biome.json*", "**/tsconfig*.json", "**/jest.config.*", "**/vitest.config.*", "**/.prettierrc*", "**/pytest.ini", "**/.coveragerc", "**/__snapshots__/**", "**/*.snap",
+    "**/.eslintrc*", "**/eslint.config.*", "**/.oxlintrc*", "**/biome.json*", "**/tsconfig*.json", "**/jest.config.*", "**/vitest.config.*", "**/.prettierrc*", "**/pytest.ini", "**/setup.cfg", "**/.coveragerc", "**/__snapshots__/**", "**/*.snap",
+  ],
+  medium: [
+    // Dependency manifests and lockfiles, in any folder. Some of them also hold other things: a build
+    // script (`setup.py`, `build.gradle`), or lint and test settings (`package.json`, `pyproject.toml`,
+    // `deno.json`). They are medium all the same, because each new dependency changes them. A project
+    // that wants a person on them names them in its own high list.
+    "**/package.json", "**/package-lock.json", "**/npm-shrinkwrap.json", "**/yarn.lock", "**/pnpm-lock.yaml", "**/bun.lock", "**/bun.lockb", "**/deno.json", "**/deno.jsonc", "**/deno.lock",
+    "**/Pipfile", "**/Pipfile.lock", "**/pyproject.toml", "**/poetry.lock", "**/uv.lock", "**/pdm.lock", "**/setup.py", "**/requirements*.txt", "**/requirements*.in",
+    "**/Gemfile", "**/Gemfile.lock", "**/*.gemspec", "**/go.mod", "**/go.sum", "**/go.work", "**/go.work.sum", "**/Cargo.toml", "**/Cargo.lock", "**/composer.json", "**/composer.lock",
+    "**/pom.xml", "**/build.gradle", "**/build.gradle.kts", "**/settings.gradle", "**/settings.gradle.kts", "**/gradle.lockfile", "**/mix.exs", "**/mix.lock",
+    "**/Podfile", "**/Podfile.lock", "**/Package.swift", "**/Package.resolved", "**/packages.lock.json", "**/Directory.Packages.props", "**/*.csproj", "**/*.fsproj", "**/*.vbproj", "**/*.nuspec",
     "**/pubspec.yaml", "**/pubspec.lock", "**/flake.nix", "**/flake.lock", "**/vcpkg.json", "**/conanfile.txt", "**/conanfile.py",
   ],
-  medium: [],
   low: ["docs/**", "**/*.md"],
 };
 
@@ -168,10 +179,13 @@ export function computeRisk(paths, config, { incomplete = false } = {}) {
 // ---------------------------------------------------------------------------
 
 export const MERGE_METHODS = ["squash", "merge", "rebase"];
-const CONFIG_KEYS = new Set(["levels", "requiredChecks", "allowNoChecks", "mergeMethod", "ignoreOutdatedThreads", "notHuman"]);
+const CONFIG_KEYS = new Set(["levels", "requiredChecks", "allowNoChecks", "mergeMethod", "ignoreOutdatedThreads", "notHuman", "ownerWord"]);
 
 const defaultConfig = () => ({
   levels: structuredClone(DEFAULT_LEVELS), requiredChecks: [], allowNoChecks: false, mergeMethod: "squash", ignoreOutdatedThreads: false, notHuman: [],
+  // true: the word that the user types in the session approves a high risk (land-check.mjs --owner-word).
+  // false: only an approval on GitHub by another person counts. A team with reviewers sets false.
+  ownerWord: true,
 });
 
 /**
@@ -211,7 +225,7 @@ export function readConfig(raw) {
       });
     }
   }
-  for (const key of ["allowNoChecks", "ignoreOutdatedThreads"]) {
+  for (const key of ["allowNoChecks", "ignoreOutdatedThreads", "ownerWord"]) {
     if (raw[key] === undefined) continue;
     if (typeof raw[key] === "boolean") config[key] = raw[key];
     else errors.push(`${key} is not true or false`);
@@ -528,11 +542,17 @@ export function reviewThreads(fetcher, owner, name, number, { maxPages = MAX_PAG
 
 const encodeRef = (ref) => ref.split("/").map(encodeURIComponent).join("/");
 
-/** Read the risk config from the default branch. A missing file gives null. */
+/**
+ * Read the risk config from the default branch. Only a missing file (404) gives null, and then the
+ * default config applies. An answer that the script cannot read stops the gate. GitHub sends such an
+ * answer for a file above 1 MB, and for a folder. The default config must never replace a config that exists.
+ */
 export function fetchConfigText(fetcher, repo, ref) {
   try {
     const body = fetcher({ api: `repos/${repo}/contents/${CONFIG_PATH}?ref=${encodeURIComponent(ref)}` });
-    if (!body || body.encoding !== "base64" || typeof body.content !== "string") return null;
+    if (!body || Array.isArray(body) || body.encoding !== "base64" || typeof body.content !== "string") {
+      throw new FetchError(msg(`GitHub sent ${CONFIG_PATH} of the default branch in a form that the script cannot read`, "a person makes it one JSON file smaller than 1 MB on the default branch"));
+    }
     return Buffer.from(body.content.replace(/\s+/g, ""), "base64").toString("utf8");
   } catch (e) {
     if (e instanceof FetchError && e.status === 404) return null;

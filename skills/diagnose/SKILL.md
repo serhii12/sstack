@@ -1,6 +1,6 @@
 ---
 name: diagnose
-description: Finds the cause of a bug, then fixes it with a regression test and a notebook. Load it first, before you read any code. Use when a test or command fails for an unknown reason, or a result is wrong. Use when a failure is flaky, or something worked before and now does not. Use when the user says "diagnose", "debug", "why does this fail", "I do not know why" or "this keeps breaking". Do NOT use for a question about what an error message means, or when the user knows the fix. The user can also type /diagnose.
+description: Finds the cause of a bug, proves the fix with a regression test and ships through the merge gate. Load it first, before you read any code. Use when a test or command fails for an unknown reason, or a result is wrong. Use when a failure is flaky, or something worked before and now does not. Use when the user says "diagnose", "debug", "why does this fail", "I do not know why" or "this keeps breaking". Do NOT use for a question about what an error message means, or when the user knows the fix. The user can also type /diagnose.
 ---
 
 # Diagnose
@@ -15,7 +15,7 @@ Follow these rules in this order. Print the `Red command:` line as plain text in
 2. Before the first probe, edit or fix, write `Ranked causes:` with 3 to 5 causes in the notebook. Give each cause a prediction. Phase 3 has the format. Held by: evals/diagnose/01-failing-test-planted-bug.md
 3. If one cause looks obvious, write the list too. Do not wait for an answer. Test the top cause next. No fence yet
 4. If a fix leaves a new symptom, write a new `Ranked causes:` list in the notebook before the next change. After three failed fixes in a row, Phase 3 says what to do. No fence yet
-5. Before you fix the cause, write a failing regression test. Load `test-craft` to choose its boundary. If an existing failing test is the regression test, load it too. Held by: evals/diagnose/01-failing-test-planted-bug.md (the load of `test-craft` only)
+5. Before you fix the cause, write a failing regression test. Give `test-craft` the agreed test boundary from Phase 5. Load it also for an existing regression test. Held by: evals/diagnose/01-failing-test-planted-bug.md (the load of `test-craft` only)
 6. Test one cause at a time. Change one thing per experiment. No fence yet
 7. Write every result in the notebook, including each disproved cause. A first cause that was right also gets an entry. Held by: evals/diagnose/01-failing-test-planted-bug.md (the notebook file only)
 8. Before you show anything, write `<REDACTED>` in place of every secret. No fence yet
@@ -101,9 +101,11 @@ No fence yet
 
 ## Phase 5: Fix and regression test
 
+For a diagnosis only, remove your probes and debug logs. Report the cause, evidence and notebook path now. Make no fix, commit or pull request. Otherwise use a dedicated task branch. On a clean default branch, start a new task branch from the latest default branch on `origin`. Never mix unrelated edits into the fix. If you need access to continue, report what is missing. No fence yet
+
 Fix the cause where it starts. The place where the error appeared can be far from the cause. A setting that hides the failure, such as a longer timeout or a disabled feature, is a workaround. Measure its cost and label it a workaround.
 
-Write the regression test before the fix. Load the agent skill `test-craft` to choose the boundary. If the existing failing test is the regression test, load it too. If the skill does not load, tell the user and choose the boundary yourself. If the only boundary is too shallow, the missing module boundary is the finding. Write it down and report it. Tell the user that `/improve-codebase <area>` can plan a new module boundary for it.
+Write the regression test before the fix. Use the public interface where the small case shows the bug. Pass it to `test-craft` as the agreed test boundary, also for an existing regression test. Do not wait for confirmation. If the skill does not load, report it and continue at that interface. If the only boundary is too shallow, the missing module boundary is the finding. Write it down and report it. Tell the user that `/improve-codebase <area>` can plan a new module boundary for it.
 
 If the existing failing test already is the regression test, say so. Then do these steps:
 
@@ -113,7 +115,7 @@ If the existing failing test already is the regression test, say so. Then do the
 4. Run the Phase 1 command again on the original case. If it is still red, go back to Phase 3 and write a new `Ranked causes:` list first. For a flaky bug, show the new rate as counts, for example "0 of 1,000 runs".
 No fence yet
 
-## Phase 6: Clean up and report
+## Phase 6: Clean up, prove and ship
 
 Before you say that the work is done, make sure that each item is true:
 
@@ -122,7 +124,13 @@ Before you say that the work is done, make sure that each item is true:
 - A grep for the debug prefix finds nothing.
 - You deleted the throwaway scripts, or moved them to a folder that is clearly marked for debug.
 
-If you commit the fix or write the pull request text, name the proven cause in the message. The next person who reads the history learns the cause.
+If another workflow owns the fix round, return the fix and both runs to that caller. Never start a second ship run. Otherwise follow these steps:
+
+1. Commit the fix and regression test on the task branch. Name the proven cause in the message.
+2. Use the branch name after the last `/` as the task name. Give `prove` the task name, ticket or user request, and both runs for `red-then-green` proof. For a `fail`, fix once and prove again. Report any remaining failure.
+3. Load `peer-review` with the task name, default branch as base, ticket or request, and agreed test boundary.
+4. Load `land` with the same task and ticket or request. Ship only through `land-check.mjs --merge`. Honor a request for no push, no pull request or no merge. Include the land state in the report.
+Held by: skills/land/scripts/land-check.mjs (merge only)
 
 Report the cause and the experiment that proved it. Then report the disproved causes, the fix with its rate before and after, any workaround with its cost, and the notebook path. If the cause is upstream, offer to send the maintainer the repro. Ask the user before you send.
 No fence yet

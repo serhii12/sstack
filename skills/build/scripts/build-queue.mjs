@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // build-queue: starts one agent run of `/build` for each ready ticket. A person or a cron job runs it
-// from the repo root. The agent never runs it.
+// from the repo root. The agent skill `factory` runs it with `--drain`, after the user approved the tickets.
 //
 // The idea (a ticket label is the queue, a run never waits for a human, every loop has a cap) is from
 // mattpocock/skills skills/in-progress/software-factory/SKILL.md. The code is new. See NOTICE.
@@ -23,21 +23,35 @@
 // task branch is in the base ref, and it never uses `--force`.
 //
 // Usage: node skills/build/scripts/build-queue.mjs [options]
-//   --agent claude|codex   the agent to run (default claude): `claude -p <prompt>` or `codex exec <prompt>`
+//   --agent claude|codex   the agent to run (default claude): `claude -p "/build <ticket>"` or `codex exec "$build <ticket>"`
 //   --agent-cmd '<cmd>'    any command. It must contain {prompt}. It is split in words, with no shell.
 //   --parallel <n>         run up to n agents at the same time (default 1)
 //   --max <n>              start at most n tickets in one pass (default: no cap)
 //   --dir <folder>         the folder for the worktrees and logs (default ../<repo>-queue)
 //   --once                 do one pass (default)
 //   --watch <seconds>      repeat the pass after this many seconds, until you stop the script
+//   --drain                repeat the pass until a pass starts no ticket, then write report.json and stop
+//   --max-passes <n>       the cap of passes for --drain (default 50)
 //   --cleanup              first remove queue worktrees whose task branch is in the base ref
 //   --dry-run              print the plan and change nothing
 //   --timeout <minutes>    kill an agent run (the whole process tree) after this time (default: no cap)
 //   --retries <0|1>        start the run once more after a timeout, or after an exit with no push (default 0)
-//   --lock-hours <n>       a lock file older than this is stale and the pass takes it (default 12)
+//   --lock-minutes <n>     a lock with no sign of life for this long is stale and the pass takes it (default 20)
+//   --lock-hours <n>       the same limit in hours (the older option)
 //
-// A pass writes `summary.json` in the queue folder (ticket, exit, duration, log for each run). A pass takes a
-// lock file in the git common dir (`sstack-queue.lock`), so two passes cannot run at once.
+// A pass writes `summary.json` in the queue folder (ticket, exit, outcome, duration, log for each run). The
+// outcome is `failed`, `pushed` (a branch is on origin), `closed` (a local ticket is closed) or `nothing`
+// (exit 0, no branch and an open ticket: the agent stopped by itself, so read the log). A pass takes a
+// lock file in the git common dir (`sstack-queue.lock`), so two passes cannot run at once. The pass that
+// holds the lock writes a sign of life to it each minute. A lock is stale, and the next pass takes it, when
+// the process that wrote it no longer runs, or when it has had no sign of life for `--lock-minutes`. So a
+// long run keeps its lock for hours, and a run that died or hangs frees it in at most 20 minutes. A pass
+// that lost its lock starts no more tickets.
+//
+// `--drain` builds a whole set of tickets with no person. A ticket that a blocker holds starts in the pass
+// after the blocker merges. The run ends when a pass starts nothing: each ticket is then built, in work,
+// blocked or waiting for a person. `report.json` in the queue folder lists each run of each pass (`runs`),
+// each ticket that the last pass did not start with the reason (`waiting`), and the number of passes.
 //
 // A ticket with the line `Door: one-way` waits for a person. It starts only with the label `human-approved`
 // (GitHub) or an `Approved-by:` line (local). A ticket with no Door line is not blocked by this rule.
@@ -56,12 +70,12 @@
 //   4  another pass holds the lock
 
 import { spawn, spawnSync } from "node:child_process";
-import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, statSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { baseRef, checkTicket, parseStatus } from "./ticket-ready.mjs";
 import { checkInWork, isMain, parseWorktrees, real, taskKey } from "./ticket-in-work.mjs";
 
-const USAGE = "Usage: node skills/build/scripts/build-queue.mjs [--agent claude|codex | --agent-cmd '<cmd with {prompt}>'] [--parallel <n>] [--max <n>] [--dir <folder>] [--once | --watch <seconds>] [--cleanup] [--dry-run] [--timeout <minutes>] [--retries <0|1>] [--lock-hours <n>]";
+const USAGE = "Usage: node skills/build/scripts/build-queue.mjs [--agent claude|codex | --agent-cmd '<cmd with {prompt}>'] [--parallel <n>] [--max <n>] [--dir <folder>] [--once | --watch <seconds> | --drain [--max-passes <n>]] [--cleanup] [--dry-run] [--timeout <minutes>] [--retries <0|1>] [--lock-minutes <n>]";
 export const EXIT = { OK: 0, AGENT_FAILED: 1, USAGE: 2, ENV: 3, LOCKED: 4 };
 export const TRACKER_FILE = "docs/agents/tracker.md";
 export const LABEL_FILE = "docs/agents/triage-labels.md";
@@ -80,6 +94,8 @@ export function doorWaits(text, labels = [], tracker = "local") {
   return tracker === "github" ? !labels.includes(APPROVED_LABEL) : !APPROVED_LINE.test(text);
 }
 const AGENTS = { claude: ["claude", "-p", "{prompt}"], codex: ["codex", "exec", "{prompt}"] };
+// How each agent tool names the typed skill in a prompt. Codex uses `$<name>`, the other tools use `/<name>`.
+const SKILL_PREFIX = { claude: "/", codex: "$" };
 
 class UsageError extends Error {}
 
@@ -109,7 +125,7 @@ export function splitCommand(text) {
 
 /** Read the options. Throws UsageError. */
 export function parseArgs(argv) {
-  const o = { agent: "claude", agentCmd: null, parallel: 1, max: Infinity, dir: null, watch: null, cleanup: false, dryRun: false, help: false, timeout: null, retries: 0, lockHours: 12 };
+  const o = { agent: "claude", agentCmd: null, parallel: 1, max: Infinity, dir: null, watch: null, cleanup: false, dryRun: false, help: false, timeout: null, retries: 0, lockMinutes: 20, drain: false, maxPasses: 50 };
   const need = (i, name) => {
     if (i + 1 >= argv.length) throw new UsageError(`${name} needs a value.`);
     return argv[i + 1];
@@ -128,6 +144,8 @@ export function parseArgs(argv) {
     else if (a === "--dir") o.dir = need(i++, a);
     else if (a === "--watch") o.watch = posInt(need(i++, a), a);
     else if (a === "--once") o.watch = null;
+    else if (a === "--drain") o.drain = true;
+    else if (a === "--max-passes") o.maxPasses = posInt(need(i++, a), a);
     else if (a === "--cleanup") o.cleanup = true;
     else if (a === "--dry-run") o.dryRun = true;
     else if (a === "--timeout") {
@@ -135,7 +153,8 @@ export function parseArgs(argv) {
       if (!/^(?:[1-9]\d*|0?\.\d+|[1-9]\d*\.\d+)$/.test(v) || Number(v) <= 0) throw new UsageError(`--timeout needs minutes above 0, not "${v}".`);
       o.timeout = Number(v);
     }
-    else if (a === "--lock-hours") o.lockHours = posInt(need(i++, a), a);
+    else if (a === "--lock-minutes") o.lockMinutes = posInt(need(i++, a), a);
+    else if (a === "--lock-hours") o.lockMinutes = posInt(need(i++, a), a) * 60;
     else if (a === "--retries") {
       const v = need(i++, a);
       if (v !== "0" && v !== "1") throw new UsageError(`--retries needs 0 or 1, not "${v}".`);
@@ -143,8 +162,10 @@ export function parseArgs(argv) {
     }
     else throw new UsageError(`Unknown option ${a}.`);
   }
+  if (o.drain && o.watch !== null) throw new UsageError("--drain and --watch do not go together. --drain stops by itself.");
   if (!o.agentCmd && !AGENTS[o.agent]) throw new UsageError(`--agent says "${o.agent}". Use claude or codex, or give --agent-cmd.`);
   o.argv = o.agentCmd ? splitCommand(o.agentCmd) : AGENTS[o.agent];
+  o.prefix = o.agentCmd ? "/" : SKILL_PREFIX[o.agent];
   if (o.argv.length === 0 || !o.argv.some((w) => w.includes("{prompt}"))) throw new UsageError("--agent-cmd needs a non-empty command with {prompt} in it.");
   return o;
 }
@@ -280,7 +301,9 @@ function runAgent(o, prompt, cwd, logPath) {
   const [cmd, ...rest] = o.argv.map((w) => w.replaceAll("{prompt}", prompt));
   const fd = openSync(logPath, "a");
   return new Promise((done) => {
-    const child = spawn(cmd, rest, { cwd, stdio: ["ignore", fd, fd], detached: true });
+    // SSTACK_HEADLESS tells the merge gate that no person is in this session. The gate then refuses
+    // --owner-word, so only an approval on GitHub lets a high risk merge.
+    const child = spawn(cmd, rest, { cwd, stdio: ["ignore", fd, fd], detached: true, env: { ...process.env, SSTACK_HEADLESS: "1" } });
     let timedOut = false;
     const timer = o.timeout === null ? null : setTimeout(() => {
       timedOut = true;
@@ -305,8 +328,26 @@ function pushed(root, key) {
   return r.ok && r.out !== "";
 }
 
-/** Take the lock of the pass. Returns { ok, file, why }. A lock older than `hours` is stale. */
-export function takeLock(root, hours) {
+/** Does a process with this id run on this machine? */
+function alive(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return true;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return e.code === "EPERM";
+  }
+}
+
+/** How often the pass that holds the lock writes a sign of life to it. */
+export const HEARTBEAT_MS = 60000;
+
+/**
+ * Take the lock of the pass. Returns { ok, file, why }. A lock is stale when the process that wrote it
+ * no longer runs, or when it has had no sign of life for `minutes`. The holder renews the sign of life
+ * with heartbeat(), so the age of a live lock stays small however long the pass runs.
+ */
+export function takeLock(root, minutes) {
   const common = git(root, ["rev-parse", "--git-common-dir"]);
   if (!common.ok) return { ok: false, why: `cannot find the git common dir (${common.err})`, env: true };
   const file = resolve(root, common.out, LOCK_FILE);
@@ -318,15 +359,39 @@ export function takeLock(root, hours) {
     } catch (e) {
       if (e.code !== "EEXIST") return { ok: false, why: `cannot write the lock ${file} (${e.message})`, env: true };
       let age = 0;
-      try { age = Date.now() - statSync(file).mtimeMs; } catch { continue; }
-      if (age > hours * 3600000) {
+      let owner = null;
+      try {
+        age = Date.now() - statSync(file).mtimeMs;
+        owner = JSON.parse(readFileSync(file, "utf8")).pid;
+      } catch { if (age === 0) continue; }
+      if (age > minutes * 60000 || !alive(owner)) {
         try { unlinkSync(file); } catch { /* another pass took it */ }
         continue;
       }
-      return { ok: false, why: `another pass holds the lock ${file}. Fix: wait for it. If no pass runs, delete the file (it goes stale after ${hours} hour(s))` };
+      return { ok: false, why: `another pass holds the lock ${file}. Fix: wait for it. The lock frees itself when that pass ends, when its process stops, or after ${minutes} minute(s) with no sign of life` };
     }
   }
   return { ok: false, why: `cannot take the lock ${file}` };
+}
+
+/** Does this process still hold the lock? False after another pass took a lock that looked stale. */
+export function ownsLock(file) {
+  try {
+    return JSON.parse(readFileSync(file, "utf8")).pid === process.pid;
+  } catch {
+    return false;
+  }
+}
+
+/** Write a sign of life to the lock at each interval, while this process holds it. Returns a function that stops it. */
+export function heartbeat(file, everyMs = HEARTBEAT_MS) {
+  const t = setInterval(() => {
+    if (!ownsLock(file)) return;
+    const now = new Date();
+    try { utimesSync(file, now, now); } catch { /* the lock is gone */ }
+  }, everyMs);
+  t.unref();
+  return () => clearInterval(t);
 }
 
 /** Make a failed run visible. Never throws. Returns a line to print. */
@@ -349,58 +414,68 @@ function markBlocked(root, tracker, item, r, readyLabelName) {
   }
 }
 
-/** One pass. It holds the lock of the repo. Returns { code, started }. */
+/** One pass. It holds the lock of the repo. Returns { code, started, results, skipped, queueDir }. */
 export async function pass(root, o, say = console.log) {
   if (o.dryRun) return runPass(root, o, say);
-  const lock = takeLock(root, o.lockHours);
+  const lock = takeLock(root, o.lockMinutes);
   if (!lock.ok) {
     say(`Cannot start the pass: ${lock.why}.`);
-    return { code: lock.env ? EXIT.ENV : EXIT.LOCKED, started: 0 };
+    return { code: lock.env ? EXIT.ENV : EXIT.LOCKED, started: 0, results: [], skipped: [], queueDir: null };
   }
+  const stop = heartbeat(lock.file);
   try {
-    return await runPass(root, o, say);
+    return await runPass(root, { ...o, lockFile: lock.file }, say);
   } finally {
-    try { unlinkSync(lock.file); } catch { /* gone */ }
+    stop();
+    // Remove the lock only if it is still ours. Another pass can hold it now.
+    if (ownsLock(lock.file)) try { unlinkSync(lock.file); } catch { /* gone */ }
   }
 }
 
 async function runPass(root, o, say) {
+  let queueDir = null;
   const tracker = readTracker(root);
   if (tracker === null) {
     say(`Cannot read ${TRACKER_FILE}. Fix: run the setup skill, then run this script again.`);
-    return { code: EXIT.ENV, started: 0 };
+    return { code: EXIT.ENV, started: 0, results: [], skipped: [], queueDir };
   }
   if (tracker !== "local" && tracker !== "github") {
     say(`The tracker "${tracker}" is not supported by this script. Fix: use a local or GitHub tracker, or start /build by hand for each ticket.`);
-    return { code: EXIT.ENV, started: 0 };
+    return { code: EXIT.ENV, started: 0, results: [], skipped: [], queueDir };
   }
   const repoName = basename(real(root));
-  const queueDir = resolve(root, o.dir ?? join("..", `${repoName}-queue`));
+  queueDir = resolve(root, o.dir ?? join("..", `${repoName}-queue`));
   if (!o.dryRun) {
     const f = git(root, ["fetch", "origin"]);
     if (!f.ok) {
       say(`Cannot run \`git fetch origin\` (${f.err.split("\n")[0]}). Fix: check the remote, then run this script again.`);
-      return { code: EXIT.ENV, started: 0 };
+      return { code: EXIT.ENV, started: 0, results: [], skipped: [], queueDir };
     }
   }
   const b = baseRef(root);
   if (b.ref === null) {
     say(`No base ref: ${b.why}. Fix: run \`git fetch origin\` and \`git remote set-head origin --auto\`, then run this script again.`);
-    return { code: EXIT.ENV, started: 0 };
+    return { code: EXIT.ENV, started: 0, results: [], skipped: [], queueDir };
   }
   if (o.cleanup) for (const l of cleanup(root, queueDir, b.ref, o.dryRun)) say(`cleanup: ${l}`);
 
   const found = candidates(root, tracker);
   if (found.error) {
     say(found.error);
-    return { code: EXIT.ENV, started: 0 };
+    return { code: EXIT.ENV, started: 0, results: [], skipped: [], queueDir };
   }
   const plan = [];
+  // Each ticket that this pass does not start, with the reason. --drain puts the last list in report.json.
+  const skipped = [];
+  const skip = (label, why) => {
+    skipped.push({ ticket: label, why });
+    say(`skip ${label}: ${why}`);
+  };
   for (const item of found.items) {
     const label = item.path ? relativeTo(root, item.path) : item.id;
     const r = readiness(root, item, tracker);
     if (!r.ok) {
-      say(`skip ${label}: ${r.why}`);
+      skip(label, r.why);
       continue;
     }
     plan.push({ ...item, label });
@@ -411,19 +486,27 @@ async function runPass(root, o, say) {
   const running = new Set();
   const results = [];
   for (const item of plan) {
+    // Wait for a free slot first, so each check below reads the state at the moment of the start.
+    while (running.size >= o.parallel) await Promise.race(running);
     if (started >= o.max) {
-      say(`skip ${item.label}: --max ${o.max} reached for this pass`);
+      skip(item.label, `--max ${o.max} reached for this pass`);
+      continue;
+    }
+    // Another pass took the lock (this one looked dead for too long). Start nothing more, so two passes never build one ticket.
+    if (o.lockFile && !ownsLock(o.lockFile)) {
+      skip(item.label, "this pass lost its lock to another pass");
+      code = EXIT.LOCKED;
       continue;
     }
     // Check just before the start, so two tickets with one task key do not both start.
     const w = checkInWork(item.key, root);
     if (w.code !== 0) {
-      say(`skip ${item.label}: ${w.code === 1 ? "already in work (" + w.messages[0].split(". Fix:")[0] + ")" : w.messages[0]}`);
+      skip(item.label, w.code === 1 ? "already in work (" + w.messages[0].split(". Fix:")[0] + ")" : w.messages[0]);
       continue;
     }
     const wtDir = join(queueDir, item.key);
     const logPath = join(queueDir, `${item.key}.log`);
-    const prompt = `/build ${item.arg}`;
+    const prompt = `${o.prefix}build ${item.arg}`;
     if (o.dryRun) {
       say(`would start ${item.label}: worktree ${wtDir} at ${b.ref}, run \`${o.argv.map((x) => x.replaceAll("{prompt}", prompt)).join(" ")}\`, log ${logPath}`);
       started++;
@@ -432,12 +515,11 @@ async function runPass(root, o, say) {
     mkdirSync(queueDir, { recursive: true });
     const add = git(root, ["worktree", "add", "--detach", wtDir, b.ref]);
     if (!add.ok) {
-      say(`skip ${item.label}: cannot make the worktree ${wtDir} (${add.err.split("\n")[0]})`);
+      skip(item.label, `cannot make the worktree ${wtDir} (${add.err.split("\n")[0]})`);
       code = EXIT.ENV;
       continue;
     }
     started++;
-    while (running.size >= o.parallel) await Promise.race(running);
     const t0 = Date.now();
     const p = (async () => {
       let r = await runAgent(o, prompt, wtDir, logPath);
@@ -451,8 +533,11 @@ async function runPass(root, o, say) {
       return { r, attempts };
     })().then(({ r, attempts }) => {
       running.delete(p);
-      results.push({ ticket: item.id, key: item.key, exit: r.code, timed_out: r.timedOut, attempts, duration_s: Math.round((Date.now() - t0) / 1000), log: r.log });
+      // What the run left. An exit 0 with no branch on origin and an open ticket is a run that stopped by itself.
+      const outcome = r.code !== 0 ? "failed" : pushed(root, item.key) ? "pushed" : item.path && (parseStatus(readFileSync(item.path, "utf8")) ?? "").toLowerCase() === "closed" ? "closed" : "nothing";
+      results.push({ ticket: item.id, key: item.key, exit: r.code, outcome, timed_out: r.timedOut, attempts, duration_s: Math.round((Date.now() - t0) / 1000), log: r.log });
       say(`done ${item.label}: started, exit ${r.code}${r.note ? ` (${r.note})` : ""}, log ${r.log}`);
+      if (outcome === "nothing") say(`warn ${item.label}: the run ended with exit 0, but no branch agent/${item.key}* is on origin and the ticket is open. Read the end of the log.`);
       if (r.code !== 0) {
         code = Math.max(code, EXIT.AGENT_FAILED);
         say(`mark ${item.label}: ${markBlocked(root, tracker, { ...item, label: item.label }, r, readyLabel(root))}`);
@@ -463,7 +548,44 @@ async function runPass(root, o, say) {
   await Promise.all(running);
   if (!o.dryRun && results.length > 0) writeFileSync(join(queueDir, "summary.json"), `${JSON.stringify(results, null, 2)}\n`);
   say(`pass done: ${plan.length} ready, ${started} ${o.dryRun ? "would start" : "started"}.`);
-  return { code, started };
+  return { code, started, results, skipped, queueDir };
+}
+
+/**
+ * Repeat the pass until a pass starts no ticket. A ticket that a blocker holds starts in the pass after
+ * the blocker merges. `--max-passes` is the cap. Writes report.json in the queue folder and returns the
+ * worst exit code. A dry run does one pass, because it starts nothing.
+ */
+export async function drain(root, o, say = console.log) {
+  let worst = EXIT.OK;
+  let passes = 0;
+  let last = { skipped: [], queueDir: null };
+  const runs = [];
+  let stop = "a pass started no ticket";
+  for (;;) {
+    const r = await pass(root, o, say);
+    passes++;
+    last = r;
+    worst = Math.max(worst, r.code);
+    for (const x of r.results) runs.push({ pass: passes, ...x });
+    if (r.code === EXIT.ENV || r.code === EXIT.LOCKED) {
+      stop = "a pass could not run";
+      break;
+    }
+    if (r.started === 0 || o.dryRun) break;
+    if (passes >= o.maxPasses) {
+      stop = `--max-passes ${o.maxPasses} reached`;
+      break;
+    }
+  }
+  const failed = runs.filter((x) => x.exit !== 0).length;
+  const file = !o.dryRun && last.queueDir ? join(last.queueDir, "report.json") : null;
+  if (file) {
+    mkdirSync(last.queueDir, { recursive: true });
+    writeFileSync(file, `${JSON.stringify({ passes, stopped: stop, runs, waiting: last.skipped }, null, 2)}\n`);
+  }
+  say(`drain done: ${passes} pass(es), ${runs.length} run(s), ${failed} failed, ${last.skipped.length} ticket(s) not started. Stopped because ${stop}.${file ? ` Report: ${file}` : ""}`);
+  return worst;
 }
 
 function relativeTo(root, p) {
@@ -491,6 +613,7 @@ async function main(argv) {
     return EXIT.ENV;
   }
   const root = top.out;
+  if (o.drain) return drain(root, o);
   let worst = EXIT.OK;
   for (;;) {
     const r = await pass(root, o);

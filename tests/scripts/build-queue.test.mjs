@@ -1,11 +1,11 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseArgs, splitCommand } from "../../skills/build/scripts/build-queue.mjs";
+import { heartbeat, ownsLock, parseArgs, splitCommand, takeLock } from "../../skills/build/scripts/build-queue.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SCRIPT = join(HERE, "..", "..", "skills", "build", "scripts", "build-queue.mjs");
@@ -52,7 +52,7 @@ function world(tracker = "local") {
   writeFileSync(agent, `import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 const key = process.argv[2].split("/").pop().replace(/\\W+/g, "_");
-writeFileSync(join(${JSON.stringify(rec)}, key + ".json"), JSON.stringify({ cwd: process.cwd(), argv: process.argv.slice(2) }));
+writeFileSync(join(${JSON.stringify(rec)}, key + ".json"), JSON.stringify({ cwd: process.cwd(), argv: process.argv.slice(2), headless: process.env.SSTACK_HEADLESS ?? null }));
 console.log("agent output");
 `);
   return { base, root, rec, agent, queue: join(base, "q") };
@@ -187,6 +187,125 @@ test("--cleanup keeps a worktree with unmerged work and removes a merged one", (
   assert.match(c.out, /keep .*\/a: branch agent\/a-0a1 is not in origin\/main/);
   assert.equal(existsSync(a), true);
   assert.equal(existsSync(b), false);
+});
+
+test("the agent of a run gets SSTACK_HEADLESS=1, so the merge gate refuses the word of a user", () => {
+  const w = world();
+  ticket(w, "01-slugify.md", TICKET("open"));
+  assert.equal(run(w, [], { SSTACK_HEADLESS: "" }).code, 0);
+  assert.deepEqual(records(w).map((r) => r.headless), ["1"]);
+});
+
+/** A fake agent that builds a ticket: it sets `Status: closed` in the ticket file of the prompt. */
+function closingAgent(w) {
+  const f = join(w.base, "closer.mjs");
+  writeFileSync(f, `import { readFileSync, writeFileSync, appendFileSync } from "node:fs";
+const t = process.argv[2].replace(/^\\/build /, "");
+appendFileSync(${JSON.stringify(join(w.base, "order.txt"))}, t.split("/").pop() + "\\n");
+if (t.endsWith("-bad.md")) process.exit(7);
+writeFileSync(t, readFileSync(t, "utf8").replace("Status: open", "Status: closed"));
+`);
+  return `node ${f} {prompt}`;
+}
+
+test("--drain repeats the pass until nothing starts: a blocked ticket starts after its blocker closes", () => {
+  const w = world();
+  ticket(w, "01-first.md", TICKET("open"));
+  ticket(w, "02-second.md", TICKET("open", "01-first.md"));
+  ticket(w, "03-third.md", TICKET("open", "02-second.md"));
+  const r = runWith(w, closingAgent(w), ["--drain"]);
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.deepEqual(readFileSync(join(w.base, "order.txt"), "utf8").trim().split("\n"), ["01-first.md", "02-second.md", "03-third.md"]);
+  assert.match(r.out, /drain done: 4 pass\(es\), 3 run\(s\), 0 failed, 0 ticket\(s\) not started\. Stopped because a pass started no ticket\./);
+  const rep = JSON.parse(readFileSync(join(w.queue, "report.json"), "utf8"));
+  assert.equal(rep.passes, 4);
+  assert.deepEqual(rep.runs.map((x) => [x.pass, x.key, x.exit]), [[1, "first", 0], [2, "second", 0], [3, "third", 0]]);
+  assert.deepEqual(rep.waiting, []);
+});
+
+test("--drain goes on after a failed ticket, and the report names what waits and why", () => {
+  const w = world();
+  ticket(w, "01-bad.md", TICKET("open"));
+  ticket(w, "02-needs-bad.md", TICKET("open", "01-bad.md"));
+  ticket(w, "03-free.md", TICKET("open"));
+  ticket(w, "04-needs-free.md", TICKET("open", "03-free.md"));
+  const r = runWith(w, closingAgent(w), ["--drain"]);
+  assert.equal(r.code, 1, r.out + r.err);
+  const rep = JSON.parse(readFileSync(join(w.queue, "report.json"), "utf8"));
+  assert.deepEqual(rep.runs.map((x) => [x.key, x.exit]).sort(), [["bad", 7], ["free", 0], ["needs-free", 0]]);
+  // The failed ticket is in `runs` with its exit code. The ticket that it blocks is in `waiting` with the reason.
+  assert.equal(rep.waiting.length, 1, JSON.stringify(rep.waiting));
+  assert.match(rep.waiting[0].ticket, /02-needs-bad\.md$/);
+  assert.match(rep.waiting[0].why, /blocked: .*01-bad\.md/);
+  assert.match(r.out, /drain done: 3 pass\(es\), 3 run\(s\), 1 failed, 1 ticket\(s\) not started/);
+});
+
+test("--drain stops at --max-passes, does one pass in a dry run, and refuses --watch", () => {
+  const w = world();
+  ticket(w, "01-first.md", TICKET("open"));
+  ticket(w, "02-second.md", TICKET("open", "01-first.md"));
+  ticket(w, "03-third.md", TICKET("open", "02-second.md"));
+  const dry = runWith(w, closingAgent(w), ["--drain", "--dry-run"]);
+  assert.equal(dry.code, 0, dry.out + dry.err);
+  assert.match(dry.out, /drain done: 1 pass\(es\), 0 run\(s\)/);
+  assert.ok(!existsSync(join(w.queue, "report.json")), "a dry run writes no report");
+  assert.ok(!existsSync(join(w.base, "order.txt")), "a dry run starts no agent");
+  const r = runWith(w, closingAgent(w), ["--drain", "--max-passes", "2"]);
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.match(r.out, /Stopped because --max-passes 2 reached\./);
+  const rep = JSON.parse(readFileSync(join(w.queue, "report.json"), "utf8"));
+  assert.equal(rep.runs.length, 2);
+  assert.equal(rep.stopped, "--max-passes 2 reached");
+  assert.equal(run(w, ["--drain", "--watch", "5"]).code, 2);
+  assert.equal(run(w, ["--drain", "--max-passes", "0"]).code, 2);
+  assert.equal(parseArgs(["--drain"]).drain, true);
+  assert.equal(parseArgs(["--drain"]).maxPasses, 50);
+  assert.equal(parseArgs([]).drain, false);
+});
+
+test("the outcome of a run: closed, nothing or failed, and a run that left nothing gets a warning", () => {
+  const w = world();
+  ticket(w, "01-done.md", TICKET("open"));
+  ticket(w, "02-bad.md", TICKET("open"));
+  const closed = runWith(w, closingAgent(w), []);
+  const byKey = Object.fromEntries(JSON.parse(readFileSync(join(w.queue, "summary.json"), "utf8")).map((x) => [x.key, x.outcome]));
+  assert.deepEqual(byKey, { done: "closed", bad: "failed" });
+  assert.doesNotMatch(closed.out, /^warn /m);
+  // The default fake agent exits 0 and does no work: no branch on origin, and the ticket stays open.
+  const w2 = world();
+  ticket(w2, "01-idle.md", TICKET("open"));
+  const idle = run(w2);
+  assert.equal(idle.code, 0, "an exit 0 stays an exit 0 of the pass");
+  assert.equal(JSON.parse(readFileSync(join(w2.queue, "summary.json"), "utf8"))[0].outcome, "nothing");
+  assert.match(idle.out, /^warn .*01-idle\.md: the run ended with exit 0, but no branch agent\/idle\* is on origin and the ticket is open/m);
+});
+
+test("the lock of a process that no longer runs is taken at once", () => {
+  const w = world();
+  ticket(w, "01-slugify.md", TICKET("open"));
+  const lock = join(w.root, ".git", "sstack-queue.lock");
+  // A process id that no process has: the pid of a child that already ended.
+  const dead = spawnSync(process.execPath, ["-e", "0"]).pid;
+  writeFileSync(lock, JSON.stringify({ pid: dead, time: new Date().toISOString() }));
+  const r = run(w);
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.equal(records(w).length, 1, "the pass ran");
+  // The lock of a live process still holds.
+  const w2 = world();
+  ticket(w2, "01-slugify.md", TICKET("open"));
+  writeFileSync(join(w2.root, ".git", "sstack-queue.lock"), JSON.stringify({ pid: process.pid, time: new Date().toISOString() }));
+  assert.equal(run(w2).code, 4);
+  assert.equal(records(w2).length, 0);
+});
+
+test("the prompt names the skill as each agent tool does: /build for Claude Code, $build for Codex", () => {
+  const w = world();
+  ticket(w, "01-slugify.md", TICKET("open"));
+  const base = [SCRIPT, "--dir", w.queue, "--dry-run"];
+  const out = (args) => spawnSync(process.execPath, [...base, ...args], { cwd: w.root, encoding: "utf8", env: GIT_ENV }).stdout;
+  assert.match(out([]), /run `claude -p \/build .*01-slugify\.md`/);
+  assert.match(out(["--agent", "codex"]), /run `codex exec \$build .*01-slugify\.md`/);
+  assert.match(out(["--agent-cmd", "my-agent {prompt}"]), /run `my-agent \/build .*01-slugify\.md`/);
 });
 
 test("a failing agent gives exit 1 and the log path", () => {
@@ -364,17 +483,68 @@ test("a second pass stops at the lock, and a stale lock is taken", () => {
   const held = run(w);
   assert.equal(held.code, 4, held.out + held.err);
   assert.match(held.out, /another pass holds the lock/);
+  assert.match(held.out, /after 20 minute\(s\) with no sign of life/);
   assert.equal(records(w).length, 0);
-  const old = new Date(Date.now() - 13 * 3600000);
+  // 19 minutes with no sign of life: the lock still holds. 21 minutes: it is stale.
+  const young = new Date(Date.now() - 19 * 60000);
+  utimesSync(lock, young, young);
+  assert.equal(run(w).code, 4, "a lock of 19 minutes still holds");
+  // --lock-minutes and the older --lock-hours move the limit.
+  assert.equal(run(w, ["--lock-hours", "1"]).code, 4);
+  const old = new Date(Date.now() - 21 * 60000);
   utimesSync(lock, old, old);
+  assert.equal(run(w, ["--lock-minutes", "30"]).code, 4, "a longer limit keeps a lock of 21 minutes");
   const stale = run(w);
   assert.equal(stale.code, 0, stale.out);
   assert.equal(records(w).length, 1);
   assert.equal(existsSync(lock), false, "the pass must remove its lock");
 });
 
-test("--timeout, --retries and --lock-hours reject bad values", () => {
-  for (const a of [["--timeout", "0"], ["--timeout", "abc"], ["--retries", "2"], ["--lock-hours", "0"]]) assert.throws(() => parseArgs(a), /needs/);
+test("the pass that holds the lock writes a sign of life, so a long run keeps it, and a pass that lost its lock stops", async () => {
+  const w = world();
+  const lock = takeLock(w.root, 20);
+  assert.equal(lock.ok, true);
+  assert.equal(ownsLock(lock.file), true);
+  // An old sign of life. The heartbeat renews it.
+  const old = new Date(Date.now() - 19 * 60000);
+  utimesSync(lock.file, old, old);
+  const stop = heartbeat(lock.file, 20);
+  await new Promise((r) => setTimeout(r, 150));
+  assert.ok(Date.now() - statSync(lock.file).mtimeMs < 5000, "the heartbeat renewed the lock");
+  // A second taker sees a live owner with a fresh sign of life, so it does not get the lock.
+  assert.equal(takeLock(w.root, 20).ok, false);
+  // Another pass took the lock. This process no longer owns it, and its heartbeat must not renew it.
+  writeFileSync(lock.file, JSON.stringify({ pid: 999999999, time: "x" }));
+  utimesSync(lock.file, old, old);
+  await new Promise((r) => setTimeout(r, 150));
+  assert.equal(ownsLock(lock.file), false);
+  assert.ok(Date.now() - statSync(lock.file).mtimeMs > 60000, "the heartbeat does not renew a lock of another pass");
+  stop();
+  assert.equal(parseArgs([]).lockMinutes, 20);
+  assert.equal(parseArgs(["--lock-minutes", "5"]).lockMinutes, 5);
+  assert.equal(parseArgs(["--lock-hours", "2"]).lockMinutes, 120);
+});
+
+test("a pass that lost its lock starts no more tickets and leaves the lock of the other pass", () => {
+  const w = world();
+  ticket(w, "01-first.md", TICKET("open"));
+  ticket(w, "02-second.md", TICKET("open"));
+  const lock = join(w.root, ".git", "sstack-queue.lock");
+  // The first agent hands the lock to "another pass": it writes another process id into the lock file.
+  const thief = join(w.base, "thief.mjs");
+  writeFileSync(thief, `import { writeFileSync, appendFileSync } from "node:fs";
+appendFileSync(${JSON.stringify(join(w.base, "started.txt"))}, process.argv[2].split("/").pop() + "\\n");
+writeFileSync(${JSON.stringify(lock)}, JSON.stringify({ pid: 999999999, time: "x" }));
+`);
+  const r = runWith(w, `node ${thief} {prompt}`, []);
+  assert.equal(r.code, 4, r.out + r.err);
+  assert.deepEqual(readFileSync(join(w.base, "started.txt"), "utf8").trim().split("\n"), ["01-first.md"], "the second ticket must not start");
+  assert.match(r.out, /skip .*02-second\.md: this pass lost its lock to another pass/);
+  assert.equal(JSON.parse(readFileSync(lock, "utf8")).pid, 999999999, "the lock of the other pass stays");
+});
+
+test("--timeout, --retries, --lock-minutes and --lock-hours reject bad values", () => {
+  for (const a of [["--timeout", "0"], ["--timeout", "abc"], ["--retries", "2"], ["--lock-hours", "0"], ["--lock-minutes", "0"], ["--lock-minutes", "x"]]) assert.throws(() => parseArgs(a), /needs/);
 });
 
 // ---- Door: one-way

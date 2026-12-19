@@ -1,13 +1,15 @@
 ---
 name: decide
-description: Compares the options for a decision that has real trade-offs. Use before you build, or when the user asks "what are my options?", "which approach?" or "A or B?". Do NOT use for a choice with one clearly right option, or a choice that the user already made.
+description: Weighs options when the user asks "what are my options?", "which approach?" or "A or B?", or when a choice is hard to undo. Do NOT use for a two-way choice inside build, diagnose, land or a factory run. Do NOT use for one clearly right option or a choice the user already made.
 ---
 
 # Decide
 
 ## Important
 
-Do not build anything until the user chooses an option. No fence yet
+For a two-way choice in `build`, `diagnose`, `land` or a factory run, the caller picks the option that meets the Acceptance checks. It reports the choice and the reason. It does not load `decide`. No fence yet
+
+Leave a one-way choice to a person. A request to compare options alone never authorizes a code change. No fence yet
 
 ## Steps
 
@@ -15,7 +17,8 @@ Do not build anything until the user chooses an option. No fence yet
 2. List the real options, numbered. Give each option an effort (`Easy` · `Medium` · `Hard`). Label each option **easy to undo** (a two-way door) or **hard to undo** (a one-way door). If only one real option exists, write "One real option:" and name it. Give the reason. Do not invent options to fill the list.
 3. Make one **recommendation**.
 4. Name the **ideal fix**. If it differs from the recommendation, say why.
-5. Stop. Wait for the user to choose.
+5. Ask the user to choose. If nobody can answer and the choice is two-way, take the recommendation. Report the choice and the reason. For a one-way choice, wait for the user before dependent work. Continue independent work.
+No fence yet
 
 ## Example
 
