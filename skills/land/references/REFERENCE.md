@@ -34,7 +34,7 @@ Every failure prints as `FAIL <code>: <what failed>. Fix: <what to do>.` When se
 | --- | --- | --- | --- |
 | 0 | Every gate passed. With `--merge`: GitHub shows the merge. | pass, merged | Without `--merge`, report ready. Close the ticket only after `MERGED`. |
 | 10 | The pull request is closed or already merged. | stopped | Stop. Report what GitHub shows. |
-| 11 | The pull request is a draft. | stopped | Handle other failures first. When only the draft blocks a finished ticket, mark it ready through the permitted GitHub CLI command. Repeat the gate. Without permission, leave the draft for a person. |
+| 11 | The pull request is a draft. | stopped | Handle other failures first. When only the draft blocks a finished ticket, run `gh pr ready <n>`. Repeat the gate. If the command is refused, leave the draft for a person. |
 | 13 | The base differs from the default branch, the head is in a fork, or the head is another branch. Or the head is an `evidence/` or a `prototype/` branch, or touches `prototypes/` files. | stopped | Stop. Ask a person. |
 | 22 | Auto-merge is on. | stopped | Run `gh pr merge <n> --disable-auto`. Tell a person. Stop. |
 | 12 | Conflicts, behind the base, or mergeability not known yet. | fix | The script reads again for 15 seconds first. Then merge the default branch into the task branch, as step 8 of `SKILL.md` says. Never rebase. |

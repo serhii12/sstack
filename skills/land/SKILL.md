@@ -107,7 +107,7 @@ node scripts/land-check.mjs --pr <n> --review "$(node scripts/artifacts-dir.mjs 
 ```
 
 - Exit 0 with `--merge` and `MERGED`: GitHub shows the merge. Read the branch deletion result. Close the ticket as below. Go to step 9.
-- Exit 11: read every `FAIL` line. Handle other failures first. If only the draft blocks a finished ticket, check the installed allow list and tool permissions. If both permit the GitHub CLI command to mark a draft ready, use it for this pull request. Repeat the gate. Otherwise leave the draft for a person. No fence yet
+- Exit 11: read every `FAIL` line. Handle other failures first. If only the draft blocks a finished ticket, run `gh pr ready <n>`. Then repeat the gate. If the command is refused, leave the draft for a person. No fence yet
 - Exit 12: the branch has conflicts with the default branch, or is behind it. Run `git fetch origin` and `git merge origin/<default branch>`. Resolve each conflict. Run the tests. Commit. Check `gh pr view <n> --json autoMergeRequest`. If auto-merge is on, stop and report. If off, push with a plain `git push` and go to step 6. A clean merge needs no new review. The check compares the merge tree with the head tree. If you resolved a conflict, step 8 then exits 20.
 - Exit 18 or 19: handle the review in step 7. A reply never clears a gate. No fence yet
 - Exit 20: for a stale review, load `peer-review` once on the new commits. For a missing file, a gap or a wrong base, request a full review from the default branch. Never commit the review file. If the skill cannot run, report the blocker. No fence yet

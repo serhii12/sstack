@@ -1,11 +1,11 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseArgs, splitCommand } from "../../skills/build/scripts/build-queue.mjs";
+import { heartbeat, ownsLock, parseArgs, splitCommand, takeLock } from "../../skills/build/scripts/build-queue.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SCRIPT = join(HERE, "..", "..", "skills", "build", "scripts", "build-queue.mjs");
@@ -483,17 +483,68 @@ test("a second pass stops at the lock, and a stale lock is taken", () => {
   const held = run(w);
   assert.equal(held.code, 4, held.out + held.err);
   assert.match(held.out, /another pass holds the lock/);
+  assert.match(held.out, /after 20 minute\(s\) with no sign of life/);
   assert.equal(records(w).length, 0);
-  const old = new Date(Date.now() - 13 * 3600000);
+  // 19 minutes with no sign of life: the lock still holds. 21 minutes: it is stale.
+  const young = new Date(Date.now() - 19 * 60000);
+  utimesSync(lock, young, young);
+  assert.equal(run(w).code, 4, "a lock of 19 minutes still holds");
+  // --lock-minutes and the older --lock-hours move the limit.
+  assert.equal(run(w, ["--lock-hours", "1"]).code, 4);
+  const old = new Date(Date.now() - 21 * 60000);
   utimesSync(lock, old, old);
+  assert.equal(run(w, ["--lock-minutes", "30"]).code, 4, "a longer limit keeps a lock of 21 minutes");
   const stale = run(w);
   assert.equal(stale.code, 0, stale.out);
   assert.equal(records(w).length, 1);
   assert.equal(existsSync(lock), false, "the pass must remove its lock");
 });
 
-test("--timeout, --retries and --lock-hours reject bad values", () => {
-  for (const a of [["--timeout", "0"], ["--timeout", "abc"], ["--retries", "2"], ["--lock-hours", "0"]]) assert.throws(() => parseArgs(a), /needs/);
+test("the pass that holds the lock writes a sign of life, so a long run keeps it, and a pass that lost its lock stops", async () => {
+  const w = world();
+  const lock = takeLock(w.root, 20);
+  assert.equal(lock.ok, true);
+  assert.equal(ownsLock(lock.file), true);
+  // An old sign of life. The heartbeat renews it.
+  const old = new Date(Date.now() - 19 * 60000);
+  utimesSync(lock.file, old, old);
+  const stop = heartbeat(lock.file, 20);
+  await new Promise((r) => setTimeout(r, 150));
+  assert.ok(Date.now() - statSync(lock.file).mtimeMs < 5000, "the heartbeat renewed the lock");
+  // A second taker sees a live owner with a fresh sign of life, so it does not get the lock.
+  assert.equal(takeLock(w.root, 20).ok, false);
+  // Another pass took the lock. This process no longer owns it, and its heartbeat must not renew it.
+  writeFileSync(lock.file, JSON.stringify({ pid: 999999999, time: "x" }));
+  utimesSync(lock.file, old, old);
+  await new Promise((r) => setTimeout(r, 150));
+  assert.equal(ownsLock(lock.file), false);
+  assert.ok(Date.now() - statSync(lock.file).mtimeMs > 60000, "the heartbeat does not renew a lock of another pass");
+  stop();
+  assert.equal(parseArgs([]).lockMinutes, 20);
+  assert.equal(parseArgs(["--lock-minutes", "5"]).lockMinutes, 5);
+  assert.equal(parseArgs(["--lock-hours", "2"]).lockMinutes, 120);
+});
+
+test("a pass that lost its lock starts no more tickets and leaves the lock of the other pass", () => {
+  const w = world();
+  ticket(w, "01-first.md", TICKET("open"));
+  ticket(w, "02-second.md", TICKET("open"));
+  const lock = join(w.root, ".git", "sstack-queue.lock");
+  // The first agent hands the lock to "another pass": it writes another process id into the lock file.
+  const thief = join(w.base, "thief.mjs");
+  writeFileSync(thief, `import { writeFileSync, appendFileSync } from "node:fs";
+appendFileSync(${JSON.stringify(join(w.base, "started.txt"))}, process.argv[2].split("/").pop() + "\\n");
+writeFileSync(${JSON.stringify(lock)}, JSON.stringify({ pid: 999999999, time: "x" }));
+`);
+  const r = runWith(w, `node ${thief} {prompt}`, []);
+  assert.equal(r.code, 4, r.out + r.err);
+  assert.deepEqual(readFileSync(join(w.base, "started.txt"), "utf8").trim().split("\n"), ["01-first.md"], "the second ticket must not start");
+  assert.match(r.out, /skip .*02-second\.md: this pass lost its lock to another pass/);
+  assert.equal(JSON.parse(readFileSync(lock, "utf8")).pid, 999999999, "the lock of the other pass stays");
+});
+
+test("--timeout, --retries, --lock-minutes and --lock-hours reject bad values", () => {
+  for (const a of [["--timeout", "0"], ["--timeout", "abc"], ["--retries", "2"], ["--lock-hours", "0"], ["--lock-minutes", "0"], ["--lock-minutes", "x"]]) assert.throws(() => parseArgs(a), /needs/);
 });
 
 // ---- Door: one-way

@@ -36,12 +36,17 @@
 //   --dry-run              print the plan and change nothing
 //   --timeout <minutes>    kill an agent run (the whole process tree) after this time (default: no cap)
 //   --retries <0|1>        start the run once more after a timeout, or after an exit with no push (default 0)
-//   --lock-hours <n>       a lock file older than this is stale and the pass takes it (default 12)
+//   --lock-minutes <n>     a lock with no sign of life for this long is stale and the pass takes it (default 20)
+//   --lock-hours <n>       the same limit in hours (the older option)
 //
 // A pass writes `summary.json` in the queue folder (ticket, exit, outcome, duration, log for each run). The
 // outcome is `failed`, `pushed` (a branch is on origin), `closed` (a local ticket is closed) or `nothing`
 // (exit 0, no branch and an open ticket: the agent stopped by itself, so read the log). A pass takes a
-// lock file in the git common dir (`sstack-queue.lock`), so two passes cannot run at once.
+// lock file in the git common dir (`sstack-queue.lock`), so two passes cannot run at once. The pass that
+// holds the lock writes a sign of life to it each minute. A lock is stale, and the next pass takes it, when
+// the process that wrote it no longer runs, or when it has had no sign of life for `--lock-minutes`. So a
+// long run keeps its lock for hours, and a run that died or hangs frees it in at most 20 minutes. A pass
+// that lost its lock starts no more tickets.
 //
 // `--drain` builds a whole set of tickets with no person. A ticket that a blocker holds starts in the pass
 // after the blocker merges. The run ends when a pass starts nothing: each ticket is then built, in work,
@@ -65,12 +70,12 @@
 //   4  another pass holds the lock
 
 import { spawn, spawnSync } from "node:child_process";
-import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, statSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { baseRef, checkTicket, parseStatus } from "./ticket-ready.mjs";
 import { checkInWork, isMain, parseWorktrees, real, taskKey } from "./ticket-in-work.mjs";
 
-const USAGE = "Usage: node skills/build/scripts/build-queue.mjs [--agent claude|codex | --agent-cmd '<cmd with {prompt}>'] [--parallel <n>] [--max <n>] [--dir <folder>] [--once | --watch <seconds> | --drain [--max-passes <n>]] [--cleanup] [--dry-run] [--timeout <minutes>] [--retries <0|1>] [--lock-hours <n>]";
+const USAGE = "Usage: node skills/build/scripts/build-queue.mjs [--agent claude|codex | --agent-cmd '<cmd with {prompt}>'] [--parallel <n>] [--max <n>] [--dir <folder>] [--once | --watch <seconds> | --drain [--max-passes <n>]] [--cleanup] [--dry-run] [--timeout <minutes>] [--retries <0|1>] [--lock-minutes <n>]";
 export const EXIT = { OK: 0, AGENT_FAILED: 1, USAGE: 2, ENV: 3, LOCKED: 4 };
 export const TRACKER_FILE = "docs/agents/tracker.md";
 export const LABEL_FILE = "docs/agents/triage-labels.md";
@@ -120,7 +125,7 @@ export function splitCommand(text) {
 
 /** Read the options. Throws UsageError. */
 export function parseArgs(argv) {
-  const o = { agent: "claude", agentCmd: null, parallel: 1, max: Infinity, dir: null, watch: null, cleanup: false, dryRun: false, help: false, timeout: null, retries: 0, lockHours: 12, drain: false, maxPasses: 50 };
+  const o = { agent: "claude", agentCmd: null, parallel: 1, max: Infinity, dir: null, watch: null, cleanup: false, dryRun: false, help: false, timeout: null, retries: 0, lockMinutes: 20, drain: false, maxPasses: 50 };
   const need = (i, name) => {
     if (i + 1 >= argv.length) throw new UsageError(`${name} needs a value.`);
     return argv[i + 1];
@@ -148,7 +153,8 @@ export function parseArgs(argv) {
       if (!/^(?:[1-9]\d*|0?\.\d+|[1-9]\d*\.\d+)$/.test(v) || Number(v) <= 0) throw new UsageError(`--timeout needs minutes above 0, not "${v}".`);
       o.timeout = Number(v);
     }
-    else if (a === "--lock-hours") o.lockHours = posInt(need(i++, a), a);
+    else if (a === "--lock-minutes") o.lockMinutes = posInt(need(i++, a), a);
+    else if (a === "--lock-hours") o.lockMinutes = posInt(need(i++, a), a) * 60;
     else if (a === "--retries") {
       const v = need(i++, a);
       if (v !== "0" && v !== "1") throw new UsageError(`--retries needs 0 or 1, not "${v}".`);
@@ -333,11 +339,15 @@ function alive(pid) {
   }
 }
 
+/** How often the pass that holds the lock writes a sign of life to it. */
+export const HEARTBEAT_MS = 60000;
+
 /**
- * Take the lock of the pass. Returns { ok, file, why }. A lock is stale when it is older than `hours`,
- * or when the process that wrote it no longer runs. So a run that a tool cut off does not block the next one.
+ * Take the lock of the pass. Returns { ok, file, why }. A lock is stale when the process that wrote it
+ * no longer runs, or when it has had no sign of life for `minutes`. The holder renews the sign of life
+ * with heartbeat(), so the age of a live lock stays small however long the pass runs.
  */
-export function takeLock(root, hours) {
+export function takeLock(root, minutes) {
   const common = git(root, ["rev-parse", "--git-common-dir"]);
   if (!common.ok) return { ok: false, why: `cannot find the git common dir (${common.err})`, env: true };
   const file = resolve(root, common.out, LOCK_FILE);
@@ -354,14 +364,34 @@ export function takeLock(root, hours) {
         age = Date.now() - statSync(file).mtimeMs;
         owner = JSON.parse(readFileSync(file, "utf8")).pid;
       } catch { if (age === 0) continue; }
-      if (age > hours * 3600000 || !alive(owner)) {
+      if (age > minutes * 60000 || !alive(owner)) {
         try { unlinkSync(file); } catch { /* another pass took it */ }
         continue;
       }
-      return { ok: false, why: `another pass holds the lock ${file}. Fix: wait for it. If no pass runs, delete the file (it goes stale after ${hours} hour(s))` };
+      return { ok: false, why: `another pass holds the lock ${file}. Fix: wait for it. The lock frees itself when that pass ends, when its process stops, or after ${minutes} minute(s) with no sign of life` };
     }
   }
   return { ok: false, why: `cannot take the lock ${file}` };
+}
+
+/** Does this process still hold the lock? False after another pass took a lock that looked stale. */
+export function ownsLock(file) {
+  try {
+    return JSON.parse(readFileSync(file, "utf8")).pid === process.pid;
+  } catch {
+    return false;
+  }
+}
+
+/** Write a sign of life to the lock at each interval, while this process holds it. Returns a function that stops it. */
+export function heartbeat(file, everyMs = HEARTBEAT_MS) {
+  const t = setInterval(() => {
+    if (!ownsLock(file)) return;
+    const now = new Date();
+    try { utimesSync(file, now, now); } catch { /* the lock is gone */ }
+  }, everyMs);
+  t.unref();
+  return () => clearInterval(t);
 }
 
 /** Make a failed run visible. Never throws. Returns a line to print. */
@@ -387,15 +417,18 @@ function markBlocked(root, tracker, item, r, readyLabelName) {
 /** One pass. It holds the lock of the repo. Returns { code, started, results, skipped, queueDir }. */
 export async function pass(root, o, say = console.log) {
   if (o.dryRun) return runPass(root, o, say);
-  const lock = takeLock(root, o.lockHours);
+  const lock = takeLock(root, o.lockMinutes);
   if (!lock.ok) {
     say(`Cannot start the pass: ${lock.why}.`);
     return { code: lock.env ? EXIT.ENV : EXIT.LOCKED, started: 0, results: [], skipped: [], queueDir: null };
   }
+  const stop = heartbeat(lock.file);
   try {
-    return await runPass(root, o, say);
+    return await runPass(root, { ...o, lockFile: lock.file }, say);
   } finally {
-    try { unlinkSync(lock.file); } catch { /* gone */ }
+    stop();
+    // Remove the lock only if it is still ours. Another pass can hold it now.
+    if (ownsLock(lock.file)) try { unlinkSync(lock.file); } catch { /* gone */ }
   }
 }
 
@@ -453,8 +486,16 @@ async function runPass(root, o, say) {
   const running = new Set();
   const results = [];
   for (const item of plan) {
+    // Wait for a free slot first, so each check below reads the state at the moment of the start.
+    while (running.size >= o.parallel) await Promise.race(running);
     if (started >= o.max) {
       skip(item.label, `--max ${o.max} reached for this pass`);
+      continue;
+    }
+    // Another pass took the lock (this one looked dead for too long). Start nothing more, so two passes never build one ticket.
+    if (o.lockFile && !ownsLock(o.lockFile)) {
+      skip(item.label, "this pass lost its lock to another pass");
+      code = EXIT.LOCKED;
       continue;
     }
     // Check just before the start, so two tickets with one task key do not both start.
@@ -479,7 +520,6 @@ async function runPass(root, o, say) {
       continue;
     }
     started++;
-    while (running.size >= o.parallel) await Promise.race(running);
     const t0 = Date.now();
     const p = (async () => {
       let r = await runAgent(o, prompt, wtDir, logPath);
