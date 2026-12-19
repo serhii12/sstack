@@ -125,6 +125,20 @@ test("testWarning: source with no test file warns, a test file or a doc-only cha
 
 // ---------------------------------------------------------------- default risk
 
+test("a prose file that names the patterns gives no line hit, and code with the same text does", () => {
+  const lines = ["Use `@ts-ignore` never.", "// eslint-disable-next-line", "it.skip('x')"];
+  for (const f of ["docs/rules.md", "skills/land/references/REFERENCE.md", "notes.MDX", "a.rst", "b.txt", "c.adoc", "d.markdown"]) assert.deepEqual(one(f, lines), [], f);
+  // A removed line with assert in prose is no hit. In code it is.
+  const removed = { patch: "@@ -1,1 +1,0 @@\n-assert.equal(a, 1);", additions: 0 };
+  assert.deepEqual(scanFile({ filename: "docs/a.md", ...removed }), []);
+  assert.deepEqual(scanFile({ filename: "src/a.test.mjs", ...removed }).map((h) => h.rule), ["assertion-removed"]);
+  assert.deepEqual(one("src/a.ts", lines).map((h) => h.rule), ["ts-suppress", "lint-disable", "test-skip"]);
+  assert.deepEqual(one("src/readme.md.ts", lines).length, 3, "only the last extension counts");
+  // The path rules still apply to prose: a snapshot folder and a baseline file.
+  assert.deepEqual(scanFile({ filename: "__snapshots__/x.txt", patch: patchOf(["x"]), additions: 1 }).map((h) => h.rule), ["snapshot"]);
+  assert.deepEqual(scanFile({ filename: "lint-baseline.txt", patch: patchOf(["x", "y"]), additions: 2 }).map((h) => h.rule), ["baseline-growth"]);
+});
+
 test("default risk: lint, type and test config and snapshots are high", () => {
   const D = readConfig(null).config;
   const paths = [".eslintrc.json", "web/.eslintrc.cjs", "eslint.config.mjs", ".oxlintrc.json", "biome.json", "biome.jsonc", "tsconfig.json", "pkg/tsconfig.build.json", "jest.config.ts", "vitest.config.mjs", ".prettierrc", ".prettierrc.json", "pytest.ini", "setup.cfg", ".coveragerc", "src/__snapshots__/a.test.js.snap", "a/b.snap"];

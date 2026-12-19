@@ -18,6 +18,8 @@
 //   assertion-removed a removed line with expect( or assert. Reported at the new line number where the
 //                     line stood
 //   no-patch          GitHub sent no patch for a file with added lines, so the script cannot scan it
+// The rules that read a line (lint-disable, ts-suppress, test-skip, assertion-removed) skip prose files
+// (.md, .mdx, .markdown, .rst, .adoc, .txt). A doc that names `@ts-ignore` passes no check.
 //
 // Usage (from the project root, or the checkout of the task):
 //   node scripts/land-cheats.mjs [--base <ref>] [--head <ref>] [--review <file>] [--repo <dir>] [--json]
@@ -43,6 +45,10 @@ const ADDED_LINE_RULES = [
 const REMOVED_ASSERT = /(?:\bexpect\(|\bassert[\w.]*\s*[.(]|\bassert\s)/;
 const SNAPSHOT_PATH = /(?:^|\/)__snapshots__\/|\.snap$/;
 const BASELINE_PATH = /(?:^|\/)(?:\.eslintignore|\.prettierignore|\.oxlintignore|\.biomeignore|\.rubocop_todo\.yml|eslint-suppressions\.json|[\w.-]*baseline[\w.-]*|[\w.-]*(?:exemptions?|suppressions?)[\w.-]*)$/i;
+
+// A prose file names these patterns, but no check runs it. So the line rules skip it. The path rules
+// (snapshot, baseline) still apply. Without this, each update of a doc that lists the rules gives hits.
+const PROSE_PATH = /\.(?:md|mdx|markdown|rst|adoc|txt)$/i;
 
 const trim = (s) => String(s).trim().replace(/\s+/g, " ").slice(0, 100);
 
@@ -78,6 +84,7 @@ export function scanFile(file) {
   if (SNAPSHOT_PATH.test(path)) hit(1, "snapshot", "a snapshot file changed");
   if (BASELINE_PATH.test(path) && added.length > removed.length) hit(added[0].line, "baseline-growth", `${added.length} line(s) added and ${removed.length} removed in an exemption or baseline file`);
   if (typeof file?.patch !== "string" && Number(file?.additions) > 0) hit(1, "no-patch", "GitHub sent no patch for this file");
+  if (PROSE_PATH.test(path)) return hits;
   for (const a of added) {
     for (const [rule, re] of ADDED_LINE_RULES) if (re.test(a.text)) hit(a.line, rule, a.text);
   }
