@@ -59,7 +59,7 @@ const cleanup = (...dirs) => dirs.forEach((d) => rmSync(typeof d === "string" ? 
 
 // ---- detection
 
-test("tracker detection: the recommended tracker follows the origin URL", () => {
+test("tracker detection: the recommended tracker follows the origin URL", { timeout: 60000 }, () => {
   assert.equal(detectTracker("https://github.com/a/b.git"), "github");
   assert.equal(detectTracker("git@github.com:a/b.git"), "github");
   assert.equal(detectTracker("https://gitlab.com/g/p.git"), "gitlab");
@@ -69,14 +69,14 @@ test("tracker detection: the recommended tracker follows the origin URL", () => 
   assert.equal(detectTracker(undefined), "local");
 });
 
-test("repo slug: owner/name from an https, ssh or group URL", () => {
+test("repo slug: owner/name from an https, ssh or group URL", { timeout: 60000 }, () => {
   assert.equal(repoSlug("https://github.com/acme/widgets.git"), "acme/widgets");
   assert.equal(repoSlug("git@github.com:acme/widgets.git"), "acme/widgets");
   assert.equal(repoSlug("https://gitlab.com/group/sub/proj"), "group/sub/proj");
   assert.equal(repoSlug(""), null);
 });
 
-test("check detection: package.json scripts, the package manager, Makefile, pyproject and go.mod", () => {
+test("check detection: package.json scripts, the package manager, Makefile, pyproject and go.mod", { timeout: 60000 }, () => {
   const d = mkdtempSync(join(tmpdir(), "init-det-"));
   try {
     writeFileSync(join(d, "package.json"), JSON.stringify({ scripts: { lint: "x", typecheck: "y", "format:check": "z", test: "t", build: "b" } }));
@@ -104,7 +104,7 @@ test("check detection: package.json scripts, the package manager, Makefile, pypr
   }
 });
 
-test("a package.json with no lint, typecheck or format script gives no check", () => {
+test("a package.json with no lint, typecheck or format script gives no check", { timeout: 60000 }, () => {
   const d = mkdtempSync(join(tmpdir(), "init-det-"));
   try {
     writeFileSync(join(d, "package.json"), JSON.stringify({ scripts: { build: "b", start: "s" } }));
@@ -114,14 +114,14 @@ test("a package.json with no lint, typecheck or format script gives no check", (
   }
 });
 
-test("the check script runs each command and stops at the first failure", () => {
+test("the check script runs each command and stops at the first failure", { timeout: 60000 }, () => {
   const text = checkScript(["npm run lint", "npm run typecheck"], "package.json");
   assert.match(text, /^#!\/bin\/sh\n/);
   assert.match(text, /\nset -e\nnpm run lint\nnpm run typecheck\n$/);
   assert.doesNotMatch(text, /PLACEHOLDER/);
 });
 
-test("AGENTS.md fill: the Project line and the lines that have a command; a line with no command stays", () => {
+test("AGENTS.md fill: the Project line and the lines that have a command; a line with no command stays", { timeout: 60000 }, () => {
   const tpl = readFileSync(join(ROOT, "templates", "AGENTS.md"), "utf8");
   const out = fillAgents(tpl, "Sells widgets.", { install: "npm install", test: "npm test", lint: "npm run lint", typecheck: null });
   assert.match(out, /^Project: `Sells widgets\.`\.$/m);
@@ -130,12 +130,12 @@ test("AGENTS.md fill: the Project line and the lines that have a command; a line
   assert.match(out, /^- Typecheck: `<command>`$/m);
 });
 
-test("label names come from the table of the seed file", () => {
+test("label names come from the table of the seed file", { timeout: 60000 }, () => {
   const names = labelNames(readFileSync(join(ROOT, "skills", "setup", "references", "triage-labels.md"), "utf8"));
   for (const n of ["bug", "needs-triage", "ready-for-agent", "wontfix", "P0"]) assert.ok(names.includes(n), n);
 });
 
-test("branch protection command: names the repo, the branch and each CI check; none without CI", () => {
+test("branch protection command: names the repo, the branch and each CI check; none without CI", { timeout: 60000 }, () => {
   const cmd = protectionCommand("acme/widgets", "main", ["build", "node"]);
   assert.match(cmd, /^gh api --method PUT repos\/acme\/widgets\/branches\/main\/protection /);
   assert.match(cmd, /required_status_checks\[contexts\]\[\]=build'/);
@@ -144,7 +144,7 @@ test("branch protection command: names the repo, the branch and each CI check; n
   assert.equal(protectionCommand(null, "main", ["a"]), null);
 });
 
-test("CI checks: the job names of a workflow that runs on pull requests", () => {
+test("CI checks: the job names of a workflow that runs on pull requests", { timeout: 60000 }, () => {
   const d = mkdtempSync(join(tmpdir(), "init-ci-"));
   try {
     mkdirSync(join(d, ".github", "workflows"), { recursive: true });
@@ -156,7 +156,7 @@ test("CI checks: the job names of a workflow that runs on pull requests", () => 
   }
 });
 
-test("prompter: a list gives the answers in order, then empty answers; an injected stream gives its lines", async () => {
+test("prompter: a list gives the answers in order, then empty answers; an injected stream gives its lines", { timeout: 60000 }, async () => {
   const list = createPrompter({ answers: ["a", "b"], output: { write() {} } });
   assert.equal(await list.next(), "a");
   assert.equal(await list.next(), "b");
@@ -171,7 +171,7 @@ test("prompter: a list gives the answers in order, then empty answers; an inject
 
 // ---- init
 
-test("init --yes: installs, writes every recommended answer, commits on sstack/setup, and never pushes or creates a label", () => {
+test("init --yes: installs, writes every recommended answer, commits on sstack/setup, and never pushes or creates a label", { timeout: 60000 }, () => {
   const dir = repo();
   const bin = fakeBin();
   try {
@@ -196,7 +196,7 @@ test("init --yes: installs, writes every recommended answer, commits on sstack/s
   }
 });
 
-test("init with no terminal and no flag: same defaults, no push, no label", () => {
+test("init with no terminal and no flag: same defaults, no push, no label", { timeout: 60000 }, () => {
   const dir = repo();
   const bin = fakeBin();
   try {
@@ -211,7 +211,7 @@ test("init with no terminal and no flag: same defaults, no push, no label", () =
   }
 });
 
-test("init --answers: a typed yes creates the missing labels with gh", () => {
+test("init --answers: a typed yes creates the missing labels with gh", { timeout: 60000 }, () => {
   const dir = repo();
   const bin = fakeBin();
   try {
@@ -225,7 +225,7 @@ test("init --answers: a typed yes creates the missing labels with gh", () => {
   }
 });
 
-test("init --answers: a typed yes pushes the branch to origin", () => {
+test("init --answers: a typed yes pushes the branch to origin", { timeout: 60000 }, () => {
   const dir = repo({ origin: null });
   const bare = mkdtempSync(join(tmpdir(), "init-bare-"));
   try {
@@ -241,7 +241,7 @@ test("init --answers: a typed yes pushes the branch to origin", () => {
   }
 });
 
-test("init --answers: pick local files, refuse the checks and the commit", () => {
+test("init --answers: pick local files, refuse the checks and the commit", { timeout: 60000 }, () => {
   const dir = repo();
   try {
     const r = run(dir, ["init", "--answers", "3||n|n", "."]);
@@ -255,7 +255,7 @@ test("init --answers: pick local files, refuse the checks and the commit", () =>
   }
 });
 
-test("init --answers: other tracker writes no tracker file and says to type /setup", () => {
+test("init --answers: other tracker writes no tracker file and says to type /setup", { timeout: 60000 }, () => {
   const dir = repo();
   try {
     const r = run(dir, ["init", "--answers", "4||||n", "."]);
@@ -267,7 +267,7 @@ test("init --answers: other tracker writes no tracker file and says to type /set
   }
 });
 
-test("init: the recommended tracker for a repo with no remote is local files", () => {
+test("init: the recommended tracker for a repo with no remote is local files", { timeout: 60000 }, () => {
   const dir = repo({ origin: null });
   try {
     const r = run(dir, ["init", "--yes", "."]);
@@ -278,7 +278,7 @@ test("init: the recommended tracker for a repo with no remote is local files", (
   }
 });
 
-test("init: a GitLab remote recommends GitLab and asks the Premium question", () => {
+test("init: a GitLab remote recommends GitLab and asks the Premium question", { timeout: 60000 }, () => {
   const dir = repo({ origin: "https://gitlab.com/g/p.git" });
   try {
     const r = run(dir, ["init", "--answers", "|y||", "."]);
@@ -291,7 +291,7 @@ test("init: a GitLab remote recommends GitLab and asks the Premium question", ()
   }
 });
 
-test("init, second run: it acts as --update and keeps the answers of the first run", () => {
+test("init, second run: it acts as --update and keeps the answers of the first run", { timeout: 60000 }, () => {
   const dir = repo();
   try {
     assert.equal(run(dir, ["init", "--yes", "."]).status, 0);
@@ -312,7 +312,7 @@ test("init, second run: it acts as --update and keeps the answers of the first r
   }
 });
 
-test("init --dry-run asks nothing and writes nothing", () => {
+test("init --dry-run asks nothing and writes nothing", { timeout: 60000 }, () => {
   const dir = repo();
   try {
     const r = run(dir, ["init", "--dry-run", "."]);
@@ -325,7 +325,7 @@ test("init --dry-run asks nothing and writes nothing", () => {
   }
 });
 
-test("install.mjs without a subcommand still installs and asks nothing", () => {
+test("install.mjs without a subcommand still installs and asks nothing", { timeout: 60000 }, () => {
   const dir = repo();
   try {
     const r = run(dir, ["."]);
@@ -337,7 +337,7 @@ test("install.mjs without a subcommand still installs and asks nothing", () => {
   }
 });
 
-test("--yes and --answers work only with init; doctor takes no option", () => {
+test("--yes and --answers work only with init; doctor takes no option", { timeout: 60000 }, () => {
   const dir = repo();
   try {
     assert.equal(run(dir, ["--yes", "."]).status, 2);
@@ -355,7 +355,7 @@ function installed() {
   return dir;
 }
 
-test("doctor: PASS on a fresh init, exit 0, from the repo and from the skill copy", () => {
+test("doctor: PASS on a fresh init, exit 0, from the repo and from the skill copy", { timeout: 60000 }, () => {
   const dir = installed();
   const bin = fakeBin();
   try {
@@ -371,7 +371,7 @@ test("doctor: PASS on a fresh init, exit 0, from the repo and from the skill cop
   }
 });
 
-test("doctor: FAIL when the guard hook allows everything (planted bug)", () => {
+test("doctor: FAIL when the guard hook allows everything (planted bug)", { timeout: 60000 }, () => {
   const dir = installed();
   try {
     writeFileSync(join(dir, ".claude/hooks/guard-git.mjs"), "process.exit(0);\n");
@@ -383,7 +383,7 @@ test("doctor: FAIL when the guard hook allows everything (planted bug)", () => {
   }
 });
 
-test("doctor: FAIL when the guard hook is gone", () => {
+test("doctor: FAIL when the guard hook is gone", { timeout: 60000 }, () => {
   const dir = installed();
   try {
     rmSync(join(dir, ".claude/hooks"), { recursive: true });
@@ -395,7 +395,7 @@ test("doctor: FAIL when the guard hook is gone", () => {
   }
 });
 
-test("doctor: FAIL when core.hooksPath is unset (planted bug)", () => {
+test("doctor: FAIL when core.hooksPath is unset (planted bug)", { timeout: 60000 }, () => {
   const dir = installed();
   try {
     git(dir, "config", "--unset", "core.hooksPath");
@@ -407,7 +407,7 @@ test("doctor: FAIL when core.hooksPath is unset (planted bug)", () => {
   }
 });
 
-test("doctor: FAIL when the git hook is not executable", () => {
+test("doctor: FAIL when the git hook is not executable", { timeout: 60000 }, () => {
   const dir = installed();
   try {
     chmodSync(join(dir, ".githooks/prepare-commit-msg"), 0o644);
@@ -419,7 +419,7 @@ test("doctor: FAIL when the git hook is not executable", () => {
   }
 });
 
-test("doctor: FAIL for a placeholder check in a repo with code, FAIL for a check that fails, WARN in a repo with no code", () => {
+test("doctor: FAIL for a placeholder check in a repo with code, FAIL for a check that fails, WARN in a repo with no code", { timeout: 60000 }, () => {
   const dir = installed();
   const empty = repo({ pkg: null });
   try {
@@ -436,7 +436,7 @@ test("doctor: FAIL for a placeholder check in a repo with code, FAIL for a check
   }
 });
 
-test("doctor: FAIL when docs/agents/tracker.md is missing", () => {
+test("doctor: FAIL when docs/agents/tracker.md is missing", { timeout: 60000 }, () => {
   const dir = installed();
   try {
     rmSync(join(dir, "docs/agents/tracker.md"));
@@ -448,7 +448,7 @@ test("doctor: FAIL when docs/agents/tracker.md is missing", () => {
   }
 });
 
-test("doctor: WARN, not FAIL, when the stack is not on the default branch of origin", () => {
+test("doctor: WARN, not FAIL, when the stack is not on the default branch of origin", { timeout: 60000 }, () => {
   const dir = installed();
   try {
     const r = run(dir, ["doctor"]);
@@ -459,7 +459,7 @@ test("doctor: WARN, not FAIL, when the stack is not on the default branch of ori
   }
 });
 
-test("doctor writes nothing", () => {
+test("doctor writes nothing", { timeout: 60000 }, () => {
   const dir = installed();
   try {
     const before = git(dir, "status", "--porcelain", "--ignored").stdout;
@@ -476,7 +476,7 @@ function guard(command) {
   return spawnSync(process.execPath, [GUARD], { input: JSON.stringify({ tool_name: "Bash", tool_input: { command }, cwd: ROOT }), encoding: "utf8" });
 }
 
-test("guard: blocks init and every other run of the installer, lets doctor through", () => {
+test("guard: blocks init and every other run of the installer, lets doctor through", { timeout: 60000 }, () => {
   for (const c of ["node .agents/skills/setup/scripts/init.mjs init", "node .agents/skills/setup/scripts/init.mjs --update .", "npx github:serhii12/sstack init --yes"]) {
     const r = guard(c);
     assert.equal(r.status, 2, c);
