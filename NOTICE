@@ -158,6 +158,9 @@ docs/engineering/retro.md
 scripts/check-frontmatter.mjs
     -> scripts/skill-lint.mjs. Adapted: the frontmatter match and the name and
        description check.
+skills/in-progress/software-factory/SKILL.md
+    -> skills/build/scripts/build-queue.mjs, docs/factory.md. Idea only: a ticket label is the
+       queue, a run never waits for a human, and every loop has a cap.
 
 
 2. kentcdodds/kcd-skills (MIT, Kent C. Dodds)
@@ -312,6 +315,12 @@ Claude Code docs (code.claude.com/docs/en/worktrees) and Codex docs
 The public docs of TypeScript, ESLint, typescript-eslint, dependency-cruiser and
 @eslint-community/eslint-plugin-eslint-comments
     -> skills/code-craft/references/TYPESCRIPT.md. The names of the compiler options and lint rules.
+The course notes "Domain Language", Software Factory part (AI Hero, Matt Pocock), read as
+a local HTML copy on 18 Dec 2026
+    -> templates/github/agent-build.yml, docs/factory.md. Ideas only: a label on an issue
+       starts a workflow in a disposable runner, a push needs its own token so that CI runs,
+       and limit issue creation to collaborators.
+    -> skills/land/scripts/land-lib.mjs. Idea only: a data migration never merges with no person.
 
 
 The MIT License, which applies to the material from projects 1 to 3 and 6:

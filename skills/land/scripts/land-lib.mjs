@@ -87,6 +87,8 @@ export const DEFAULT_LEVELS = {
     "**/Gemfile", "**/Gemfile.lock", "**/*.gemspec", "**/go.mod", "**/go.sum", "**/go.work", "**/go.work.sum", "**/Cargo.toml", "**/Cargo.lock", "**/composer.json", "**/composer.lock",
     "**/pom.xml", "**/build.gradle", "**/build.gradle.kts", "**/settings.gradle", "**/settings.gradle.kts", "**/gradle.lockfile", "**/gradle-wrapper.properties", "**/mix.exs", "**/mix.lock",
     "**/Podfile", "**/Podfile.lock", "**/Package.swift", "**/Package.resolved", "**/packages.lock.json", "**/Directory.Packages.props", "**/*.csproj", "**/*.fsproj", "**/*.vbproj", "**/*.nuspec",
+    // Data migrations: a one-way door, hard to undo however small the diff is.
+    "**/migrations/**", "**/migration/**", "**/migrate/**", "**/alembic/**", "**/*.sql",
     "**/pubspec.yaml", "**/pubspec.lock", "**/flake.nix", "**/flake.lock", "**/vcpkg.json", "**/conanfile.txt", "**/conanfile.py",
   ],
   medium: [],

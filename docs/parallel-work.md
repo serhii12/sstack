@@ -51,7 +51,7 @@ Use `-D`. After a squash merge or a rebase merge, `-d` refuses, also when the wo
 
 ## After the session
 
-Type `/land` on the host, in a checkout of the task branch, after the session ends. It pushes the branch, opens the pull request and merges through the merge gate.
+`build` ships the ticket at its end. If the push fails in the sandbox, `build` stops before the pull request. Then type `/land` on the host, in a checkout of the task branch, after the session ends. It pushes the branch, opens the pull request and merges through the merge gate.
 
 ## What a new checkout does not isolate
 

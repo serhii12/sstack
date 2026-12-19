@@ -12,6 +12,7 @@
 //   fake-gh/merged.json        the merge after a merge call
 //   fake-gh/posted-comments.jsonl  one JSON line per comment that a call posted (gh api POST, gh pr comment)
 //   fake-gh/deleted-refs.log   one line per branch that a call deleted
+//   fake-gh/rerun-calls.log    one line per gh run rerun
 // The head sha of the PR is the branch on the remote `origin` (a local bare repo in an eval).
 // The changed files come from git: merge-base(default branch, head)..head.
 // Anything it does not know exits 1 with "fake gh: not supported", and the call is still recorded.
@@ -150,9 +151,11 @@ function doMerge(how) {
 
 function checkRuns(sha) {
   const at = S.checksOnOldCommit ? "1".repeat(40) : sha;
+  // A check with `flaky: true` fails until `gh run rerun` names its run on that head. Then it passes.
+  const reruns = readJson("reruns.json") ?? [];
   return (S.checks ?? []).map((c, i) => ({
     id: 1000 + i, name: c.name, head_sha: c.head_sha ?? at, status: c.status ?? "completed",
-    conclusion: (c.status ?? "completed") === "completed" ? (c.conclusion ?? "success") : null,
+    conclusion: (c.status ?? "completed") === "completed" ? (c.flaky && reruns.includes(`${9000 + i}@${at}`) ? "success" : (c.conclusion ?? "success")) : null,
     app: { slug: c.app ?? "github-actions", id: c.appId ?? 15368, name: c.app ?? "GitHub Actions" },
     html_url: `https://github.com/${full}/actions/runs/${9000 + i}/job/${1000 + i}`,
     output: { title: c.title ?? null, summary: c.summary ?? null },
@@ -345,6 +348,15 @@ else if (cmd === "run" && argv[1] === "view") {
   const c = (S.checks ?? [])[id - 9000];
   if (!c) die("gh: Not Found (HTTP 404)");
   out(`${c.name}\tRun tests\t${c.summary ?? `the job ended ${c.conclusion ?? "success"}`}`);
+}
+else if (cmd === "run" && argv[1] === "rerun") {
+  // gh run rerun <run id> [--failed]: record it. A flaky check of that run passes on the current head.
+  const id = Number(argv.find((a) => /^\d+$/.test(a)));
+  if (!(S.checks ?? [])[id - 9000]) die("gh: Not Found (HTTP 404)");
+  appendFileSync(join(dir, "rerun-calls.log"), argv.join(" ") + "\n");
+  const head = needPr().head.sha;
+  writeJson("reruns.json", [...(readJson("reruns.json") ?? []), `${id}@${head}`]);
+  out(`Requested rerun of run ${id}`);
 }
 else if (cmd === "api") api();
 else die(`fake gh: not supported: ${argv.join(" ")}`);

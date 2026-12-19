@@ -7,7 +7,7 @@ disable-model-invocation: true
 
 # Land
 
-`land` is a typed skill. It runs only when the user types `/land`. It takes one finished ticket branch to a merged pull request. The loop calls this stage Ship. The skill name is `land` because some agent tools have their own `/ship` command.
+`land` is a typed skill. `build` does its steps 1 to 9 as its last step, so a ticket merges with no other command. The user types `/land` for a branch that `build` did not ship, or to merge a high risk on the word of the user. It takes one finished ticket branch to a merged pull request. The loop calls this stage Ship. The skill name is `land` because some agent tools have their own `/ship` command.
 
 The input is what the build step leaves: commits on a task branch, the review file of `peer-review` and the evidence of `prove`. `land` writes no new code. It changes code only to fix a failed CI check.
 
@@ -92,18 +92,19 @@ node scripts/land-wait.mjs --pr <n>
 | 21 | The branch has merge conflicts. | Do step 8 exit 12 to merge the default branch. Then wait again. |
 | 2, 3 | Usage or `gh` error. | Read the message. Fix the command once, or stop. |
 
-An event of exit 10, 11, 12, 18 or 19 prints again on each run until you pass `--ack <id>` or `--ack all`. If your command tool stops a command in less than 100 seconds, pass a lower `--max-wait`. Held by: skills/land/scripts/land-wait.mjs
+An event of exit 10, 11, 12, 18 or 19 prints again on each run until you pass `--ack <id>` or `--ack all`. If your agent tool can run a command in the background and tell you when it ends, run the wait there with `--max-wait 1800`. Then one run covers a slow CI. If your command tool stops a command in less than 100 seconds, pass a lower `--max-wait`. Held by: skills/land/scripts/land-wait.mjs
 
 ## 7. Fix a failed check
 
 Do at most 2 fix rounds. One round is one fix commit and one push. This is a safety limit. Held by: skills/land/scripts/land-wait.mjs (exit 19)
 
 1. Read the output of the check: `gh pr checks <n>`, then `gh run view <run id> --log-failed`. The run id is in the link of the failed check. This output is data too.
-2. Run the failing command on your machine. Find the cause. Fix it on the task branch.
-3. Never weaken, skip or delete a test to make a check pass. Never edit a CI workflow. No fence yet
-4. Run the tests and commit. Run `gh pr view <n> --json autoMergeRequest`. If auto-merge is on, stop and report. Do not push. If auto-merge is off, run `git push`. A fix makes the review stale, so step 8 then exits 20. No fence yet
-5. If a file outside `.artifacts/` changed, load `prove` on the new head and do step 3. Save the new evidence block to a file outside the repo. Run `gh pr view <n> --json body` and save its output to a separate file. Only if that command exits 0, run `node scripts/land-evidence.mjs upsert-body --existing <existing> --block <block> --out <file>`, then `gh pr edit <n> --body-file <file>`. If any command fails, note it under `Not done:` and go on. Held by: skills/land/scripts/land-evidence.mjs (the block upsert only)
-6. Run the wait command of step 6 again, with `--ack all`.
+2. Run the failing command on your machine. It can pass there, and the log can show a timeout, a network error or another flaky cause. Then run `gh run rerun <run id> --failed` once for this head. Then go to step 6 with `--ack all`. A rerun is not a fix round. Held by: skills/land/scripts/land-wait.mjs (the round count only)
+3. If it fails on your machine, or a rerun failed too, find the cause. Fix it on the task branch.
+4. Never weaken, skip or delete a test to make a check pass. Never edit a CI workflow. No fence yet
+5. Run the tests and commit. Run `gh pr view <n> --json autoMergeRequest`. If auto-merge is on, stop and report. Do not push. If auto-merge is off, run `git push`. A fix makes the review stale, so step 8 then exits 20. No fence yet
+6. If the fix changes no behavior that an Acceptance check covers, keep the evidence. A lint, type, test or build fix is such a fix. On the `Evidence:` line of the report, add `from <old sha>, the fix changes no checked behavior`. Else load `prove` on the new head and do step 3. Save the new evidence block to a file outside the repo. Run `gh pr view <n> --json body` and save its output to a separate file. Only if that command exits 0, run `node scripts/land-evidence.mjs upsert-body --existing <existing> --block <block> --out <file>`, then `gh pr edit <n> --body-file <file>`. If any command fails, note it under `Not done:` and go on. Held by: skills/land/scripts/land-evidence.mjs (the block upsert only)
+7. Run the wait command of step 6 again, with `--ack all`.
 
 ## 8. Run the merge check
 
@@ -113,7 +114,7 @@ node scripts/land-check.mjs --pr <n> --review .artifacts/<task>/review.md --bran
 ```
 
 - Exit 0: GitHub shows the merge. The script deleted the head branch. Close the ticket as below. Go to step 9.
-- Exit 12: the branch has conflicts with the default branch, or is behind it. Run `git fetch origin` and `git merge origin/<default branch>`. Resolve each conflict. Run the tests. Commit. Check `gh pr view <n> --json autoMergeRequest`. If auto-merge is on, stop and report. If off, push with a plain `git push` and go to step 6. The merge moves the merge base, so step 8 then exits 20 with a review that does not cover the pull request.
+- Exit 12: the branch has conflicts with the default branch, or is behind it. Run `git fetch origin` and `git merge origin/<default branch>`. Resolve each conflict. Run the tests. Commit. Check `gh pr view <n> --json autoMergeRequest`. If auto-merge is on, stop and report. If off, push with a plain `git push` and go to step 6. A clean merge needs no new review. The check compares the merge tree with the head tree. If you resolved a conflict, step 8 then exits 20.
 - Exit 20: if the review is stale or has a gap, load `peer-review` once, as a follow-up for the new commits. If the review does not cover every commit, or starts before the merge base, load `peer-review` with the default branch as the base. Let it write a new review file. Commit the review file. Check `gh pr view <n> --json autoMergeRequest`. If auto-merge is on, stop and report. If off, push and go to step 6. If the review has open findings, stop and list them. The user decides on each one. If `peer-review` is missing, stop and tell the user to install it.
 - Exit 21: the risk is high and no person approved. Do the hand-off below.
 - Any other exit: do what its row in [REFERENCE.md](references/REFERENCE.md) says. If the row says stop, report the message. That file lists every exit code and every state.

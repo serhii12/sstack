@@ -29,7 +29,7 @@ stateDiagram-v2
   specified --> ticketed: /tickets, user approves
   ticketed --> in_work: /build one ticket
   in_work --> built: build step 9
-  built --> in_pull_request: /land
+  built --> in_pull_request: build step 10, or /land
   in_work --> in_pull_request: /land, the ticket stays open
   in_pull_request --> merged: land-check --merge or a person
   merged --> in_work: /build next ticket
@@ -55,7 +55,7 @@ A `ready-for-agent` issue of `/triage` enters at in work. A hand-made change goe
 | --- | --- | --- | --- | --- | --- |
 | Ticket status | `open`, `closed` | The `Status:` line of a local ticket, or the state of the issue | `/tickets` writes `open`. `/build` and `land-check.mjs close-ticket` write `closed`. The host closes an issue at the merge. | `build/scripts/ticket-ready.mjs`, with the words of `REPORT_STATUSES` in `triage/scripts/triage-check.mjs` | Tracker: yes. `.scratch/`: one machine. |
 | Ticket | blocked, ready, in work, built, merged | Worked out from the `Status:`, `Built on branch` and `Merged` lines, the branches and the base ref | The moves of the status, the branch and the merge | `build/scripts/ticket-ready.mjs`, `build/scripts/ticket-in-work.mjs` | As the status and the pushed branch do |
-| Review finding | `open`, `fixed`, `won't fix: <reason>` | `.artifacts/<task>/review.md`, committed on the task branch | The agent fixes. The user agrees to each `won't fix`. | `FINDING_STATES` in `land/scripts/land-check.mjs` | Yes, in git |
+| Review finding | `open`, `fixed`, `won't fix: <reason>` | `.artifacts/<task>/review.md`, committed on the task branch | The agent fixes. The agent can set `won't fix` on a `low` or `medium` finding. Only the user can set it on a `high` finding. | `FINDING_STATES` in `land/scripts/land-check.mjs` | Yes, in git |
 | Finding severity | `high`, `medium`, `low` | The `Severity:` line of each finding | The reviewer | `SEVERITIES` in `land/scripts/land-check.mjs` | Yes, in git |
 | Review mode | `parallel subagents`, `same context (weaker)` | The `Mode:` line of the review file | The agent | No script. The pull request body shows it. | Yes, in git |
 | Review file at the head | `fresh`, `missing`, `too-large`, `no-range`, `gap`, `no-result`, `unknown-commit`, `not-ancestor`, `stale`, `partial`, `open-findings`, `unknown` | Not stored. The gate works it out on each run. | A script | `REVIEW_STATES` in `land/scripts/land-check.mjs` | Not stored |

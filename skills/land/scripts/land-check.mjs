@@ -201,12 +201,15 @@ const sameCommit = (a, b) => typeof a === "string" && typeof b === "string" && M
  * (`prCommits` is the number of its commits, `prShas` their shas). With `baseSha` (the base of the pull
  * request on GitHub), it must start at the merge base of that commit and the head. It must end at the
  * head, or at an ancestor of the head after which only text files under `.artifacts/` changed.
+ * Exception: when the head is the reviewed end plus a clean merge of the base (`mergeTree` gives the
+ * head tree, apart from text files under `.artifacts/`), no new review is needed.
  */
 export function reviewEvidence(text, headSha, repoGit, { prCommits = null, prShas = null, baseSha = null } = {}) {
   if (text === null || text === undefined) return { state: "missing" };
   if (text.length > REVIEW_MAX_BYTES) return { state: "too-large" };
   const r = parseReview(text);
-  const blocking = r.findings.filter((f) => f.open && f.severity !== "low");
+  // A high finding blocks also with `won't fix`. The agent can set that status, so a person merges it.
+  const blocking = r.findings.filter((f) => (f.open && f.severity !== "low") || (!f.open && f.severity === "high" && /^won't fix/i.test(f.status)));
   const openLow = r.findings.filter((f) => f.open && f.severity === "low");
   const base = { mode: r.mode, findings: r.findings.length, blocking: blocking.map((f) => f.id), openLow: openLow.map((f) => f.id), reviewed: r.reviewed, ranges: r.ranges.length };
   if (r.ranges.length === 0 || r.ranges.some((x) => !x.start || !x.end)) return { ...base, state: "no-range" };
@@ -224,21 +227,38 @@ export function reviewEvidence(text, headSha, repoGit, { prCommits = null, prSha
     if (repoGit.countCommits(start, end) === null) return { ...base, state: "gap", gapAfter: start, gapBefore: end };
     chain.push({ start, end });
   }
+  const last = chain[chain.length - 1].end;
+  // A clean merge of the default branch into the task branch brings in no work of the agent. The head
+  // is then covered when the merge of the reviewed end with the merge base of today gives the head tree.
+  // A conflict, an edit in a merge commit or a dropped base change gives another tree, so no cover.
+  let baseMergeOnly = null;
+  const onlyBaseMerge = (mergeBase) => {
+    if (baseMergeOnly === null) {
+      baseMergeOnly = false;
+      if (mergeBase && repoGit.isAncestor(chain[0].start, mergeBase) && repoGit.isAncestor(last, headSha)) {
+        const tree = repoGit.mergeTree?.(last, mergeBase) ?? null;
+        const diff = tree ? repoGit.changedPaths(tree, headSha) : null;
+        baseMergeOnly = diff !== null && diff.every((p) => ARTIFACT_TEXT.test(p));
+      }
+    }
+    return baseMergeOnly;
+  };
   // GitHub diffs the pull request from the merge base. A merge of the default branch that drops one of
   // its changes leaves the old chain the same, so the chain must start at the merge base of today.
   // This comes before the stale check, so after such a merge the fix is one new review.
+  let mergeBaseNow = null;
   if (baseSha !== null) {
     const mergeBase = repoGit.mergeBase(baseSha, headSha);
     if (!mergeBase) return { ...base, state: "unknown-commit", reviewed: String(baseSha), baseMissing: true };
-    if (mergeBase !== chain[0].start) return { ...base, state: "partial", startsBefore: chain[0].start, mergeBase };
+    mergeBaseNow = mergeBase;
+    if (mergeBase !== chain[0].start && !onlyBaseMerge(mergeBase)) return { ...base, state: "partial", startsBefore: chain[0].start, mergeBase };
   }
-  const last = chain[chain.length - 1].end;
   if (last !== headSha) {
     if (!repoGit?.isAncestor(last, headSha)) return { ...base, state: "not-ancestor" };
     const changed = repoGit.changedPaths(last, headSha);
     if (changed === null) return { ...base, state: "unknown-commit" };
     const code = changed.filter((p) => !ARTIFACT_TEXT.test(p));
-    if (code.length) return { ...base, state: "stale", changedAfter: code };
+    if (code.length && !(mergeBaseNow && onlyBaseMerge(mergeBaseNow))) return { ...base, state: "stale", changedAfter: code };
   }
   // Count from the start of the chain to the head. The commits after the last reviewed commit hold
   // only text files under `.artifacts/` (checked above), so the chain covers the branch when its start
@@ -313,6 +333,13 @@ export function localGit(dir = ".") {
       const r = git(dir, ["merge-base", a, b]);
       return r.ok && FULL_SHA.test(r.out.trim()) ? r.out.trim() : null;
     },
+    // The tree of a merge of b into a. Null on a conflict, on any error, and on a git older than 2.38
+    // (no `merge-tree --write-tree`). Null makes the check fail closed.
+    mergeTree(a, b) {
+      const r = git(dir, ["merge-tree", "--write-tree", a, b]);
+      const first = r.out.split("\n")[0].trim();
+      return r.ok && FULL_SHA.test(first) ? first : null;
+    },
   };
 }
 
@@ -321,9 +348,10 @@ export function simulatedGit(sim = {}) {
   return {
     expand: (sha) => (sim.expand?.[sha] ?? (/^[0-9a-f]{7,40}$/.test(sha) && sim.known !== false ? sha : null)),
     isAncestor: () => sim.ancestor === true,
-    changedPaths: () => sim.changedSinceReview ?? [],
+    changedPaths: (a) => (sim.mergeTree && a === sim.mergeTree ? sim.mergeTreeDiff ?? [] : sim.changedSinceReview ?? []),
     countCommits: (a, b) => ((sim.notForward ?? []).some(([x, y]) => x === a && y === b) ? null : sim.coversBranch === false ? 0 : Number.MAX_SAFE_INTEGER),
     mergeBase: () => sim.mergeBase ?? null,
+    mergeTree: () => sim.mergeTree ?? null,
   };
 }
 
@@ -349,7 +377,7 @@ export const REVIEW_STATES = {
   "not-ancestor": { blocks: true, what: (rv) => `the reviewed commit ${quoteName(rv.reviewed ?? "")} is not in the history of the head`, fix: REVIEW_AGAIN },
   stale: { blocks: true, what: (rv) => `the review is stale: ${(rv.changedAfter ?? []).length} file(s) changed after the reviewed commit ${quoteName(rv.reviewed ?? "")}`, fix: REVIEW_AGAIN },
   partial: { blocks: true, what: (rv) => (rv.startsInPr ? `the first review range starts at a commit of the pull request (${quoteName(String(rv.startsInPr).slice(0, 12))}), so the commits before it have no review` : rv.startsBefore ? `the first review range starts at ${quoteName(String(rv.startsBefore).slice(0, 12))}, but the pull request diff starts at the merge base ${quoteName(String(rv.mergeBase).slice(0, 12))}, so a merge of the default branch has no review` : `the review range does not cover every commit of the pull request (${Number(rv.covered)} of ${Number(rv.prCommits)})`), fix: "load peer-review with the default branch as the base, and let it write a new review file in place of the old one. Commit it, push, and wait again" },
-  "open-findings": { blocks: true, what: (rv) => `the review has open findings that are not of severity low: ${ids(rv.blocking)}`, fix: "stop and list them. The user decides on each one: fix it and set its status to fixed, or set won't fix: <reason>" },
+  "open-findings": { blocks: true, what: (rv) => `the review has open findings that are not of severity low, or a high finding with won't fix: ${ids(rv.blocking)}`, fix: "stop and list them. The user decides on each one: fix it and set its status to fixed, or set won't fix: <reason>" },
   unknown: { blocks: true, what: () => "the review state is not known", fix: REVIEW_AGAIN },
 };
 

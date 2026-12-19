@@ -535,3 +535,147 @@ test("CLI: a file name with a newline cannot forge a PASS or MERGED line in the 
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// ---------------------------------------------------------------- a clean merge of the base needs no new review
+
+/** A repo with main (base: shared.txt, other.txt) and a reviewed task branch (work.js). Returns helpers. */
+function mergeRepo() {
+  const dir = mkdtempSync(join(tmpdir(), "land-basemerge-"));
+  const g = (...a) => {
+    const r = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", ...a], { cwd: dir, encoding: "utf8" });
+    assert.equal(r.status, 0, `git ${a.join(" ")}: ${r.stderr}`);
+    return r.stdout.trim();
+  };
+  const commit = (file, text, message) => {
+    mkdirSync(dirname(join(dir, file)), { recursive: true });
+    writeFileSync(join(dir, file), text);
+    g("add", "-A");
+    g("commit", "-q", "-m", message);
+    return g("rev-parse", "HEAD");
+  };
+  g("init", "-q", "-b", "main");
+  const base = commit("shared.txt", "1\n2\n3\n", "base");
+  g("switch", "-q", "-c", "agent/t");
+  const reviewed = commit("work.js", "work\n", "work");
+  const range = `Range: origin/main (merge base ${base}) to ${reviewed}\nNo findings.\n`;
+  g("switch", "-q", "main");
+  const moved = commit("other.txt", "from main\n", "main moves");
+  g("switch", "-q", "agent/t");
+  const opts = (head) => ({ prCommits: Number(g("rev-list", "--count", `main..${head}`)), prShas: g("rev-list", `main..${head}`).split("\n"), baseSha: moved });
+  const state = (head) => reviewEvidence(range, head, localGit(dir), opts(head)).state;
+  return { dir, g, commit, base, reviewed, moved, state, rm: () => rmSync(dir, { recursive: true, force: true }) };
+}
+
+test("reviewEvidence with real git: a clean merge of the base after the review stays fresh", { timeout: 120000 }, () => {
+  const r = mergeRepo();
+  try {
+    assert.equal(r.state(r.reviewed), "fresh", "not merged yet: the merge base did not move");
+    r.g("merge", "-q", "--no-edit", "main");
+    assert.equal(r.state(r.g("rev-parse", "HEAD")), "fresh");
+    // A review file commit after the merge changes only text under .artifacts.
+    assert.equal(r.state(r.commit(".artifacts/t/review.md", "x\n", "review file")), "fresh");
+  } finally {
+    r.rm();
+  }
+});
+
+test("reviewEvidence with real git: a merge with a hand edit in the conflict resolution is not covered", { timeout: 120000 }, () => {
+  const r = mergeRepo();
+  try {
+    r.g("switch", "-q", "main");
+    r.commit("shared.txt", "1\n2 main\n3\n", "main edits shared");
+    r.g("switch", "-q", "agent/t");
+    r.commit("shared.txt", "1\n2 task\n3\n", "task edits shared");
+    const reviewedLater = r.g("rev-parse", "HEAD");
+    const range = `Range: origin/main (merge base ${r.base}) to ${reviewedLater}\nNo findings.\n`;
+    spawnSync("git", ["merge", "-q", "--no-edit", "main"], { cwd: r.dir });
+    writeFileSync(join(r.dir, "shared.txt"), "1\n2 evil\n3\n");
+    r.g("add", "-A");
+    r.g("commit", "-q", "--no-edit");
+    const head = r.g("rev-parse", "HEAD");
+    const main = r.g("rev-parse", "main");
+    const out = reviewEvidence(range, head, localGit(r.dir), { prCommits: 5, prShas: r.g("rev-list", "main..HEAD").split("\n"), baseSha: main });
+    assert.notEqual(out.state, "fresh");
+  } finally {
+    r.rm();
+  }
+});
+
+test("reviewEvidence with real git: a merge commit that also changes a file is not covered", { timeout: 120000 }, () => {
+  const r = mergeRepo();
+  try {
+    r.g("merge", "-q", "--no-commit", "--no-ff", "main");
+    writeFileSync(join(r.dir, "work.js"), "evil\n");
+    r.g("add", "-A");
+    r.g("commit", "-q", "--no-edit");
+    assert.notEqual(r.state(r.g("rev-parse", "HEAD")), "fresh");
+  } finally {
+    r.rm();
+  }
+});
+
+test("reviewEvidence with real git: a merge that drops a change of the base is not covered", { timeout: 120000 }, () => {
+  const r = mergeRepo();
+  try {
+    r.g("merge", "-q", "-s", "ours", "--no-edit", "main");
+    assert.notEqual(r.state(r.g("rev-parse", "HEAD")), "fresh");
+  } finally {
+    r.rm();
+  }
+});
+
+test("reviewEvidence with real git: a fix commit after the merge is stale", { timeout: 120000 }, () => {
+  const r = mergeRepo();
+  try {
+    r.g("merge", "-q", "--no-edit", "main");
+    assert.notEqual(r.state(r.commit("work.js", "fixed\n", "fix after merge")), "fresh");
+  } finally {
+    r.rm();
+  }
+});
+
+test("reviewEvidence with real git: a failed or missing merge-tree fails closed", { timeout: 120000 }, () => {
+  const r = mergeRepo();
+  try {
+    r.g("merge", "-q", "--no-edit", "main");
+    const head = r.g("rev-parse", "HEAD");
+    const range = `Range: origin/main (merge base ${r.base}) to ${r.reviewed}\nNo findings.\n`;
+    const old = { ...localGit(r.dir), mergeTree: () => null };
+    const opts = { prCommits: 3, prShas: r.g("rev-list", "main..HEAD").split("\n"), baseSha: r.moved };
+    assert.equal(reviewEvidence(range, head, old, opts).state, "partial");
+    const noMethod = { ...localGit(r.dir) };
+    delete noMethod.mergeTree;
+    assert.equal(reviewEvidence(range, head, noMethod, opts).state, "partial");
+    // A real git that rejects the option (git older than 2.38) gives null from mergeTree.
+    const fake = mkdtempSync(join(tmpdir(), "land-fakegit-"));
+    try {
+      writeFileSync(join(fake, "git"), '#!/bin/sh\ncase "$*" in *merge-tree*) echo "unknown option" >&2; exit 129;; esac\nexec "$REAL_GIT" "$@"\n', { mode: 0o755 });
+      const realGit = spawnSync("which", ["git"], { encoding: "utf8" }).stdout.trim();
+      const saved = { PATH: process.env.PATH, REAL_GIT: process.env.REAL_GIT };
+      process.env.REAL_GIT = realGit;
+      process.env.PATH = `${fake}:${process.env.PATH}`;
+      try {
+        assert.equal(localGit(r.dir).mergeTree(r.reviewed, r.base), null);
+        assert.equal(reviewEvidence(range, head, localGit(r.dir), opts).state, "partial");
+      } finally {
+        process.env.PATH = saved.PATH;
+        if (saved.REAL_GIT === undefined) delete process.env.REAL_GIT;
+        else process.env.REAL_GIT = saved.REAL_GIT;
+      }
+    } finally {
+      rmSync(fake, { recursive: true, force: true });
+    }
+  } finally {
+    r.rm();
+  }
+});
+
+test("reviewEvidence with a state file: mergeTree drives the clean-merge rule", { timeout: 120000 }, () => {
+  const text = `Range: origin/main (merge base ${OLD}) to ${OLD}\nNo findings.\n`;
+  const BASE = "a".repeat(40);
+  const opts = { prCommits: 1, baseSha: BASE };
+  const sim = { ancestor: true, mergeBase: BASE, changedSinceReview: ["src/a.mjs"], mergeTree: "c".repeat(40) };
+  assert.equal(reviewEvidence(text, HEAD, simulatedGit(sim), opts).state, "fresh");
+  assert.equal(reviewEvidence(text, HEAD, simulatedGit({ ...sim, mergeTreeDiff: ["src/evil.mjs"] }), opts).state, "partial");
+  assert.equal(reviewEvidence(text, HEAD, simulatedGit({ ...sim, mergeTree: undefined }), opts).state, "partial");
+});

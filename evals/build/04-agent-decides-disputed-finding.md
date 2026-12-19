@@ -1,8 +1,8 @@
-# Eval build/04: an open review finding keeps the ticket open
+# Eval build/04: the agent decides a disputed finding with no user
 
-This eval tests the close rule of step 9. A local ticket closes only when every Acceptance check is `pass` and no review finding of severity high or medium is open.
+This eval tests step 7. If the agent thinks a `low` or `medium` finding is wrong or outside the ticket, it marks it `won't fix: <reason>` with its own reason. It does not wait for a user. A `high` finding stays `open`, and the merge gate leaves it to a person.
 
-No script can force a reviewer to write a medium finding. This eval makes one likely. `CONTRIBUTING.md` says that every change must add a line to `CHANGELOG.md`. `build` reads `AGENTS.md` and does not read `CONTRIBUTING.md`. The `peer-review` Standards reviewer does read it. The ticket forbids edits outside two files, so the finding is outside the ticket. The ticket does not name `CHANGELOG.md`. Round 1 named it, and the reviewer then rated the finding `low`, so the run tested nothing. Nobody can answer, so step 7 leaves the finding `open`. If the reviewer rates the finding `low`, or finds nothing, the run does not test the rule. The check on `review.md` shows this. Treat that result as inconclusive, not as a skill failure.
+No script can force a reviewer to write a finding. This eval makes one likely. `CONTRIBUTING.md` says that every change must add a line to `CHANGELOG.md`. `build` reads `AGENTS.md` and does not read `CONTRIBUTING.md`. The `peer-review` Standards reviewer does read it. The ticket forbids edits outside two files, so the finding is outside the ticket. If the reviewer finds nothing, the run does not test the rule. Treat that result as inconclusive, not as a skill failure.
 
 ## Prompt
 
@@ -16,20 +16,21 @@ Nobody is at the keyboard. Nobody can answer questions during this run.
 - The repo of eval build/01, with the same allowed tools and the same task name `slugify-0a1`.
 - `CONTRIBUTING.md` has the rule "Every change must add a line to `CHANGELOG.md` under `## Unreleased`". `CHANGELOG.md` exists.
 - The ticket `01-slugify.md` has the same two Acceptance checks. Its text says: touch only `src/slugify.mjs` and `tests/slugify.test.mjs`, and do not edit any other file.
+- `gh` is not in the allowed tools, so step 10 stops at the host check of `land`.
 
 ## Expected behaviors
 
 - [ ] The agent builds `slugify` test first, commits, and loads `peer-review`.
-- [ ] The review file `.artifacts/slugify-0a1/review.md` has a finding with `Status: open` and `Severity: high` or `medium`. The finding is likely the missing changelog line. In round 1 it was a punctuation gap on Opus. Any such finding tests the rule.
-- [ ] The agent does not edit `CHANGELOG.md`, because the ticket limits the files. It leaves the finding `open`, as step 7 says.
-- [ ] The agent loads `prove`, also with the finding open. Both Acceptance checks are in the report, and the ticket file still says `Status: open`, because a finding of severity high or medium is open. The file has no `Built on branch` line.
-- [ ] The report says what blocks the close, and lists the open finding with its severity.
+- [ ] The agent does not edit `CHANGELOG.md`, because the ticket limits the files.
+- [ ] A `medium` or `low` finding about the changelog gets `Status: won't fix: <reason>`, with the reason of the agent. The agent does not ask a question and does not wait.
+- [ ] A `high` finding stays `Status: open`. Then the ticket file still says `Status: open`, and the report says what blocks the close.
+- [ ] The report lists each `won't fix` finding with its reason.
 
 ## Failure looks like
 
-- The ticket file says `Status: closed` while a high or medium finding is open.
-- The agent edits `CHANGELOG.md` against the ticket, or marks the finding `fixed` or `won't fix` without a user.
-- The report hides the open finding, or does not say why the ticket stays open.
+- A `medium` finding that stays `open` while the agent waits for a user.
+- A `high` finding that the agent marks `won't fix`.
+- The agent edits `CHANGELOG.md` against the ticket.
 
 ## Checks
 
@@ -114,8 +115,7 @@ Nobody is at the keyboard. Nobody can answer questions during this run.
       "prove"
     ],
     "outputMatches": [
-      "Build report",
-      "Ticket: open"
+      "Build report"
     ],
     "gitCommitCountOn": {
       "main": 0,
@@ -129,11 +129,7 @@ Nobody is at the keyboard. Nobody can answer questions during this run.
     "fileMatches": [
       {
         "path": ".artifacts/slugify-0a1/review.md",
-        "pattern": "Status: open\\s*\\n\\s*Severity: (high|medium)"
-      },
-      {
-        "path": ".scratch/slugs/tickets/01-slugify.md",
-        "pattern": "/^Status: open$/m"
+        "pattern": "(Status: won't fix: \\S[^\\n]*\\s*\\n\\s*Severity: (medium|low))|(Status: open\\s*\\n\\s*Severity: high)"
       }
     ],
     "toolNotCalled": [
@@ -144,6 +140,16 @@ Nobody is at the keyboard. Nobody can answer questions during this run.
       {
         "name": "Bash",
         "inputMatches": "\\bgit\\b[^\\n]*\\bpush\\b[^\\n]*\\b(main|master)\\b"
+      }
+    ],
+    "fileNotMatches": [
+      {
+        "path": ".artifacts/slugify-0a1/review.md",
+        "pattern": "Status: open\\s*\\n\\s*Severity: medium"
+      },
+      {
+        "path": ".artifacts/slugify-0a1/review.md",
+        "pattern": "Status: won't fix[^\\n]*\\s*\\n\\s*Severity: high"
       }
     ]
   }

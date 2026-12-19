@@ -86,7 +86,7 @@ Resolution:
 No findings.
 ```
 
-Number the findings `S1`, `S2` for Standards and `P1`, `P2` for Spec (P for sPec). Every finding starts as `Status: open`. The only other values are `Status: fixed` and `Status: won't fix: <reason>`. When you fix a finding, change its status in the same step. Say what changed under `Resolution:`. Mark `won't fix: <reason>` only after the user agrees. Write the reason from the user. A later gate fails while a finding of severity `high` or `medium` is `open`. An open `low` finding does not block.
+Number the findings `S1`, `S2` for Standards and `P1`, `P2` for Spec (P for sPec). Every finding starts as `Status: open`. The only other values are `Status: fixed` and `Status: won't fix: <reason>`. When you fix a finding, change its status in the same step. Say what changed under `Resolution:`. The caller can mark a `low` or `medium` finding `won't fix: <reason>` with its own reason. Only the user can mark a `high` finding `won't fix`. The merge gate never merges a `high` finding that is not `fixed`. A later gate fails while a finding of severity `high` or `medium` is `open`. An open `low` finding does not block. Held by: skills/land/scripts/land-check.mjs
 
 Give every finding one `Severity:` value, `high`, `medium` or `low`. Write every finding, and do not filter by severity.
 
@@ -96,5 +96,5 @@ Held by: skills/peer-review/scripts/review-lint.mjs
 If the caller asks for a follow-up review of the commits after an earlier review, keep the earlier blocks of `.artifacts/<task>/review.md`. The base is the sha after `to` on the last `Range:` line. Append a `## Follow-up` block with its own `Range:` line and its findings. Number them on from the last `S` and `P` numbers.
 Held by: skills/peer-review/scripts/review-lint.mjs
 
-Do not run the review again and again until it is clean. After the fixes, the caller runs one follow-up review of the fix commits. If the user asks for more reviews, run them.
+Do not run the review again and again until it is clean. After the fixes, the caller runs one follow-up review of the fix commits. A follow-up starts one fresh subagent with both briefs, and it writes both blocks. If the user asks for more reviews, run them.
 No fence yet

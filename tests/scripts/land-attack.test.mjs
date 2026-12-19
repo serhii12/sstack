@@ -386,6 +386,13 @@ test("review: fixed, won't fix with a reason and open low do not block", { timeo
   assert.equal(v.exitCode, 0, JSON.stringify(v.failures));
   assert.deepEqual(v.review.openLow, ["S3"]);
 });
+test("review: a high finding with won't fix blocks the merge (exit 20), a medium one does not", { timeout: 120000 }, () => {
+  const high = gate(rv(reviewText(finding("S1", ["Status: won't fix: the agent thinks it is out of scope", "Severity: high"]))));
+  assert.equal(high.exitCode, 20, JSON.stringify(high.failures));
+  assert.deepEqual(high.review.blocking, ["S1"]);
+  const medium = gate(rv(reviewText(finding("S1", ["Status: won't fix: the agent thinks it is out of scope", "Severity: medium"]))));
+  assert.equal(medium.exitCode, 0, JSON.stringify(medium.failures));
+});
 test("review: a hostile line of 2 MB parses and ends", { timeout: 120000 }, () => {
   // No wall-clock assert: the time limit of the test is the limit. A regex that backtracks for ever fails it.
   const r = parseReview(`Range: ${"to ".repeat(700000)}\n`);

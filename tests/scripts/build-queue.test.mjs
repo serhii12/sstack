@@ -1,0 +1,243 @@
+import { test, after } from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseArgs, splitCommand } from "../../skills/build/scripts/build-queue.mjs";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const SCRIPT = join(HERE, "..", "..", "skills", "build", "scripts", "build-queue.mjs");
+const GIT_ENV = {
+  ...process.env,
+  GIT_CONFIG_GLOBAL: "/dev/null",
+  GIT_CONFIG_NOSYSTEM: "1",
+  GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.invalid",
+  GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.invalid",
+};
+
+const dirs = [];
+after(() => {
+  for (const d of dirs) rmSync(d, { recursive: true, force: true });
+});
+
+function sh(cwd, ...args) {
+  const r = spawnSync("git", args, { cwd, encoding: "utf8", env: GIT_ENV });
+  if (r.status !== 0) throw new Error(`git ${args.join(" ")} failed: ${r.stderr}`);
+  return r.stdout.trim();
+}
+
+const TICKET = (status, blocked = "none") => `# Ticket\n\nStatus: ${status}\nBlocked by: ${blocked}\n\n## Comments\n`;
+
+/** A clone of a bare origin, on main, with a local tracker and a fake agent. */
+function world(tracker = "local") {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), "build-queue-")));
+  dirs.push(base);
+  const origin = join(base, "origin.git");
+  sh(base, "init", "-q", "--bare", "-b", "main", origin);
+  const root = join(base, "repo");
+  sh(base, "clone", "-q", origin, root);
+  sh(root, "checkout", "-q", "-b", "main");
+  mkdirSync(join(root, "docs", "agents"), { recursive: true });
+  writeFileSync(join(root, "docs", "agents", "tracker.md"), `# Tracker\n\nTracker: ${tracker}\n`);
+  writeFileSync(join(root, ".gitignore"), ".scratch/\n");
+  sh(root, "add", "-A");
+  sh(root, "commit", "-q", "-m", "init");
+  sh(root, "push", "-q", "-u", "origin", "main");
+  sh(root, "remote", "set-head", "origin", "main");
+  const rec = join(base, "rec");
+  mkdirSync(rec);
+  const agent = join(base, "agent.mjs");
+  writeFileSync(agent, `import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+const key = process.argv[2].split("/").pop().replace(/\\W+/g, "_");
+writeFileSync(join(${JSON.stringify(rec)}, key + ".json"), JSON.stringify({ cwd: process.cwd(), argv: process.argv.slice(2) }));
+console.log("agent output");
+`);
+  return { base, root, rec, agent, queue: join(base, "q") };
+}
+
+function ticket(w, name, text, feature = "feat") {
+  const dir = join(w.root, ".scratch", feature, "tickets");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, name), text);
+  return join(dir, name);
+}
+
+function run(w, args = [], env = {}) {
+  const r = spawnSync(process.execPath, [SCRIPT, "--dir", w.queue, "--agent-cmd", `node ${w.agent} {prompt}`, ...args], { cwd: w.root, encoding: "utf8", env: { ...GIT_ENV, ...env } });
+  return { code: r.status, out: r.stdout, err: r.stderr };
+}
+
+const records = (w) => readdirSync(w.rec).map((f) => JSON.parse(readFileSync(join(w.rec, f), "utf8")));
+
+test("a ready local ticket starts in a detached worktree at the base ref, with an absolute ticket path", () => {
+  const w = world();
+  const t = ticket(w, "01-slugify.md", TICKET("open"));
+  const r = run(w);
+  assert.equal(r.code, 0, r.out + r.err);
+  const recs = records(w);
+  assert.equal(recs.length, 1);
+  const wt = join(w.queue, "slugify");
+  assert.equal(realpathSync(recs[0].cwd), realpathSync(wt));
+  assert.deepEqual(recs[0].argv, [`/build ${t}`]);
+  assert.equal(sh(wt, "rev-parse", "HEAD"), sh(w.root, "rev-parse", "origin/main"));
+  assert.equal(sh(wt, "branch", "--show-current"), "");
+  assert.match(readFileSync(join(w.queue, "slugify.log"), "utf8"), /agent output/);
+  assert.match(r.out, /started, exit 0, log /);
+});
+
+test("a closed ticket is skipped", () => {
+  const w = world();
+  ticket(w, "01-done.md", TICKET("closed"));
+  const r = run(w);
+  assert.equal(r.code, 0);
+  assert.equal(records(w).length, 0);
+  assert.match(r.out, /0 ready, 0 started/);
+});
+
+test("a ticket with an open blocker is skipped and the blocker starts", () => {
+  const w = world();
+  ticket(w, "01-first.md", TICKET("open"));
+  ticket(w, "02-second.md", TICKET("open", "01-first.md"));
+  const r = run(w);
+  assert.equal(r.code, 0);
+  assert.match(r.out, /skip .*02-second\.md: blocked: .*01-first\.md is still open/);
+  assert.equal(records(w).length, 1);
+  assert.ok(existsSync(join(w.queue, "first")));
+  assert.ok(!existsSync(join(w.queue, "second")));
+});
+
+test("a ticket that is already in work is skipped", () => {
+  const w = world();
+  ticket(w, "01-slugify.md", TICKET("open"));
+  sh(w.root, "branch", "agent/slugify-0a1");
+  const r = run(w);
+  assert.equal(r.code, 0);
+  assert.match(r.out, /skip .*01-slugify\.md: already in work/);
+  assert.equal(records(w).length, 0);
+});
+
+test("--max caps the tickets of one pass", () => {
+  const w = world();
+  ticket(w, "01-a.md", TICKET("open"));
+  ticket(w, "02-b.md", TICKET("open"));
+  const r = run(w, ["--max", "1"]);
+  assert.equal(r.code, 0);
+  assert.equal(records(w).length, 1);
+  assert.match(r.out, /--max 1 reached/);
+});
+
+test("--parallel limits the agents that run at the same time", () => {
+  const w = world();
+  for (const n of ["a", "b", "c"]) ticket(w, `0${n === "a" ? 1 : n === "b" ? 2 : 3}-${n}.md`, TICKET("open"));
+  const slow = join(w.base, "slow.mjs");
+  const lock = join(w.base, "lock");
+  mkdirSync(lock);
+  writeFileSync(slow, `import { mkdirSync, readdirSync, rmSync, appendFileSync } from "node:fs";
+import { join } from "node:path";
+const me = join(${JSON.stringify(lock)}, String(process.pid));
+mkdirSync(me);
+appendFileSync(join(${JSON.stringify(w.base)}, "peak.log"), readdirSync(${JSON.stringify(lock)}).length + "\\n");
+await new Promise((r) => setTimeout(r, 400));
+rmSync(me, { recursive: true });
+`);
+  const peak = (p) => {
+    rmSync(join(w.base, "peak.log"), { force: true });
+    const r = spawnSync(process.execPath, [SCRIPT, "--dir", join(w.base, `q${p}`), "--agent-cmd", `node ${slow} {prompt}`, "--parallel", String(p)], { cwd: w.root, encoding: "utf8", env: GIT_ENV });
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    return Math.max(...readFileSync(join(w.base, "peak.log"), "utf8").trim().split("\n").map(Number));
+  };
+  assert.equal(peak(1), 1);
+  // Start again with clean worktrees and branches: remove the first run.
+  for (const k of ["a", "b", "c"]) sh(w.root, "worktree", "remove", "--force", join(w.base, "q1", k));
+  assert.equal(peak(2), 2);
+});
+
+test("--dry-run prints the plan and changes nothing", () => {
+  const w = world();
+  ticket(w, "01-slugify.md", TICKET("open"));
+  const before = sh(w.root, "worktree", "list");
+  const r = run(w, ["--dry-run"]);
+  assert.equal(r.code, 0);
+  assert.match(r.out, /would start .*01-slugify\.md: worktree .*slugify at origin\/main/);
+  assert.equal(sh(w.root, "worktree", "list"), before);
+  assert.ok(!existsSync(w.queue));
+  assert.equal(records(w).length, 0);
+});
+
+test("--cleanup keeps a worktree with unmerged work and removes a merged one", () => {
+  const w = world();
+  ticket(w, "01-a.md", TICKET("open"));
+  ticket(w, "02-b.md", TICKET("open"));
+  assert.equal(run(w).code, 0);
+  const a = join(w.queue, "a");
+  const b = join(w.queue, "b");
+  sh(a, "switch", "-q", "-c", "agent/a-0a1");
+  writeFileSync(join(a, "work.txt"), "work\n");
+  sh(a, "add", "-A");
+  sh(a, "commit", "-q", "-m", "work");
+  sh(b, "switch", "-q", "-c", "agent/b-0a1");
+  const r = run(w, ["--cleanup", "--dry-run"]);
+  assert.match(r.out, /would remove .*\/b: /);
+  assert.equal(existsSync(b), true);
+  const c = run(w, ["--cleanup"]);
+  assert.equal(c.code, 0, c.out + c.err);
+  assert.match(c.out, /keep .*\/a: branch agent\/a-0a1 is not in origin\/main/);
+  assert.equal(existsSync(a), true);
+  assert.equal(existsSync(b), false);
+});
+
+test("a failing agent gives exit 1 and the log path", () => {
+  const w = world();
+  ticket(w, "01-slugify.md", TICKET("open"));
+  const r = spawnSync(process.execPath, [SCRIPT, "--dir", w.queue, "--agent-cmd", `node -e process.exit(7) {prompt}`], { cwd: w.root, encoding: "utf8", env: GIT_ENV });
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /exit 7, log .*slugify\.log/);
+});
+
+test("a tracker that is not local or GitHub stops with a message", () => {
+  const w = world("jira");
+  const r = run(w);
+  assert.equal(r.code, 3);
+  assert.match(r.out, /"jira" is not supported/);
+});
+
+test("GitHub tracker: lists issues by the mapped label and skips blocked ones", () => {
+  const w = world("github");
+  writeFileSync(join(w.root, "docs", "agents", "triage-labels.md"), "| Role | Label in this tracker | Meaning |\n| --- | --- | --- |\n| `ready-for-agent` | `agent-ready` | x |\n");
+  const bin = join(w.base, "bin");
+  mkdirSync(bin);
+  const gh = join(bin, "gh");
+  writeFileSync(gh, `#!/bin/sh
+echo "$@" >> "${w.base}/gh.log"
+case "$1" in
+  issue) echo '[{"number":4,"title":"a"},{"number":5,"title":"b"}]' ;;
+  api) case "$2" in *issues/5) echo 1 ;; *) echo 0 ;; esac ;;
+esac
+`);
+  chmodSync(gh, 0o755);
+  const r = run(w, [], { PATH: `${bin}:${process.env.PATH}` });
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.match(readFileSync(join(w.base, "gh.log"), "utf8"), /issue list --state open --label agent-ready/);
+  assert.match(r.out, /skip #5: blocked: 1 open blocker/);
+  assert.deepEqual(records(w).map((x) => x.argv), [["/build 4"]]);
+  assert.ok(existsSync(join(w.queue, "issue-4")));
+});
+
+test("usage errors exit 2", () => {
+  const w = world();
+  for (const args of [["--parallel", "0"], ["--agent", "vim"], ["--bogus"], ["--agent-cmd", "echo hi"]]) {
+    const r = spawnSync(process.execPath, [SCRIPT, ...args], { cwd: w.root, encoding: "utf8", env: GIT_ENV });
+    assert.equal(r.status, 2, args.join(" "));
+    assert.match(r.stderr, /Fix:/);
+  }
+});
+
+test("splitCommand and parseArgs", () => {
+  assert.deepEqual(splitCommand(`a 'b c' "d e" f{prompt}`), ["a", "b c", "d e", "f{prompt}"]);
+  assert.deepEqual(parseArgs([]).argv, ["claude", "-p", "{prompt}"]);
+  assert.deepEqual(parseArgs(["--agent", "codex"]).argv, ["codex", "exec", "{prompt}"]);
+  assert.throws(() => splitCommand("a 'b"));
+});

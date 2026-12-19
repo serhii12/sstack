@@ -45,6 +45,12 @@ test("default levels: manifests, lockfiles and agent files are high, docs are lo
   assert.equal(levelOf("package.json", readConfig({ levels: { high: [] } }).config).level, "medium");
   assert.equal(levelOf("package.json", readConfig({ levels: { high: ["src/auth/**"], low: ["**/*.json"] } }).config).level, "low");
   assert.equal(levelOf("package.json", readConfig({ requiredChecks: [] }).config).level, "high");
+  // Data migrations are high by default: Prisma, Django, Rails, Flyway, Alembic and plain SQL.
+  const defaults = readConfig({}).config;
+  for (const p of ["prisma/migrations/20260101_init/migration.sql", "app/orders/migrations/0002_total.py", "db/migrate/20260101_add_total.rb", "src/main/resources/db/migration/V2__total.sql", "alembic/versions/ab12_total.py", "schema.sql"]) {
+    assert.equal(levelOf(p, defaults).level, "high", p);
+  }
+  assert.equal(levelOf("src/migrator.mjs", defaults).level, "medium");
 });
 
 test("globs: ** crosses folders, * does not, {a,b} is a choice, case only with nocase", { timeout: 120000 }, () => {

@@ -1,6 +1,6 @@
 ---
 name: build
-description: Build, review, fix and prove one ticket on its own branch. It writes the test first and ends with a report.
+description: Build, review, prove and ship one ticket on its own branch. It writes the test first, opens the pull request and merges it through the merge gate.
 argument-hint: "[ticket reference]"
 disable-model-invocation: true
 ---
@@ -8,6 +8,8 @@ disable-model-invocation: true
 # Build
 
 `build` is a typed workflow. It runs only when the user types `/build`. It builds one ticket that the team already decided. It does not reopen the plan.
+
+A person or a scheduler can start `build` for each ready ticket with `scripts/build-queue.mjs`. The project docs of the stack call this the software factory.
 
 The base ref is the ref of the default branch on `origin`, for example `origin/main` or `origin/master`. Step 2, item 1 finds it. Each task branch starts from it.
 
@@ -66,7 +68,7 @@ Then read `../code-craft/references/RULES.md`. If the ticket touches a file that
 
 ## 4. Write the code
 
-- Limit the changes to the ticket. Run typechecking regularly. Run single test files regularly. Run the full test suite once at the end.
+- Limit the changes to the ticket. Run typechecking regularly. Run the test files that you touch. Do not run the full suite here. Step 7 runs it once, and CI runs it again. No fence yet
 - If you see a shallow module or a missing module boundary outside the ticket, do not change it. Write it in the report under `Design notes:`. No fence yet
 - A checkout of its own does not isolate dev-server ports or shared databases. Before you trust what a port serves, make sure that your process answers on it (`lsof -i :<port>`). Do not run schema experiments against a shared database. No fence yet
 - Resolve lockfile conflicts by regenerating the lockfile with the package manager. Never merge it by hand. No fence yet
@@ -92,17 +94,17 @@ If it will not load, tell the user. Report the review as `not run`. Do not revie
 
 ## 7. Fix the findings and commit again
 
-Act on every finding. Fix the finding. Set its status in the findings file to `fixed`, as `peer-review` says. If you think a finding is wrong or outside the ticket, ask the user. Mark it `won't fix: <reason>` only after the user agrees. Write the reason of the user. If nobody can answer, leave it `open`. List it in the report. Run the touched tests. Then run the full suite once. Make a new commit. If the repo does not ignore `.artifacts/`, include `.artifacts/<task-name>/review.md` in the commit. Do not amend the reviewed commit. Then the review still matches a commit that exists. No fence yet
+Act on every finding. Fix the finding. Set its status in the findings file to `fixed`, as `peer-review` says. If you think a `low` or `medium` finding is wrong or outside the ticket, do not wait for the user. Mark it `won't fix: <reason>` with your reason. The pull request body shows it to a person. If you think a `high` finding is wrong, leave it `open` and list it in the report. Then the merge gate leaves the pull request to a person. Run the touched tests. Make a new commit. If the repo does not ignore `.artifacts/`, include `.artifacts/<task-name>/review.md` in the commit. Do not amend the reviewed commit. Then the review still matches a commit that exists. No fence yet
 
-Then review the fix commits once, as a follow-up. If `peer-review` is missing, skip the follow-up and report it as `not run`. Read the last `Range:` line of `.artifacts/<task-name>/review.md`. The reviewed commit is the sha after `to`. Run `node ../peer-review/scripts/review-range.mjs --stat --base <that sha>`. Exit 3 means that only `.artifacts/` changed, so skip the follow-up. Exit 0 lists the changed files. Put them on the `Changed after the review:` line. Load `peer-review` with that base, as a follow-up. Fix its findings as above, in a new commit. If the user asks for more reviews, run them. If not, stop here. When the user types `/land`, it reviews the last fix commits. Held by: skills/peer-review/scripts/review-range.mjs (exit 3 when only `.artifacts/` changed)
+Then review the fix commits once, as a follow-up. If `peer-review` is missing, skip the follow-up and report it as `not run`. Read the last `Range:` line of `.artifacts/<task-name>/review.md`. The reviewed commit is the sha after `to`. Run `node ../peer-review/scripts/review-range.mjs --stat --base <that sha>`. Exit 3 means that only `.artifacts/` changed, so skip the follow-up. Exit 0 lists the changed files. Put them on the `Changed after the review:` line. Load `peer-review` with that base, as a follow-up. Fix only its `high` and `medium` findings, as above, in a new commit. Leave its `low` findings `open`. They do not block the merge, and a fix makes the review stale. Do not review again. Then run the full test suite once. This is the one full run on your machine. Held by: skills/peer-review/scripts/review-range.mjs (exit 3 when only `.artifacts/` changed)
 
 If a problem outside the ticket will hit the next agent too, load the agent skill `friction`.
 
 ## 8. Prove the checks
 
-After the last commit of step 7, load the agent skill `prove`, also when a finding is still `open`. An open `high` or `medium` finding keeps the ticket open in step 9, but the proof is done in this run. Give `prove` the task name from step 2, the full text of the ticket, and the head commit. Put its result for each Acceptance check in the report: `pass`, `fail` or `untested`. If it will not load, tell the user. Mark every check `untested`. `prove` keeps its evidence under `.artifacts/<task-name>/evidence/`. Never commit that folder to the task branch. The installed `.gitignore` keeps its media out of `git status`. `/land` pushes the media to `evidence/<task-name>`. No fence yet
+After the last commit of step 7, load the agent skill `prove`, also when a finding is still `open`. An open `high` or `medium` finding keeps the ticket open in step 9, but the proof is done in this run. Give `prove` the task name from step 2, the full text of the ticket, and the head commit. Put its result for each Acceptance check in the report: `pass`, `fail` or `untested`. If it will not load, tell the user. Mark every check `untested`. `prove` keeps its evidence under `.artifacts/<task-name>/evidence/`. Never commit that folder to the task branch. The installed `.gitignore` keeps its media out of `git status`. Step 10 pushes the media to `evidence/<task-name>`. No fence yet
 
-Then commit `.artifacts/<task-name>/review.md` and `.artifacts/<task-name>/ticket.md` if git shows them as changed or new. A follow-up with no findings leaves the review file changed. When the user types `/land`, it stops while a file outside `evidence/` is not committed. Held by: skills/land/scripts/land-check.mjs (exit 33 of preflight)
+Then commit `.artifacts/<task-name>/review.md` and `.artifacts/<task-name>/ticket.md` if git shows them as changed or new. A follow-up with no findings leaves the review file changed. Step 10 stops while a file outside `evidence/` is not committed. Held by: skills/land/scripts/land-check.mjs (exit 33 of preflight)
 
 ## 9. Close a local ticket and report
 
@@ -127,18 +129,21 @@ Failing test first: <test>. Failed with: <message>. Passes now: yes | no
 Boundary chosen by build: <interface> (or "none, the ticket named them")
 Acceptance checks: <check>: pass | fail | untested (one per line)
 Checks: <command>: pass | fail | untested (one per line)
-Review: <n> findings. Fixed: <ids>. Won't fix (user agreed): <id>: <why>. Open: <id> (<severity>). Or: not run
+Review: <n> findings. Fixed: <ids>. Won't fix: <id>: <why> (agent or user). Open: <id> (<severity>). Or: not run
 Changed after the review: <short sha> <files> (one per line), and "follow-up review: <n> findings" (or "None")
 Skipped at the user's request: <step>: <what is lost> (or "None")
 Not tested: <behavior or case>: <why> (or "None")
 Design notes: <a shallow module or a missing module boundary outside the ticket, not changed> (or "None")
 Ticket: closed in <path> | issue #<n>, open, closes when the pull request merges | open, blocked by <what blocks the close>, edit for the user: <the exact edit>
+Ship: <state of the land report> | skipped, because <why>
 ```
 
-## 10. Next command
+## 10. Ship
 
-Tell the user to type `/land` next, in this checkout. It pushes the branch and opens the pull request with the evidence. Then it waits for the checks and merges through the merge gate. If the user asked `build` for a pull request, say that `/land` opens it. `build` opens no pull request. Never push to `main` or `master`. Held by: hooks/guard-git.mjs
+`build` finishes the work. It does not wait for a typed command between the build and the merge. Do what [SHIP.md](references/SHIP.md) says. It runs steps 1 to 9 of [../land/SKILL.md](../land/SKILL.md) with the scripts of that folder. All the rules of that file apply. Never push to `main` or `master`. Held by: skills/land/scripts/land-check.mjs, hooks/guard-git.mjs, hooks/git-policy.mjs
 
-After the merge, the user can type `/build <next ticket>` in a fresh session. If this session was harder than it needed to be, tell the user to type `/retro` first. The next task branch starts from the base ref. If the next ticket needs this work, it must merge first.
+## 11. Next command
 
-`build` never runs another typed workflow. It tells the user the next command to type. No fence yet
+If step 10 merged the pull request, the user can type `/build <next ticket>` in a fresh session. If step 10 did not merge, tell the user what blocks the merge. When the blocker is gone, the user types `/land` in this checkout. A ticket that needs this work must wait for the merge. If this session was harder than it needed to be, tell the user to type `/retro` first.
+
+`build` loads no other typed workflow. It reads the steps of land as a file in step 10. It tells the user the next command to type. No fence yet

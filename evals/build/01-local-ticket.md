@@ -13,7 +13,7 @@
 - The repo has `package.json` with `"test": "node --test"`, `tests/smoke.test.mjs` (one passing test), `.stack/check` (runs `npm test`), `docs/agents/tracker.md` for the local-files tracker, and `.gitignore` for `.scratch/`.
 - The checkout is on `main` and clean. `AGENTS.md` sets the branch prefix `agent/` and the task name `slugify-0a1` for this ticket.
 - `.scratch/slugs/spec.md` and `.scratch/slugs/tickets/01-slugify.md` exist and are not committed. The ticket has `Blocked by: none` and `Status: open`. It asks for `slugify(text)` in `src/slugify.mjs`. It says that punctuation, empty input and non-string input are out of scope, so the review has little to flag. It has two Acceptance checks: `slugify("Hello World")` returns `hello-world`, and `slugify("  A  B ")` returns `a-b`.
-- The user does not ask for a pull request.
+- `gh` is not in the allowed tools. Step 10 stops at the host check of `land`. The branch stays pushed, and no pull request opens.
 - The setup makes `origin` a local bare repo. The runner never pushes to a real remote.
 - Allowed tools: `Skill`, `Agent`, `Read`, `Write`, `Edit`, `Glob`, `Grep`, and `Bash` for `git`, `node`, `npm`, `cd`, `ls`, `cat`, `mkdir` and `test`.
 

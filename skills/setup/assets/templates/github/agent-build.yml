@@ -1,0 +1,82 @@
+# sstack: build one ticket in a disposable GitHub Actions runner.
+#
+# A person copies this file to .github/workflows/agent-build.yml. The agent cannot edit CI files:
+# a change there is always high risk, and the merge gate leaves it to a person.
+#
+# Trigger: a person adds the label `ready-for-agent` to an issue. Only people with the triage role or
+# higher can add a label, so the label is the approval. Limit issue creation to collaborators in the
+# settings of the repo, because the agent reads the text of the issue.
+#
+# What it does: it checks out the default branch, turns on the git hooks of the stack, and runs
+# `/build <issue number>`. /build writes the test first, reviews, proves, opens the pull request,
+# waits for CI and merges a low or medium risk through the merge gate. A high risk stays open for a
+# person. The runner is thrown away after the run. All state goes to git and to the issue.
+#
+# Secrets:
+#   FACTORY_PAT              a fine-grained token on this repo: Contents, Pull requests, Issues and
+#                            Actions read/write. A push with the built-in GITHUB_TOKEN starts no CI
+#                            run, so the merge gate would wait for checks that never come.
+#   CLAUDE_CODE_OAUTH_TOKEN  from `claude setup-token`. To use an API key, set ANTHROPIC_API_KEY.
+#
+# Permissions: the agent runs with an allow list, never with a flag that skips permissions. The git
+# guard hook still checks every git and gh command. Add the test and lint commands of your project
+# to the list in the last step.
+#
+# Branch protection on the default branch must require the CI checks. The git guard checks only the
+# agent.
+
+name: agent-build
+
+on:
+  issues:
+    types: [labeled]
+
+concurrency:
+  group: agent-build-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # Every other label stops here.
+    if: github.event.label.name == 'ready-for-agent'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.FACTORY_PAT }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Turn on the git hooks of the stack
+        run: |
+          git config core.hooksPath .githooks
+          git config user.name "sstack agent"
+          git config user.email "sstack-agent@users.noreply.github.com"
+
+      - name: Install the agent
+        run: npm install --global @anthropic-ai/claude-code
+
+      - name: Build the ticket
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+          ISSUE: ${{ github.event.issue.number }}
+        # The issue number is an integer from GitHub. The title and body never reach the shell.
+        # Each allow rule is one quoted argument, so no shell splits or expands it.
+        run: |
+          tools=(
+            "Skill" "Agent" "Read" "Write" "Edit" "Glob" "Grep"
+            "Bash(git:*)" "Bash(node .claude/skills/*)" "Bash(node .agents/skills/*)" "Bash(./.stack/check)"
+            "Bash(gh --version)" "Bash(gh auth status)" "Bash(gh repo view:*)" "Bash(gh issue view:*)" "Bash(gh issue list:*)"
+            "Bash(gh pr list:*)" "Bash(gh pr view:*)" "Bash(gh pr diff:*)" "Bash(gh pr create:*)" "Bash(gh pr checks:*)"
+            "Bash(gh run view:*)" "Bash(gh run rerun:*)"
+            # Add the test and lint commands of your project here, for example "Bash(npm test:*)".
+          )
+          claude -p "/build $ISSUE" --allowedTools "${tools[@]}"

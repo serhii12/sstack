@@ -255,3 +255,22 @@ test("fake gh: pr edit --body-file replaces the body of the pull request", { tim
     t.rm();
   }
 });
+
+test("fake gh: a flaky check passes after gh run rerun on the same head, with no fix round, and merges", { timeout: 90000 }, () => {
+  const t = setup({ checks: [{ name: "test", app: "github-actions", conclusion: "failure", flaky: true, summary: "ETIMEDOUT registry.npmjs.org" }] }, { srcChange: true });
+  try {
+    t.sh("gh", ["pr", "create", "--base", "main", "--head", "agent/t", "--title", "Fix", "--body", "b"]);
+    const wait = ["--pr", "7", "--interval", "5", "--max-wait", "20"];
+    assert.equal(node(t, "land-wait.mjs", wait).status, 10);
+    const rerun = t.sh("gh", ["run", "rerun", "9000", "--failed"]);
+    assert.equal(rerun.status, 0, rerun.stderr);
+    assert.match(readFileSync(join(t.fake, "rerun-calls.log"), "utf8"), /^run rerun 9000 --failed$/m);
+    const again = node(t, "land-wait.mjs", [...wait, "--ack", "all"]);
+    assert.equal(again.status, 0, again.stdout + again.stderr);
+    const check = node(t, "land-check.mjs", ["--pr", "7", "--review", ".artifacts/t/review.md", "--merge"]);
+    assert.equal(check.status, 0, check.stdout + check.stderr);
+    assert.match(check.stdout, /MERGED #7/);
+  } finally {
+    t.rm();
+  }
+});
