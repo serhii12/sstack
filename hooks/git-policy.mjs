@@ -67,6 +67,8 @@
 //   - The installer of the stack is for a person only, because it writes the guard and the git hook. A run of
 //     `skills/setup/scripts/init.mjs` is blocked by each path form (`.agents/skills`, `.claude/skills`, an absolute path,
 //     or a `cd` into the folder), and so is a run of the `sstack` package through npx, bunx, npm exec, pnpm dlx or yarn dlx.
+//     One run is read only and stays allowed: `doctor` as the word right after the file or the package
+//     (`node .agents/skills/setup/scripts/init.mjs doctor`, `npx github:owner/sstack doctor`). `doctor` writes nothing.
 //     Not seen: a `cd` to a variable before `node init.mjs`, a copy of init.mjs under another name, and `npx skills add`.
 //     The other skill scripts stay allowed (`node .agents/skills/<name>/scripts/<x>.mjs`).
 //   - People and scripts outside Claude Code and Codex. Branch protection on the host is the real fence.
@@ -1509,9 +1511,13 @@ const runsInstaller = (program, args, state) => {
   };
 
   // The installer file run as a program, or given to a program that runs scripts.
-  if (program.includes("/") && named(program)) return true;
+  // The one read-only subcommand, `doctor`, is the word right after the file. Any other word, or none, is a run.
+  if (program.includes("/") && named(program)) return args[0] !== "doctor";
   const kind = family(programName(program));
-  if (SCRIPT_RUNNERS.has(kind) && args.some(named)) return true;
+  if (SCRIPT_RUNNERS.has(kind)) {
+    const at = args.findIndex(named);
+    if (at >= 0) return args[at].startsWith("-") || args[at + 1] !== "doctor";
+  }
 
   // A package runner that fetches and runs the sstack bin.
   if (!PACKAGE_RUNNERS.has(kind)) return false;
@@ -1523,10 +1529,12 @@ const runsInstaller = (program, args, state) => {
     at += 1;
   }
   const specs = [];
+  let last = -1;
   for (; at < args.length; at += 1) {
     const arg = args[at] ?? "";
     if (arg === "--") {
       specs.push(args[at + 1] ?? "");
+      last = at + 1;
       break;
     }
     if (/^--package=/u.test(arg)) specs.push(arg.slice("--package=".length));
@@ -1534,10 +1542,13 @@ const runsInstaller = (program, args, state) => {
     else if (PACKAGE_VALUE_OPTS.has(arg)) at += 1;
     else if (!arg.startsWith("-")) {
       specs.push(arg);
+      last = at;
       break;
     }
   }
-  return specs.some((spec) => packageName(spec) === "sstack");
+  if (!specs.some((spec) => packageName(spec) === "sstack")) return false;
+  // `npx github:owner/sstack doctor`: the command word is the sstack package itself, and the next word is doctor.
+  return !(last >= 0 && packageName(args[last] ?? "") === "sstack" && (args[last + 1] === "--" ? args[last + 2] : args[last + 1]) === "doctor");
 };
 
 const checkSegment = (segment, state, depth) => {
