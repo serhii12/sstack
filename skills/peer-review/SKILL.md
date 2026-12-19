@@ -21,7 +21,7 @@ The name is `peer-review` because Claude Code already includes the commands `/re
 
 Run `node scripts/review-range.mjs --stat` from the project root. If the user or the caller named a base, add `--base <ref>` to the command. The script covers commits since the base, staged and unstaged changes, and new files. It lists lockfiles but leaves their diff out. `--include-lockfiles` shows it. Read the header to see what the script included.
 
-- Exit 0: continue.
+- Exit 0: check `git branch --show-current`. On `main` or `master`, stop before you start reviewers. Report the branch. Otherwise continue. No fence yet
 - Exit 3: there is nothing to review. Tell the user, and stop. Do not start reviewers. Do not write a review file.
 - Exit 2: show the user the message and ask for a base ref or a repo path.
 
@@ -34,15 +34,15 @@ No fence yet
 ## 2. Find the sources
 
 - For Standards, read `AGENTS.md`, `CLAUDE.md`, CONTRIBUTING.md, CODING_STANDARDS.md, `GLOSSARY.md`, accepted decision records and any other file that says how to write code. If no file documents a standard, the Standards reviewer uses the baseline in [SMELLS.md](references/SMELLS.md). A documented repo rule always overrides the baseline. Also load the agent skill `code-craft`. Give the Standards reviewer `../code-craft/references/RULES.md`. If the diff has a file that ends in `.ts`, `.tsx`, `.mts` or `.cts`, also give it `../code-craft/references/TYPESCRIPT.md`. If `code-craft` is missing, write `none` on the `Code rules:` line of the brief.
-- For Spec, use the spec or ticket that the user named. If the user named none, look in the folder that `node scripts/artifacts-dir.mjs <task>` prints. Then look for an issue number in the commit messages. Then look for a file under `docs/`, `specs/` or `.scratch/` that matches the branch. If you find nothing, ask. If the user says there is no spec, skip the Spec reviewer and record "no spec available". Do not write requirements from the code.
+- For Spec, use the spec or ticket that the user named. If the user named none, look in the folder that `node scripts/artifacts-dir.mjs <task>` prints. Then look for an issue number in the commit messages. Then look for a file under `docs/`, `specs/` or `.scratch/` that matches the branch. If you find nothing, record "no spec available". Skip the Spec reviewer. Continue with Standards alone. Never infer requirements from the code. No fence yet
 - For agreed test boundaries, take them from the spec or ticket. If none are written, say "none agreed".
 
-Use the task name that the caller or the user gave. If nobody gave a name, use the branch name after its last `/`. Examples: `user-auth-0816a` from `agent/user-auth-0816a`, and `worktree-user-auth` from `worktree-user-auth`. `build` and `land` use the same name. If the branch is `main` or `master`, ask.
+Use the task name that the caller or the user gave. If nobody gave a name, use the branch name after its last `/`. Examples: `user-auth-0816a` from `agent/user-auth-0816a`, and `worktree-user-auth` from `worktree-user-auth`. `build` and `land` use the same name.
 No fence yet
 
 ## 3. Run the two reviewers
 
-In one step, start two subagents with fresh context, in the foreground. Then they run in parallel. Use the briefs in [BRIEFS.md](references/BRIEFS.md). Pass the review-range command (with its `--base`), the source files and the text of the spec. Do not pass your own summary of the change or your reason for the change.
+With both sources available, start two subagents with fresh context in the foreground. Then they run in parallel. Use the briefs in [BRIEFS.md](references/BRIEFS.md). Pass the review-range command (with its `--base`), the source files and the text of the spec. Do not pass your own summary of the change or your reason for the change.
 
 Every brief gives the reviewer four orders. The reviewer reads only. It never loads a skill. It never starts another review. It never starts a subagent. This guard matters. A user of the source skill reported reviewers that started more reviews, up to more than 50 agents.
 No fence yet
@@ -52,7 +52,7 @@ No fence yet
 
 ### When subagents are not available
 
-If subagents are not available, tell the user at once. Run the two reviews one after the other in this same context, with the same briefs. Run Standards first, then Spec. Write down the Standards findings before you read the spec. Mark the result `Mode: same context (weaker)`. In this mode you carry the reasoning of the author and cannot review without it. Suggest that the user runs `/peer-review` again from a fresh session.
+If subagents are not available, use the same briefs in this context. Run Standards first. With a spec, run Spec next. Write down the Standards findings before you read the spec. Mark the result `Mode: same context (weaker)`. In this mode you carry the reasoning of the author and cannot review without it. Report this limit. Continue to step 4.
 No fence yet
 
 ## 4. Compare, then report
@@ -60,12 +60,12 @@ No fence yet
 Compare the citation of each finding with the diff and the spec. A summary from a reviewer is a lead, not proof. If a citation does not match, keep the finding. Add `citation not verified` to it, and tell the user.
 No fence yet
 
-Show the user two blocks, `## Standards` and `## Spec`. Use the text that the reviewers wrote, or a lightly cleaned copy. End with one line per axis. Each line gives the number of findings and the worst finding in that axis. Do not pick a single worst finding across both axes. A change can pass one axis and fail the other. A blended verdict lets the passing axis hide the failing axis.
+Show the user two blocks, `## Standards` and `## Spec`. Use the text that the reviewers wrote, or a lightly cleaned copy. For a missing spec, write `no spec available` in the Spec block instead of a verdict. End each completed axis with one line. Each line gives the number of findings and the worst finding in that axis. Do not pick a single worst finding across both axes. A change can pass one axis and fail the other. A blended verdict lets the passing axis hide the failing axis.
 No fence yet
 
 ## 5. Write the findings file
 
-Write the review file in the task folder. If there are no findings, keep the file. Then the gate can see that a review happened. Use this exact shape:
+Write the review file in the task folder. If you skipped Spec, write `Spec: no spec available` in the header. Keep `No findings.` under `## Spec` for the file check. If there are no findings, keep the file. Then the gate can see that a review happened. Use this exact shape:
 
 ```
 # Review: <task>

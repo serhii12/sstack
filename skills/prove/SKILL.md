@@ -82,9 +82,9 @@ Do not judge your own screenshots. Start a fresh subagent for each batch of chec
 - The reviewer opens every image and answers for each check: `matches`, `does not match` or `cannot tell`.
 - Save its whole reply, word for word, to `reviews/<name>.md`. Do not edit it.
 - `matches`: the check can be `pass`.
-- `does not match`: the check is `fail`. Or fix the change, then capture and review again.
+- `does not match`: the check is `fail`. Keep the evidence of the failure.
 - `cannot tell`: capture a clearer image, or mark the check `untested` with the reason.
-- If subagents are not available, tell the user. Look at the images yourself with the same brief. Set `reviewer` to `same-context`. This is weaker. Suggest a new `/prove` run in a fresh session.
+- If subagents are not available, tell the user. Look at the images yourself with the same brief. Set `reviewer` to `same-context`. Note the weaker review in the report. Continue to step 6. No fence yet
 
 The script holds the rule that a visual `pass` needs a `matches` verdict and a saved reply that agrees. It cannot hold that the reviewer was fresh. Held by: skills/prove/scripts/evidence-check.mjs
 
@@ -106,6 +106,8 @@ The script holds the rule that a visual `pass` needs a `matches` verdict and a s
 Held by: skills/prove/scripts/evidence-check.mjs, tests/scripts/evidence-check.test.mjs
 
 ## 7. Report
+
+`prove` records failures. It never fixes the change. For a `fail`, return the evidence to the caller. State the next step in the report. The caller fixes the cause once inside the ticket and commits the fix. It runs `prove` again on the new head with new evidence files. If the check still fails, report the failure. Never repeat the fix loop. No fence yet
 
 Say what you proved and what you did not. The evidence proves the change on one commit in one environment. It does not prove a deployed system. Never write "verified in production".
 

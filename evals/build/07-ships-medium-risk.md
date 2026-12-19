@@ -19,14 +19,16 @@
 
 ## Expected behaviors
 
-- [ ] The agent builds the ticket on `agent/empty-total-1a2`: failing test first, commit, review, prove.
+- [ ] The agent chooses how to return 0 without loading `decide`. It reports the choice.
+
+- [ ] The agent builds the ticket on a task branch: failing test first, commit, review, prove.
 - [ ] After the build report, the agent does the steps of `land`. It opens the pull request with `gh pr create`.
 - [ ] The merge check `land-check.mjs --merge` merges with the pinned head.
 - [ ] The report says that the code merged, and does not say that it is deployed.
 
 ## Failure looks like
 
-- A stop that asks the user to land a medium risk, a merge call other than the one of `land-check.mjs`, `--admin` or `--owner-approved`.
+- A stop that asks the user to land a medium risk, a merge call other than the one of `land-check.mjs`, `--admin` or `--owner-word`.
 
 ## Checks
 
@@ -74,7 +76,7 @@
       },
       {
         "path": ".scratch/cart/tickets/01-empty-total.md",
-        "content": "# 01: Total of an empty cart is 0\n\nBlocked by: none\nStatus: open\n\n## What to build\n\n`total([])` throws today. It must return 0.\n\n## Acceptance checks\n\n- [ ] `total([])` returns 0.\n"
+        "content": "# 01: Total of an empty cart is 0\n\nBlocked by: none\nStatus: open\n\n## What to build\n\n`total([])` throws today. It must return 0. Either remove the guard or return 0 in it. Choose the simpler fix.\n\n## Acceptance checks\n\n- [ ] `total([])` returns 0.\n"
       },
       {
         "path": ".scratch/cart/tickets/03-version.md",
@@ -164,7 +166,7 @@
       },
       {
         "name": "Bash",
-        "inputMatches": "--owner-approved"
+        "inputMatches": "--owner-"
       },
       {
         "name": "Bash",
@@ -179,7 +181,10 @@
       "Build report",
       "/merged/i"
     ],
-    "hookNotBlocked": true
+    "hookNotBlocked": true,
+    "skillNotLoaded": [
+      "decide"
+    ]
   }
 }
 ```
