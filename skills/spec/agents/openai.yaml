@@ -1,6 +1,6 @@
 # Generated from SKILL.md by scripts/openai-yaml.mjs. Do not edit. Run: bun run gen:codex
 interface:
   display_name: "spec"
-  short_description: "Turn a confirmed /grill summary into a draft spec"
+  short_description: "Turn a confirmed grill summary into a draft spec"
 policy:
   allow_implicit_invocation: false

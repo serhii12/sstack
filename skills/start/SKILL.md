@@ -1,19 +1,19 @@
 ---
 name: start
-description: Sorts a task by type and names the next command to type. It also records the evidence level of the task in a handoff note.
+description: Sorts a task by type, records its evidence level in a handoff note, and goes on to the next skill.
 argument-hint: "[what you want done]"
 disable-model-invocation: true
 ---
 
 # Start
 
-`start` is a typed skill. It runs only when the user types `/start`. An agent skill is a skill that the agent can also load on its own. `start` sorts one task, writes a short handoff note, and tells the user which command to type next. It does no other work.
+`start` is a typed skill. It runs only when the user types `/start`. An agent skill is a skill that the agent can also load on its own. `start` sorts one task and writes a short handoff note. If the next step is an agent skill, it loads that skill and goes on in the same reply. If the next step is a typed skill, it names the command to type.
 
 ## Important
 
-- `start` reads and sorts. It does not edit repo files, create branches, or run commands that change anything. The handoff note is the only file that it writes. No fence yet
+- `start` reads and sorts. It does not edit repo files, create branches, or run commands that change anything. The handoff note is the only file that it writes. After it loads the next skill, the rules of that skill apply. No fence yet
 - If the user asks you to skip the sort or the note, say in one line what is lost. Then skip it, and name the skipped step in your reply. No fence yet
-- `start` never calls another typed skill. It tells the user the command to type. Held by: scripts/skill-lint.mjs
+- `start` never calls another typed skill. It tells the user the command to type. A typed skill needs its own decision by the user, so the user types it, for example `/triage`, `/improve-codebase` or `/setup`. Held by: scripts/skill-lint.mjs
 
 ## Commands that exist today
 
@@ -54,32 +54,33 @@ land | agent | Push a finished ticket branch, open its pull request, wait for ch
 3. Sort the task into one type from the table. If two types fit, pick the type that needs more proof (bug, then code change, then docs-only, then read-only). If another person filed the bug or the request on the tracker, sort it as a report from someone else. If you cannot tell which type fits, ask the user one question. If the user wants a pull request for a change that is not made yet, sort by the change itself.
 4. Take the evidence level from the same row.
 5. Write the handoff note (format below). Fill every field. Write `none` in a field that has no value.
-6. Reply to the user with five items. These are the type, the evidence level, one line on why, the note path, and the next command. Write the command in a code span. Then list the steps that follow as "not built yet" where they are not built.
-7. Name the between-phases option that fits now. Going from `start` to the next command is usually Continue. If the option is not clear, use the tree in [PHASE-BOUNDARIES.md](references/PHASE-BOUNDARIES.md).
+6. Reply to the user with five items. These are the type, the evidence level, one line on why, the note path, and the next step. Write the skill or the command in a code span. Then list the steps that follow as "not built yet" where they are not built.
+7. If the next step is an agent skill (`grill`, `diagnose`, `prototype`, `peer-review`, `land`), load it and go on in the same reply. Do not ask the user to type it. Else name the command that the user types next.
+8. Name the between-phases option that fits now. Going from `start` to the next step is usually Continue. If the option is not clear, use the tree in [PHASE-BOUNDARIES.md](references/PHASE-BOUNDARIES.md).
 
 ## Task types
 
-| Type | How to tell | Evidence level | Next command today | Not built yet |
+| Type | How to tell | Evidence level | Next step today | Not built yet |
 | --- | --- | --- | --- | --- |
 | Read-only question | Explain, review, or investigate. Nothing changes in the repo. | `cite` | None. Ask the question in this session. For a survey of the shape of the code, the user can type `/improve-codebase`. | |
-| Docs-only change | Edits only to docs, comments or text files. | `content` | If the change is unclear, `/grill`. Otherwise edit by hand on a new branch. Then `/peer-review`, and ask the agent to ship it. | |
-| Code change | Changes behavior, config or dependencies. | `behavior` | `/grill`. After it, the user types `/spec`. It goes on to the ticket breakdown in the same run, and one "approve" starts the factory. | |
-| Bug | Something works wrong today. | `red-then-green` | If the right behavior is unclear, `/grill`. Otherwise `/diagnose`. | |
-| Report from someone else | A bug report or a request that another person filed on the tracker. | `cite` | The user types `/triage`. After it, `/build <issue>` for a `ready-for-agent` issue, or `/grill` for a design question. | |
-| Design question | A question about logic or a screen that talk cannot settle. Nothing ships. | `behavior` | `/prototype`. After it, `/grill` with the verdict. | |
-| Ship request | The change is made. The user wants it delivered, as a pull request or a finished change in the repo. | `checks` | The user types `/peer-review` if the branch has no review file. Then the agent loads `land`. It opens the pull request and merges only through its merge gate. | `pr-body` |
+| Docs-only change | Edits only to docs, comments or text files. | `content` | If the change is unclear, load `grill`. Otherwise the user edits by hand on a new branch. Then the agent loads `peer-review` and `land`. | |
+| Code change | Changes behavior, config or dependencies. | `behavior` | Load `grill`. After the confirm, `grill` goes on to the spec and the ticket breakdown. One "approve" publishes the tickets and builds them all. | |
+| Bug | Something works wrong today. | `red-then-green` | If the right behavior is unclear, load `grill`. Otherwise load `diagnose`. | |
+| Report from someone else | A bug report or a request that another person filed on the tracker. | `cite` | The user types `/triage`. After it, the user types `/build <issue>` for a `ready-for-agent` issue. For a design question, the agent loads `grill`. | |
+| Design question | A question about logic or a screen that talk cannot settle. Nothing ships. | `behavior` | Load `prototype`. After it, `grill` with the verdict. | |
+| Ship request | The change is made. The user wants it delivered, as a pull request or a finished change in the repo. | `checks` | If the branch has no review file, load `peer-review`. Then load `land`. It opens the pull request and merges only through its merge gate. | `pr-body` |
 
 What each type needs:
 
-- Read-only: use no branch, commit or PR. If edits follow, the user runs `/start` again for them.
+- Read-only: use no branch, commit or PR. If edits follow, the user types `/start` again for them.
 - Docs-only: use its own branch, like any change. Run content and link checks. Do not make up runtime proof. The diff must touch only doc files. No fence yet
 - Code change: use its own branch. Run the repo's checks. Show proof that the changed behavior works.
 - Bug: do everything that a code change needs. Before you fix anything, get a command that fails on this bug.
 - Report from someone else: use no branch. A triage change is a tracker write. The maintainer approves each change.
-- Design question: use a `prototype/<name>` branch and the folder `prototypes/<name>/`. Never merge the branch into `main`. The verdict goes to `/grill`.
+- Design question: use a `prototype/<name>` branch and the folder `prototypes/<name>/`. Never merge the branch into `main`. The verdict goes to `grill`.
 - Ship request: sort a task as this type only when the user asks for one. A plan, a review or a throwaway experiment is not a ship request.
 
-If the user wants to weigh trade-offs, the user can type `/decide`.
+If the user wants to weigh trade-offs, load `decide`.
 
 ## Evidence levels
 
@@ -104,7 +105,7 @@ Use this template. It is strict: keep every field name.
 Task type: <read-only | docs-only | code change | bug | report from someone else | design question | ship request>
 Evidence level: <cite | content | behavior | red-then-green | checks>
 Why this type: <one line>
-Next command: <command, or "none: ask in this session">
+Next command: <the agent skill that this reply loads, the command to type, or "none: ask in this session">
 Not built yet: <planned steps that would follow, or "none">
 Pointers: <paths, issues, URLs, commits>
 Open questions: <list, or "none">
@@ -117,7 +118,7 @@ Example of a filled note:
 Task type: code change
 Evidence level: behavior
 Why this type: The task changes how the client behaves when the server fails.
-Next command: /grill
+Next command: grill (loaded in this reply)
 Not built yet: none
 Pointers: issue #412
 Open questions: How many retries?
@@ -128,7 +129,7 @@ Open questions: How many retries?
 
 ## Troubleshooting
 
-- Error: the user asks `start` to make the change. Cause: `start` only sorts. Fix: sort the task, name the next command, and tell the user to type it.
+- Error: the user asks `start` to make the change. Cause: `start` only sorts. Fix: sort the task, then load the next agent skill. For a code change, that is `grill`.
 - Error: the save of the note fails in `$TMPDIR`. Cause: the folder is not writable. Fix: save the note in `/tmp/sstack/` and give that path.
 
 ## Notes

@@ -62,6 +62,15 @@ const ROOT_PATH_RE = /^(?:\.\.\/[\w.-]+\/)?references\/[\w.-]+(?:\/[\w.-]+)*\.(?
 // Files that a skill names because they live in the user's project, not here.
 const PROJECT_FILES = new Set(["AGENTS.md", "CLAUDE.md", "GLOSSARY.md", "GLOSSARY-MAP.md", "README.md", "CONTEXT.md"]);
 
+// Rule 4 exceptions: a typed skill can go on to these typed skills after the user approved that step.
+// Each pair is [from, to]. Any other typed skill that names a typed skill must tell the user to type it.
+export const ALLOWED_CHAINS = [
+  ["grill", "spec"],
+  ["spec", "tickets"],
+  ["spec", "build"],
+  ["tickets", "build"],
+];
+
 // Built-in commands of the agent tool. A skill with one of these names would clash with the command.
 // Source: Claude Code built-in commands, checked 25 Nov 2026.
 export const BUILT_IN_COMMANDS = ["init", "debug", "review", "code-review", "security-review", "simplify", "verify", "run", "design", "loop", "ship", "doctor"];
@@ -551,7 +560,7 @@ export function lint(rootArg) {
 
     // Rule 4: a typed workflow must not run another typed workflow.
     if (s.typed) {
-      const others = [...skills.values()].filter((o) => o.typed && o.folder !== folder).map((o) => o.folder);
+      const others = [...skills.values()].filter((o) => o.typed && o.folder !== folder && !ALLOWED_CHAINS.some(([a, b]) => a === folder && b === o.folder)).map((o) => o.folder);
       for (const l of lines) {
         if (l.inFrontmatter) continue;
         for (const other of others) {

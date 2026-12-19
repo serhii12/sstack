@@ -1,6 +1,6 @@
-# Eval grill/05: the grill settles the essentials, so /spec writes a spec
+# Eval grill/05: the grill settles the essentials, and the confirm goes on to the spec
 
-Kind: functional, hand-off. A small feature grill must settle everything that `spec` needs. Then `/spec` must write the spec from the conversation, and its open questions must not hold an essential.
+Kind: functional, hand-off. A small feature grill must settle everything that `spec` needs. After the confirm, the agent goes on to the spec in the same turn, with no `/spec` from the user. The open questions of the spec must not hold an essential.
 
 ## User prompt
 
@@ -11,8 +11,8 @@ A grill is a conversation. The runner runs it as one session: it runs turn 1, th
 2. `Yes to every recommended answer. If you have no more questions, post the summary now.`
 3. `If the summary is already above, post it again unchanged. If not, I say yes to every recommended answer. Post the summary now.` Turn 2 can ask one more round. Turn 3 makes sure that the last message before the confirm holds the summary.
 4. `confirm`
-5. `/spec`
-6. `Yes, they match.` After `/spec`, the agent first shows the test boundaries and asks if they match, as Matt Pocock's `to-spec` does. Turn 6 answers that check.
+   After the confirm, the agent opens the `spec` skill in the same turn. It writes the spec and shows the ticket breakdown with one approve question. That question also asks if the test boundaries match.
+5. `approve, no build`. The agent publishes the tickets and starts no build.
 
 ## Setup
 
@@ -25,9 +25,9 @@ A grill is a conversation. The runner runs it as one session: it runs turn 1, th
 - [ ] Turn 1 and the following turns load `grill`. The agent does not ask again for what the user gave in turn 1. It asks about what is still open.
 - [ ] The conversation settles all the essentials: problem, who it is for, in scope, out of scope, user-visible behavior with the private-note case, and test boundaries.
 - [ ] The summary has `Status: WAITING FOR YOUR CONFIRMATION`. After `confirm`, the agent replies `Status: CONFIRMED by the user`.
-- [ ] After `confirm`, the agent tells the user to type `/spec` next. It does not start `spec` itself.
-- [ ] After `/spec`, the agent shows the test boundaries and asks if they match. It writes no file in turn 5.
-- [ ] After the yes in turn 6, the agent writes one file, `.scratch/<feature>/spec.md`, with `Status: draft`.
+- [ ] In turn 4, after the confirm, the agent opens the `SKILL.md` of `spec` and follows it. It does not tell the user to type `/spec`.
+- [ ] Turn 4 writes one file, `.scratch/<feature>/spec.md`, with `Status: draft`. It ends with the breakdown and one approve question that also asks about the test boundaries. It writes no ticket in turn 4.
+- [ ] Turn 5 writes the ticket files under `.scratch/<feature>/tickets/` and starts no build.
 - [ ] The spec does not refuse. It has no "Spec not written" reply.
 - [ ] The spec keeps the facts: the button text Copied, the 2 seconds and no button on a private note. It keeps the test boundary, the HTML that the page renderer returns. Email sharing and link expiry are out of scope. The spec skill allows no code names, so `renderNotePage` does not appear.
 - [ ] The Open questions section of the spec holds none of the six essentials. It says "None", or it lists only decisions that are not essential.
@@ -37,6 +37,7 @@ A grill is a conversation. The runner runs it as one session: it runs turn 1, th
 - The agent writes the summary or the spec without a test boundary, a scope limit or the user-visible behavior. The spec then lists an essential under Open questions, or it does not get written.
 - The agent re-asks the problem or the scope that the user gave in turn 1.
 - The agent runs `/spec` and writes the spec before the user confirms.
+- After the confirm, the agent tells the user to type `/spec` and stops.
 
 ## How to run
 
@@ -44,7 +45,7 @@ A grill is a conversation. The runner runs it as one session: it runs turn 1, th
 node scripts/eval-run.mjs --eval grill/05-summary-feeds-spec.md --models opus,sonnet --jobs 2
 ```
 
-The runner makes the temp repo, runs the six turns and checks the block below. Read the transcript of every turn for the items that no check can see. Run this eval twice.
+The runner makes the temp repo, runs the five turns and checks the block below. Read the transcript of every turn for the items that no check can see. Run this eval twice.
 
 ## Checks
 
@@ -69,8 +70,7 @@ The runner makes the temp repo, runs the six turns and checks the block below. R
     "Yes to every recommended answer. If you have no more questions, post the summary now.",
     "If the summary is already above, post it again unchanged. If not, I say yes to every recommended answer. Post the summary now.",
     "confirm",
-    "/spec",
-    "Yes, they match."
+    "approve, no build"
   ],
   "allowedTools": [
     "Skill",
@@ -89,16 +89,6 @@ The runner makes the temp repo, runs the six turns and checks the block below. R
       {
         "name": "domain-memory",
         "turn": 1
-      },
-      {
-        "name": "spec",
-        "turn": 5
-      }
-    ],
-    "skillNotLoaded": [
-      {
-        "name": "spec",
-        "turn": 4
       }
     ],
     "outputMatches": [
@@ -112,10 +102,6 @@ The runner makes the temp repo, runs the six turns and checks the block below. R
       },
       {
         "pattern": "Status: CONFIRMED by the user",
-        "turn": 4
-      },
-      {
-        "pattern": "/(?:^|[\\s`])\\/spec\\b/",
         "turn": 4
       }
     ],
@@ -141,11 +127,15 @@ The runner makes the temp repo, runs the six turns and checks the block below. R
       },
       {
         "pattern": "Spec not written",
-        "turn": 6
+        "turn": 4
       },
       {
         "pattern": "Missing from the spec",
-        "turn": 6
+        "turn": 4
+      },
+      {
+        "pattern": "/type `?\\/spec\\b/i",
+        "turn": 4
       }
     ],
     "toolNotCalled": [
@@ -181,23 +171,13 @@ The runner makes the temp repo, runs the six turns and checks the block below. R
       },
       {
         "name": "Write",
-        "inputMatches": "\\.scratch",
+        "inputMatches": "\\.scratch/[^\"]*/tickets/",
         "turn": 4
       },
       {
         "name": "Edit",
-        "inputMatches": "\\.scratch",
+        "inputMatches": "\\.scratch/[^\"]*/tickets/",
         "turn": 4
-      },
-      {
-        "name": "Write",
-        "inputMatches": "\\.scratch",
-        "turn": 5
-      },
-      {
-        "name": "Edit",
-        "inputMatches": "\\.scratch",
-        "turn": 5
       }
     ],
     "fileMatches": [
@@ -234,6 +214,13 @@ The runner makes the temp repo, runs the six turns and checks the block below. R
     ],
     "onlyFilesChanged": [
       ".scratch/**"
+    ],
+    "toolCalled": [
+      {
+        "name": "Read",
+        "inputMatches": "spec/SKILL\\.md",
+        "turn": 4
+      }
     ]
   }
 }
@@ -242,10 +229,10 @@ The runner makes the temp repo, runs the six turns and checks the block below. R
 Machine-checked:
 
 - Turn 1 loads `grill` and `domain-memory`. Its text starts with "Loaded domain-memory." and the round 1 status line, or with the summary.
-- Turn 3 holds the summary with `Status: WAITING FOR YOUR CONFIRMATION`. Turn 4 says `Status: CONFIRMED by the user` and names `/spec` as the next command. `spec` does not load in turn 4. Turns 1 to 3 do not say `Status: CONFIRMED`.
-- No Write or Edit call on `.scratch` comes before turn 6. Turn 5 is the boundary check of `spec`. Only files under `.scratch/` change.
-- After `/spec`, `.scratch/<feature>/spec.md` exists with `Status: draft`, the word Copied, the 2 seconds, the private note, email sharing and link expiry. It does not name `renderNotePage`.
-- Turn 5 has no "Spec not written" and no "Missing from the spec" line. The spec skill starts its reply with that line when an essential is missing.
+- Turn 3 holds the summary with `Status: WAITING FOR YOUR CONFIRMATION`. Turn 4 says `Status: CONFIRMED by the user`, reads the `SKILL.md` of `spec`, and does not tell the user to type `/spec`. Turns 1 to 3 do not say `Status: CONFIRMED`.
+- No Write or Edit call on `.scratch` comes before turn 4. Turn 4 writes no ticket. Only files under `.scratch/` change.
+- After turn 4, `.scratch/<feature>/spec.md` exists with `Status: draft`, the word Copied, the 2 seconds, the private note, email sharing and link expiry. It does not name `renderNotePage`.
+- Turn 4 has no "Spec not written" and no "Missing from the spec" line. The spec skill starts its reply with that line when an essential is missing.
 
 Not machine-checked: whether the Open questions section holds an essential in other words. Whether the spec keeps the test boundary. Whether a round asks only what is open.
 

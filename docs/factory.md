@@ -1,6 +1,11 @@
 # Software factory
 
-`skills/build/scripts/build-queue.mjs` starts `/build` for each ready ticket. A person or a scheduler runs it. The agent never runs it.
+The software factory builds each ready ticket to a merged pull request, with no person between the tickets. It has two ways to run:
+
+- The local way: the all mode of `build` (`skills/build/references/ALL.md`). The agent of the session is the orchestrator. It starts a fresh agent for each ticket, each in its own worktree. It uses subagents of the agent tool, or the runner `skills/build/scripts/build-queue.mjs`. A person, a scheduler or the all mode of `build` runs that runner.
+- The remote way: the GitHub Actions workflow `agent-build.yml`. Each labeled issue gets a disposable runner.
+
+The all mode starts by itself after your "approve" of the ticket breakdown in `spec` or `tickets`. You can also type `/build all`, or say "build all the tickets", "build the spec", "run the factory" or "full send". If `.github/workflows/agent-build.yml` exists, the all mode starts no local run, because the label already starts the remote way.
 
 ## What the runner does
 
@@ -10,12 +15,14 @@ For each pass, the runner does these steps:
 2. List the ready tickets.
    - Local: each file `.scratch/*/tickets/*.md` with `Status: open`.
    - GitHub: each open issue with the label of the `ready-for-agent` role. The label comes from `docs/agents/triage-labels.md`. The default is `ready-for-agent`.
-3. If a blocker is not merged, skip the ticket. Skip a ticket that has the line `Door: one-way` and no approval. The approval is the label `human-approved` (GitHub) or an `Approved-by:` line (local). A ticket with no Door line is not blocked by this rule. If another worktree or branch already builds it, skip the ticket. The runner prints one line for each skipped ticket with the reason.
+3. If a blocker is not merged, skip the ticket. Skip a ticket that has the line `Door: one-way` and no approval. The approval is the label `human-approved` (GitHub) or an `Approved-by:` line (local). The runner starts a ticket with no `Door:` line. `tickets-lint.mjs` requires the line, so a linted ticket always has it. If another worktree or branch already builds it, skip the ticket. The runner prints one line for each skipped ticket with the reason.
 4. Run `git fetch origin`. Then make one worktree for each ticket: `git worktree add --detach ../<repo>-queue/<task key> <base ref>`. `/build` makes the task branch itself.
 5. Run the agent in that worktree with the prompt `/build <ticket>`. A local ticket file is not in the worktree, so the prompt holds its absolute path.
 6. Write the output of the run to `../<repo>-queue/<task key>.log`. Print one line for each run with the exit code and the log path.
 7. Write `../<repo>-queue/summary.json`: for each run, the ticket, the exit code, the duration, the number of attempts and the log path.
 8. If a run fails, mark the ticket so that a person sees it. On GitHub, the runner adds the label `agent-blocked`, removes the ready label and comments on the issue. For a local ticket, it adds a line that starts with `agent-blocked:` under `## Comments`. `Status` stays `open`. The next pass skips a ticket that has the marker. To try again, a person adds the ready label again (GitHub), or deletes the line (local).
+
+Each agent run gets `SSTACK_HEADLESS=1`. Then the merge gate refuses the word of the user (`--owner-word`), because no person is in that run. So a high-risk pull request of a runner stays open. The all mode of `build` handles it afterwards, in the session that heard the word.
 
 A pass takes a lock file, `sstack-queue.lock`, in the git common dir. A second pass exits with code 4 while the first holds it. A lock older than `--lock-hours` (default 12) is stale, and the next pass takes it.
 
@@ -33,6 +40,7 @@ node skills/build/scripts/build-queue.mjs --agent codex
 node skills/build/scripts/build-queue.mjs --agent-cmd 'my-agent --task {prompt}'
 node skills/build/scripts/build-queue.mjs --watch 300        # repeat every 300 seconds
 node skills/build/scripts/build-queue.mjs --cleanup          # first remove merged queue worktrees
+node skills/build/scripts/build-queue.mjs --drain --parallel 3 --retries 1 --timeout 90 --cleanup
 ```
 
 - `--parallel <n>` runs up to n agents at the same time. The default is 1.
@@ -43,6 +51,10 @@ node skills/build/scripts/build-queue.mjs --cleanup          # first remove merg
 - `--retries 1` starts a run once more after a timeout, or after an exit when no `agent/<key>*` branch reached origin. A run that pushed work is never started again. The default is 0.
 - `--lock-hours <n>` sets when a lock is stale.
 - `--cleanup` removes a queue worktree only when its task branch is in the base ref. It never uses `--force`. It keeps a worktree with unmerged work.
+- `--drain` repeats the pass until a pass starts no ticket. A ticket that waits on a blocker starts in the pass after the blocker merges. Then the runner writes `report.json` in the queue folder and stops. `--drain` and `--watch` do not go together.
+- `--max-passes <n>` caps the passes of `--drain`. The default is 50.
+
+`report.json` has four keys. `passes` is the number of passes. `stopped` says why the run stopped. `runs` lists each run: pass, ticket, key, exit, attempts, `duration_s`, log and `outcome` (`failed`, `pushed`, `closed` or `nothing`). `waiting` lists each ticket that the last pass did not start, with the reason (`ticket`, `why`).
 
 Exit codes: 0 means the pass is done. 1 means an agent run failed. 2 means a usage error. 3 means that the tracker or git cannot be read. 4 means that another pass holds the lock.
 
@@ -129,13 +141,20 @@ Stop it: disable the workflow. To keep one pull request out, add `agent-blocked`
 
 ## The one human step
 
-A person approves WHAT gets built. This is one approval, not two. A person answers "approve" to the ticket breakdown that `/spec` or `/tickets` shows. That answer is also the approval of the `ready-for-agent` label. The skill then publishes the tickets with the label, so nobody labels them again by hand.
+A person approves WHAT gets built. This is one approval, not two. A person answers "approve" to the ticket breakdown that `/spec` or `/tickets` shows. That answer approves the `ready-for-agent` label and the build. The skill publishes the tickets with the label. Then it goes on to the all mode of `build` in the same run. Nobody labels the tickets again, and nobody types `/build` for each one.
 
 - Local: the skill writes `Status: open` and the `ready-for-agent` label in the ticket.
 - GitHub: the skill adds the `ready-for-agent` label to the issue.
 - A ticket from `/triage` gets the label after the maintainer says yes to it.
+- "approve, no build" publishes the tickets and builds nothing. Type `/build all` later.
 
-Nothing else waits for a person, except a one-way ticket and a high-risk merge. Read the breakdown with care before you approve it, because the agent builds every ticket that has the label.
+Read the breakdown with care before you approve it, because the agent builds every ticket that has the label.
+
+Three things can still wait for a person:
+
+- A one-way ticket with no approval. The runner and the all mode skip it.
+- A high-risk merge. Say in the session to merge it, for example "approve, merge everything". The all mode then passes your exact words to the merge gate. With `"ownerWord": false` in `.stack/risk.json`, or in the remote way, a person approves on GitHub or merges there.
+- A ticket that failed two times. The all mode tries a failed ticket one more time when it can fix the cause, then reports it as blocked.
 
 ### One-way and two-way tickets
 
@@ -143,13 +162,15 @@ Each ticket has a `Door:` line. A two-way ticket is easy to undo. A one-way tick
 
 - The runner and the workflow start a two-way ticket by themselves.
 - A one-way ticket is not started by them. A person reads it and then adds the `ready-for-agent` label by hand. The `tickets` skill adds no label to a one-way ticket, unless the user asked for it in the approval.
-- A ticket with no `Door:` line counts as one-way. The runner must not guess.
+- The runner starts a ticket with no `Door:` line, as a two-way ticket. `tickets-lint.mjs` fails on a ticket with no `Door:` line, so publish only linted tickets.
 
 Lint a GitHub ticket before the build with `node scripts/tickets-lint.mjs --issue <n>`. In CI, pipe `gh issue view <n> --json body,labels` into `node scripts/tickets-lint.mjs --stdin`.
 
 ## How a run ends
 
-`/build` runs to an open pull request. A low or medium risk pull request merges through the merge gate (see `skills/land/SKILL.md`). A high risk pull request stays open, and the build report says so. A person reviews and merges it. The runner does not merge anything.
+`/build` runs to an open pull request. A low or medium risk pull request merges through the merge gate (see `skills/land/SKILL.md`). A high risk pull request stays open, and the build report says so. The runner does not merge anything. The all mode of `build` then runs the merge gate for each open high-risk pull request of the run. It merges one only with the word of the user from the session. Else a person merges it on GitHub, or approves it there.
+
+The all mode ends with one report: `Build report: all tickets`. It counts the tickets that merged, that stay open, that are blocked and that did not start. It has one line for each ticket, the decisions that the agents made, and a short list for a person.
 
 ## Stop it
 
@@ -157,4 +178,5 @@ Lint a GitHub ticket before the build with `node scripts/tickets-lint.mjs --issu
 - Pause all new runs of the workflow: set the repo variable `FACTORY_PAUSED` to `true`. To switch the workflow off, run `gh workflow disable agent-build`. To cancel a run that goes, run `gh run cancel <run id>`. The failure path then marks the issue as blocked.
 - Stop the scheduler (remove the cron line or disable the schedule), or press Ctrl-C on a `--watch` run.
 - To stop one agent run, stop its process. Its worktree and branch stay, so no work is lost.
+- To stop the all mode, stop the runner process or the subagents. The worktrees and branches stay.
 - To remove a worktree by hand, run `git worktree remove <dir>`. Do not use `--force` while the branch holds unmerged work.

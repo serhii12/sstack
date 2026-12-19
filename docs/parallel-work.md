@@ -1,6 +1,6 @@
 # Parallel work
 
-`/build` works in the checkout that it gets. It makes no worktree. To build several tickets at the same time, give each session its own checkout. Then type `/build <ticket>` in each one.
+`/build <ticket>` works in the checkout that it gets. It makes no worktree. The all mode of `build` (`/build all`, or the approve of a breakdown) makes one worktree for each ticket and starts a fresh agent in each. [factory.md](factory.md) describes it. This page is the manual way: give each session its own checkout, then type `/build <ticket>` in each one.
 
 Step 2 of `skills/build/SKILL.md` says what `build` does with each state of a checkout.
 

@@ -133,5 +133,6 @@ After the user confirms, do these steps:
 
 1. Reply with `Status: CONFIRMED by the user` and the summary title.
 2. Change each `proposed` decision record from this grill to `accepted`, as domain-memory says.
-3. Say what you propose to do next. If the change needs a spec, tell the user to type `/spec` next, in this session. `spec` is a typed skill, so do not start it yourself. Then wait. If a workflow started this grill, return to that workflow. Keep this conversation. The next step needs what you both said here.
+3. If a workflow started this grill, return to that workflow. Else, for a code change that needs a spec, go on to the spec in the same reply. Open `../spec/SKILL.md` and follow it. The confirm of the user approves this step. Keep this conversation. The spec needs what you both said here.
+4. If the subject needs no spec, say what you propose to do next, and stop. Examples are a change that fits in one session, a pure decision and a naming question.
 No fence yet

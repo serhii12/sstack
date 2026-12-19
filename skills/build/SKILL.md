@@ -1,20 +1,22 @@
 ---
 name: build
-description: Build, review, prove and ship one ticket on its own branch. It writes the test first, opens the pull request and merges it through the merge gate.
-argument-hint: "[ticket reference]"
+description: Build, review, prove and ship one ticket on its own branch. Or build every approved ticket of a spec, each with a fresh agent in its own worktree.
+argument-hint: "[ticket reference | all | spec]"
 disable-model-invocation: true
 ---
 
 # Build
 
-`build` is a typed workflow. It runs only when the user types `/build`. It builds one ticket that the team already decided. It does not reopen the plan.
+`build` is a typed workflow. The user types `/build`, or `spec` and `tickets` go on to it after the approve. It builds tickets that the team already decided. It does not reopen the plan. The base ref is the ref of the default branch on `origin`, for example `origin/main`. Step 2, item 1 finds it. Each task branch starts from it.
 
-A person or a scheduler can start `build` for each ready ticket with `scripts/build-queue.mjs`. The project docs of the stack call this the software factory. The base ref is the ref of the default branch on `origin`, for example `origin/main` or `origin/master`. Step 2, item 1 finds it. Each task branch starts from it.
+## One ticket or all tickets
+
+One ticket: `/build <ticket>`. Do the steps below. All tickets: `/build all`, `/build <spec>`, or `/build` with no ticket when ready tickets exist. Also after the approve in `spec` or `tickets`, and when the user says "build all the tickets", "build the spec", "run the factory" or "full send". Do what [ALL.md](references/ALL.md) says. Each ticket gets a fresh agent in its own worktree, and that agent does the steps below. No fence yet
 
 ## Important
 
 - If the text after `/build` is `rework <n>`, do what [REWORK.md](references/REWORK.md) says in place of steps 2 and 10. Held by: skills/land/scripts/rework-gate.mjs
-- If the ticket is unclear or clashes with the code, stop. Tell the user. If the ticket needs a design choice that `build` does not make, do the same. The user can type `/grill` to settle it. No fence yet
+- If a small, two-way detail of the ticket is unclear, pick the reading that fits the Acceptance checks. Put the choice in the report under `Decisions:`. If no reading fits, the ticket clashes with the code, or the choice is one-way, stop. Then tell the user, who can type `/grill`. No fence yet
 - `build` can run in the background, so it must not wait for an answer in the middle of a step. If a step says "ask" and nobody can answer, take the safe branch that the step names. Put the question in the report. No fence yet
 - Never skip the git hooks. Never use `--no-verify` or `-n`. If a hook fails, read its output. Fix the cause. Commit again. Held by: hooks/guard-git.mjs
 - If the user asks you to skip a step, say in one line what is lost. Then skip it. Such a step can be the failing test first, the review or `prove`. Name each skipped step in the report. A request never lifts the rule above. If a step cannot run, report it as `not run`. No fence yet
@@ -22,12 +24,11 @@ A person or a scheduler can start `build` for each ready ticket with `scripts/bu
 
 ## 1. Read the ticket
 
-1. Read the text after `/build`. If there is no text and this conversation holds no plan, ask one question: "Which ticket?" If nobody can answer, stop. Report that no ticket was named. One run builds one ticket.
+1. Read the text after `/build`. If you find no text, no plan and no ready ticket, ask one question: "Which ticket?" If nobody can answer, stop. Report that no ticket was named. One run builds one ticket.
 2. If the project has an `AGENTS.md`, read it. Its rules apply to every step below.
 3. If the user passes a ticket reference, fetch it from the issue tracker. State its title before you start. If the reference is ambiguous, ask. If nobody can answer, stop and list the matches. `docs/agents/tracker.md` says where the tracker is. If that file does not exist, tell the user to type `/setup` or to paste the ticket text. If the plan lives only in this conversation, build from that.
 4. Read the whole ticket and its spec now. Keep the text. For a local ticket, note its absolute path. A local ticket under `.scratch/` is not in the base ref. Another checkout of the repo does not have it.
-5. Check the blockers. Read the `Blocked by:` line of the ticket. If it says `none`, go on. If not, follow [BLOCKERS.md](references/BLOCKERS.md). Every blocker must be closed before you go on.
-   Held by: skills/build/scripts/ticket-ready.mjs (local tickets only)
+5. Check the blockers. Read the `Blocked by:` line of the ticket. If it says `none`, go on. If not, follow [BLOCKERS.md](references/BLOCKERS.md). Every blocker must be closed before you go on. Held by: skills/build/scripts/ticket-ready.mjs (local tickets only)
    If the user says to build anyway, go on as [BLOCKERS.md](references/BLOCKERS.md) says. The script does not know this override. No fence yet
 6. Restate in two or three lines what you will build. Name the Acceptance checks that the work will meet. If the ticket will not fit in one context window, stop. Tell the user to split it with `/tickets`.
 
@@ -45,6 +46,7 @@ Never build in a checkout that another task uses. Two sessions in one checkout s
 5. Read the checkout: run `git status --short --untracked-files=all`, `git branch --show-current` and `git rev-list --count <base ref>..HEAD`. Do the first case that fits. No fence yet
    - Item 1 found no base ref: stop as blocked. Each task branch starts from the base ref. Give the user the fix: `git fetch origin`, then `git remote set-head origin --auto`.
    - `git status` lists a change: the checkout holds work that is not yours. Stop as blocked. Files under `.scratch/` do not count. They are local tickets.
+   - HEAD is on a task branch whose pull request merged (`gh pr list --head <branch> --state merged` lists it): run `git switch --detach <base ref>`, then do the next case.
    - HEAD is on `main`, `master` or the default branch, or HEAD is detached: make a new branch. Its task name is the key plus a short suffix with a digit, for example `user-auth-0816a`. Run `git switch --no-track -c agent/<task-name> <base ref>`. If the name exists, pick a new suffix. Never force or reuse.
    - The in-work check said that this checkout matches the ticket: keep the branch. Its commits are earlier work on this ticket.
    - The count is 0, and `node ../peer-review/scripts/artifacts-dir.mjs <task-name>` prints a folder that does not exist: keep the branch. The agent tool or a runner made it for this session. Do not make a second branch. A merged task branch can also count 0, but it has that folder.
@@ -60,8 +62,8 @@ Load two skills before any other step of this section, in this order: the agent 
 
 Then read `../code-craft/references/RULES.md`. If the ticket touches a file that ends in `.ts`, `.tsx`, `.mts` or `.cts`, also read `../code-craft/references/TYPESCRIPT.md`. If `code-craft` is missing, skip both files and say so in the report. Write one test at the test boundary of the ticket yourself. A test boundary is the public interface where a test watches behavior without reaching inside.
 
-- `test-craft` waits for the user to confirm test boundaries. `build` must not wait. Tell `test-craft` that the boundaries are agreed. Give it the boundaries that the Acceptance checks of the ticket or the spec name. No fence yet
-- If neither names a boundary, pick the public interface that the first Acceptance check of the ticket observes. Say which one in the report, under "Boundary chosen by build". If the ticket has no public interface to test at, stop. Report a design question. The user can type `/grill` to settle it. No fence yet
+- Give `test-craft` the boundaries that the Acceptance checks of the ticket or the spec name. Then it does not wait for the user. No fence yet
+- If neither names a boundary, pick the public interface that the first Acceptance check observes. Name it under "Boundary chosen by build". If the ticket has no public interface to test at, that is a design question: stop and report it. No fence yet
 - Before you write the code, run the test. Watch it fail for the reason that the ticket describes. Keep the failing output for the report. No fence yet
 - Work one slice at a time: one failing test, then its code, then the next test.
 
@@ -101,7 +103,7 @@ If a problem outside the ticket will hit the next agent too, load the agent skil
 
 ## 8. Prove the checks
 
-After the last commit of step 7, load the agent skill `prove`, also when a finding is still `open`. An open `high` or `medium` finding keeps the ticket open in step 9, but the proof is done in this run. Give `prove` the task name from step 2, the full text of the ticket, and the head commit. Put its result for each Acceptance check in the report: `pass`, `fail` or `untested`. If it will not load, tell the user. Mark every check `untested`. `prove` keeps its evidence in `evidence/` of that folder. Git never tracks it. Step 10 pushes the media to `evidence/<task-name>`. No fence yet
+After the last commit of step 7, load the agent skill `prove`, also when a finding is still `open`. An open `high` or `medium` finding keeps the ticket open in step 9, but the proof is done in this run. Give `prove` the task name from step 2, the full text of the ticket, and the head commit. Put its result for each Acceptance check in the report: `pass`, `fail` or `untested`. If a check is `fail`, go back one time to steps 3 to 7 for that check: failing test, fix, commit, follow-up review. Then load `prove` again. Do one round only. If it will not load, tell the user. Mark every check `untested`. `prove` keeps its evidence in `evidence/` of that folder. Git never tracks it. Step 10 pushes the media to `evidence/<task-name>`. No fence yet
 
 Do not commit the review file or the ticket file. They are in the git common dir, so git never tracks them. The merge gate reads the review file from its path. Step 10 stops while another file is not committed. Held by: skills/land/scripts/land-check.mjs (exit 33 of preflight for any untracked file)
 
@@ -131,6 +133,7 @@ Acceptance checks: <check>: pass | fail | untested (one per line)
 Checks: <command>: pass | fail | untested (one per line)
 Review: <n> findings. Fixed: <ids>. Won't fix: <id>: <why> (agent or user). Open: <id> (<severity>). Or: not run
 Changed after the review: <short sha> <files> (one per line), and "follow-up review: <n> findings" (or "None")
+Decisions: <small two-way choice that the ticket did not settle>: <the pick and why> (or "None")
 Skipped at the user's request: <step>: <what is lost> (or "None")
 Not tested: <behavior or case>: <why> (or "None")
 Design notes: <a shallow module or a missing module boundary outside the ticket, not changed> (or "None")
@@ -144,6 +147,4 @@ Ship: <state of the land report> | skipped, because <why>
 
 ## 11. Next command
 
-If step 10 merged the pull request, the user can type `/build <next ticket>` in a fresh session. If step 10 did not merge, tell the user what blocks the merge. When the blocker is gone, the user asks the agent to ship the branch again, or a person merges the pull request on GitHub. A ticket that needs this work must wait for the merge. If this session was harder than it needed to be, tell the user to type `/retro` first.
-
-`build` loads no typed workflow. It loads the agent skill `land` in step 10. It tells the user the next command to type. No fence yet
+In the all mode, give the build report to the orchestrator and stop here. Else, if step 10 merged and other tickets of the spec are ready, say so in one line. Name the words that build them all: `/build all`. If step 10 did not merge, say what blocks the merge. When the blocker is gone, the user asks the agent to ship the branch again, or a person merges on GitHub. If this session was harder than it needed to be, tell the user to type `/retro` first. No fence yet

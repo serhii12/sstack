@@ -4,7 +4,7 @@ Our own set of skills, hooks and scripts for AI coding agents. It reuses the bes
 
 ## How the loop works
 
-One task moves from a request to a merged pull request in five stages. You type the commands that start with `/`. The agent loads the other skills when it needs them. After you approve the ticket breakdown, nothing needs a person. Two cases still wait: a high-risk merge and a one-way ticket: a runner can start `/build` for each ready ticket. See [docs/factory.md](docs/factory.md).
+One task moves from a request to a merged pull request in five stages. You type `/start` or `/grill`. The agent loads the other skills when it needs them. After you confirm the grill summary, the agent writes the spec and the ticket breakdown. After you approve the breakdown, the agent builds every ticket to a merged pull request, with a fresh agent for each ticket. Two cases still wait for a person: a one-way ticket, and a high-risk merge that you did not approve in the session. See [docs/factory.md](docs/factory.md).
 
 ```mermaid
 flowchart TD
@@ -26,14 +26,14 @@ flowchart TD
     PT -.->|"your verdict"| G
   end
 
-  C -->|"yes"| SP
+  C -->|"yes, the agent goes on"| SP
 
   subgraph P2["2. Plan"]
     SP["/spec<br/>a draft spec"] --> TK["/tickets<br/>small tickets"]
   end
 
   SP -.->|"an essential is missing"| G
-  TK -->|"/build for each ticket"| B
+  TK -->|"you approve once.<br/>The all mode of /build starts<br/>a fresh agent for each ticket"| B
 
   subgraph P3["3. Build one ticket"]
     B["/build"] --> TC["test-craft<br/>failing test first"]
@@ -59,8 +59,8 @@ flowchart TD
     W -->|"yes"| GT{"Merge gate"}
     GT -->|"the review does not cover the head.<br/>A clean merge of main is covered"| RF["peer-review<br/>follow-up"]
     RF --> W
-    GT -->|"high risk, or a high finding<br/>not fixed"| PA["The pull request stays open.<br/>A person merges it"]
-    PA --> M(["Merge"])
+    GT -->|"high risk, or a high finding<br/>not fixed"| PA["The pull request stays open"]
+    PA -->|"your word in the session,<br/>or a person on GitHub"| M(["Merge"])
     GT -->|"low or medium risk"| M
   end
 
@@ -69,19 +69,19 @@ flowchart TD
 
 | Stage | You type | What you get |
 |---|---|---|
-| 1. Agree | `/grill` | A short summary of every decision, which you confirm |
-| 2. Plan | `/spec` (it goes on to the tickets) | A draft spec and a ticket breakdown, in one run. One "approve" confirms the test boundaries, publishes the tickets and marks them `ready-for-agent`. `/tickets` still works alone. |
-| 3. Build | `/build` for each ticket, or nothing when a runner starts it | Tested code on a task branch, with a review file. |
+| 1. Agree | `/grill` | A short summary of every decision, which you confirm. Then the grill goes on to the spec. |
+| 2. Plan | Nothing. `/spec` and `/tickets` still work alone. | A draft spec and a ticket breakdown, in one run. One "approve" confirms the test boundaries, publishes the tickets, marks them `ready-for-agent` and builds them all. "approve, no build" publishes only. |
+| 3. Build | Nothing. `/build all` or `/build <ticket>` work by hand. | Tested code on a task branch for each ticket, with a review file. Each ticket gets a fresh agent in its own worktree. |
 | 4. Prove | Nothing. `/build` runs `prove`. You can also type `/prove` or say "prove it". | Evidence for each acceptance check. For work you can see: screenshots or video. |
-| 5. Ship | Nothing. `/build` runs the steps of `land`. | A pull request with the evidence. It merges when the checks pass. Only a high risk waits for a person, who merges on GitHub. For a branch that `/build` did not ship, ask the agent to ship it. |
+| 5. Ship | Nothing. `/build` runs the steps of `land`. | A pull request with the evidence. It merges when the checks pass. A high risk merges when you say so in the session, or when a person approves or merges it on GitHub. If `.stack/risk.json` says `"ownerWord": false`, only GitHub counts. For a branch that `/build` did not ship, ask the agent to ship it. |
 
 Two side entrances join the loop. `/triage` takes a report that another person filed and ends at a ticket for `/build`. `/prototype` answers a design question during a grill. Its code stays on a `prototype/<name>` branch and never merges into `main`. `/build` can take its tested logic into the real code, with tests.
 
 Work that you made by hand, or a fix from `/diagnose`, has no review file. Type `/peer-review`. The review file stays local, so do not commit it. Then ask the agent to ship it.
 
-After the merge, `/build` names the next command, and `/retro` if the session was hard. `/retro` turns a mistake from the session into a check or a reviewer standard.
+The all mode of `/build` ends with one report for all tickets: merged, open, blocked and not started, with the reason for each. It names `/retro` if the session was hard. `/retro` turns a mistake from the session into a check or a reviewer standard.
 
-`/build` works in the checkout that it gets. To build several tickets at the same time, read [docs/parallel-work.md](docs/parallel-work.md). To build every ready ticket with no person, read [docs/factory.md](docs/factory.md). It covers the local runner `build-queue.mjs` and a GitHub Actions workflow that builds each labeled issue in a disposable runner.
+`/build <ticket>` works in the checkout that it gets. The software factory has three parts: the all mode of `/build`, the runner `build-queue.mjs`, and a GitHub Actions workflow. That workflow builds each labeled issue in a disposable runner. Read [docs/factory.md](docs/factory.md) for it. To build several tickets by hand, read [docs/parallel-work.md](docs/parallel-work.md).
 
 `/improve-codebase` is outside the loop. A person types it when needed. It writes a ranked report of places where the shape of the code can improve, and it changes no source file. Then it asks which candidate to explore and grills that candidate.
 
@@ -91,14 +91,14 @@ You type a typed skill as a command. The agent loads an agent skill when it need
 
 | Part | Type | What it does |
 |---|---|---|
-| `skills/start` | typed | Sorts a task by type and names the next command. It also records the evidence level of the task in a handoff note. Its `references/STATES.md` lists each state of a task, where it is stored and who moves it. |
-| `skills/grill` | agent | Interviews you about a plan until every open decision is settled. Each question has a recommended answer. |
+| `skills/start` | typed | Sorts a task by type, then loads the next agent skill, or names the next command for a typed skill. It also records the evidence level of the task in a handoff note. Its `references/STATES.md` lists each state of a task, where it is stored and who moves it. |
+| `skills/grill` | agent | Interviews you about a plan until every open decision is settled. Each question has a recommended answer. After you confirm the summary of a code change, it goes on to the spec. |
 | `skills/domain-memory` | agent | Keeps the project glossary and decision records current during a grill or a design talk. |
 | `skills/decide` | agent | Lists options with effort and undo cost, recommends one, then waits for you to choose. |
 | `skills/setup` | typed | `init` already does the common path. `/setup` stays for re-runs and can check the setup with `doctor`. Finds the tracker (GitHub, GitLab, local files, or another tracker as free text), sets up the triage labels, and writes the files in `docs/agents/` after you confirm. It creates missing labels after you confirm. It also holds `scripts/init.mjs` and `assets/`, the generated copies of the installer, the guard and the templates. |
-| `skills/spec` | typed | Turns this conversation, usually a confirmed grill summary, into one draft spec with the seven sections of Matt Pocock. Before it writes, it asks if the test boundaries match. It lists the gaps that it finds. |
-| `skills/tickets` | typed | Splits one spec into small tickets with acceptance checks and named blockers. Each new ticket gets the `ready-for-agent` state when you approve the breakdown, and has `Door:`, `Blast radius:` and `Pointers:` lines (and `Repro:` for a bug). A one-way ticket gets no label until a person adds it. It has no cap on the number of tickets. |
-| `skills/build` | typed | Builds one ticket on a task branch in the checkout that it gets: test first, then commit, review, fix, prove, ship and report. It keeps `review.md` and `ticket.md` local and commits neither. It makes no worktree. It ships through the steps of `land`: it opens the pull request with the evidence and merges through the merge gate. A high risk or a high finding that is not fixed stops for a person. It decides a disputed low or medium finding itself, with a reason. It runs the full test suite once on the machine, and CI runs it again. The user can skip a step, and the report names it. |
+| `skills/spec` | typed | Turns this conversation, usually a confirmed grill summary, into one draft spec with the seven sections of Matt Pocock. It lists the gaps that it finds. It goes on to the ticket breakdown, and one approve also confirms the test boundaries and starts the build. |
+| `skills/tickets` | typed | Splits one spec into small tickets with acceptance checks and named blockers. Each new ticket gets the `ready-for-agent` state when you approve the breakdown, and has `Door:`, `Blast radius:` and `Pointers:` lines (and `Repro:` for a bug). A one-way ticket gets no label until a person adds it. It has no cap on the number of tickets. After the approve, it goes on to the all mode of `build`. |
+| `skills/build` | typed | Has two modes. The all mode (`references/ALL.md`) builds every approved ticket of a spec. Each ticket gets a fresh agent in its own worktree. After each ticket, it finds the frontier again. A failed ticket gets one more try. It ends with one report for all tickets. It runs the merge gate for a high risk with your exact words, and never with words from a file or a comment. The one-ticket mode builds one ticket on a task branch in the checkout that it gets. It writes the test first, then commit, review, fix, prove, ship and report. It keeps `review.md` and `ticket.md` local and commits neither. It makes no worktree. It ships through the steps of `land`: it opens the pull request with the evidence and merges through the merge gate. A high risk or a high finding that is not fixed stops for a person. It decides a disputed low or medium finding itself, with a reason. It runs the full test suite once on the machine, and CI runs it again. The user can skip a step, and the report names it. |
 | `skills/test-craft` | agent | Picks the kind of test and the test boundary, writes the test first, and plants a bug in each new check. |
 | `skills/peer-review` | agent | Reviews a change with two fresh reviewers, one for repo standards and one for the spec. A follow-up review of fix commits uses one fresh reviewer with both briefs. It writes each finding with a status to `<git common dir>/sstack/<task>/review.md`. Git never tracks that folder. Nothing commits it or posts it to the pull request. |
 | `skills/diagnose` | agent | Finds the cause of a failure from a command that fails, then fixes it with a regression test. It writes ranked causes in a notebook before the first change. |
@@ -109,11 +109,11 @@ You type a typed skill as a command. The agent loads an agent skill when it need
 | `skills/prototype` | agent | Builds throwaway code on its own `prototype/<name>` branch to answer one design question. The branch never merges into `main`. If a ticket holds the question, it leaves a pointer to the branch on that ticket. |
 | `skills/friction` | agent | Files a lasting problem in the repo or its tools as an issue with a priority. |
 | `skills/retro` | typed | Lists the mistakes of the agent in a session, proposes one fix for each, and waits for approval. |
-| `skills/land` | agent | `/build` loads it as the last step. The agent also loads it when you ask it to ship a branch that you made by hand. Pushes a finished ticket branch and its evidence, opens the pull request with the evidence, waits for the checks, and merges through the merge gate. Only a high risk needs a person. A change in `.claude/`, `.agents/`, `.codex/`, `.stack/`, the git hooks or the CI files is always high risk. Data migrations, dependency manifests and agent instruction files are high risk by default. A clean merge of the default branch needs no new review. A flaky check gets one rerun, which is not a fix round. |
+| `skills/land` | agent | `/build` loads it as the last step. The agent also loads it when you ask it to ship a branch that you made by hand. Pushes a finished ticket branch and its evidence, opens the pull request with the evidence, waits for the checks, and merges through the merge gate. Only a high risk needs a person: your word in the session (`--owner-word`), or an approval or a merge on GitHub. A change in `.claude/`, `.agents/`, `.codex/`, `.stack/`, the git hooks or the CI files is always high risk. Data migrations, package manager files and agent instruction files are high risk by default. Dependency manifests and lockfiles are medium by default. A clean merge of the default branch needs no new review. A flaky check gets one rerun, which is not a fix round. |
 | `hooks/guard-git.mjs`, `hooks/git-policy.mjs` | hook | The git guard. It blocks git commands that skip checks, force pushes, deletes of `main` or `master` on the remote, and writes to guard files. It is the hook adapter for Claude Code and Codex. |
 | `templates/githooks/prepare-commit-msg` | git hook | Runs `.stack/check` before every commit, also when `git commit -n` skips the other hooks. |
 | `templates/` | template | The files that the installer copies: `AGENTS.md`, `GLOSSARY.md`, the decision record template, the Claude Code settings, the Codex hook file and the git hook. The workflows in `templates/github/` are opt-in: a person copies them to `.github/workflows/`. `agent-build.yml` builds a ticket. `agent-explore.yml` checks a batch of issues before a build. `agent-rework.yml` addresses a review, at most 2 rounds. `agent-rebase.yml` merges the base branch into agent pull requests each night. See `docs/factory.md`. `agent-build.yml` has a failure path, a retry label, cost and turn caps, a kill switch and an artifact upload. |
-| `scripts/install.mjs` | script | Copies the stack into a project repo for Claude Code, Codex, both or none. `init` also asks the setup questions (see `scripts/wizard-lib.mjs`), and `init --yes` takes every recommended answer. `doctor` checks an installed repo and changes nothing. With `--update`, it replaces the files of the stack that changed. For Claude Code, it prints the permission list. It writes no allow rule into a settings file. |
+| `scripts/install.mjs` | script | Copies the stack into a project repo for Claude Code, Codex, both or none. `init` also asks the setup questions (see `scripts/wizard-lib.mjs`), and `init --yes` takes every recommended answer. `doctor` checks an installed repo and changes nothing. With `--update`, it replaces the files of the stack that changed. For Claude Code, it prints the permission list. `init` asks if it can write them (the recommended answer is yes), and `--write-permissions` writes them. The portable rules go to `.claude/settings.json`, and the rules for this machine go to `.claude/settings.local.json`. |
 | `scripts/wizard-lib.mjs` | script | The questions of `init` (tracker, labels, fast checks, commit, push, branch protection) and the checks of `doctor`. `install.mjs` imports it. |
 | `scripts/gen-assets.mjs` | script | Copies `hooks/`, `templates/`, `scripts/install.mjs` and `scripts/wizard-lib.mjs` into the `setup` skill, so the skills CLI carries them. Run `bun run gen:assets` after you change one of them. Never edit a copy. |
 | `scripts/skill-lint.mjs` | lint | Checks every skill: frontmatter, links, `Held by:` targets, the router list in `start`, and the generated Codex file. It also checks the links and `Held by:` targets of the reference files, in subfolders too. |
@@ -125,7 +125,7 @@ You type a typed skill as a command. The agent loads an agent skill when it need
 | `skills/tickets/scripts/tickets-lint.mjs` | lint | Checks local ticket files: names, blockers and no cycles, and `Repro:`, `Door:` and `Blast radius:`. It also checks one GitHub ticket body with `--issue <n>` or `--stdin`. A project can set a cap with `--max <n>`. There is no default cap. |
 | `skills/build/scripts/ticket-ready.mjs` | script | Checks that every blocker of a local ticket is closed. |
 | `skills/land/scripts/land-check.mjs`, `land-risk.mjs`, `land-wait.mjs`, `land-evidence.mjs`, `land-lib.mjs` | script | The merge gate, and a scan of added lines for ways to pass a check with no fix (exit 23). The risk level from the changed files. The watcher of the checks, and the push of evidence media to the branch `evidence/<task>`. `land-lib.mjs` holds their shared code. |
-| `skills/build/scripts/build-queue.mjs` | script | The runner of the software factory. A person or a scheduler runs it. It lists the ready tickets and skips blocked tickets and tickets in work. It makes one worktree for each ticket. It starts `/build` there with Claude Code, Codex or any command. It has a timeout, one retry, a lock, a `summary.json`, and it marks a failed ticket as blocked. |
+| `skills/build/scripts/build-queue.mjs` | script | The runner of the software factory. A person, a scheduler or the all mode of `build` runs it. `--drain` repeats the pass until nothing starts and writes `report.json`. Each run gets `SSTACK_HEADLESS=1`, so the merge gate refuses the word of the user there. It lists the ready tickets and skips blocked tickets and tickets in work. It makes one worktree for each ticket. It starts `/build` there with Claude Code, Codex or any command. It has a timeout, one retry, a lock, a `summary.json`, and it marks a failed ticket as blocked. |
 | `skills/build/scripts/ticket-in-work.mjs` | script | Checks that no other checkout, local branch or pushed branch already builds the ticket. |
 | `skills/peer-review/scripts/review-range.mjs` | script | Prints the diff for a review, with commits, staged and unstaged changes, and new files. |
 | `skills/peer-review/scripts/review-lint.mjs` | lint | Checks `<git common dir>/sstack/<task>/review.md`: contiguous range chain, separate Standards and Spec sections, finding fields and existing `Where:` paths. |
@@ -142,7 +142,7 @@ You type a typed skill as a command. The agent loads an agent skill when it need
 | `evals/` | evals | Test cases for each skill. Each case has a prompt, a setup, a checklist of expected behaviors, and a description of a failure. `bun run eval -- --dry-run` lists them and starts no agent. |
 | `tests/` | tests | The tests for the hooks and scripts. `tests/scripts/state-names.test.mjs` checks that the state names in the skills and in `skills/start/references/STATES.md` equal the lists in the scripts. |
 | `docs/parallel-work.md` | doc | How to build several tickets at the same time, each in its own checkout. |
-| `docs/factory.md` | doc | How to run the software factory. It covers the local runner, a schedule, the GitHub Actions workflow with its repo variables, the one human step and how to stop it. |
+| `docs/factory.md` | doc | How to run the software factory. It covers the all mode of `build`, the local runner and a schedule. It also covers the GitHub Actions workflow with its repo variables, the one human step and how to stop it. |
 
 Not built yet: `pr-body`, `skill-craft` and `security-review`.
 
@@ -177,7 +177,7 @@ A person runs it once in each repo. It installs the stack, with the skills, and 
 
 Then do these steps:
 
-1. Paste the allow rules that `init` prints into `.claude/settings.local.json`. The installer never writes them.
+1. Check the allow rules for Claude Code. `init` asks if it can write them (the recommended answer is yes), and `--write-permissions` writes them. The portable rules go to `.claude/settings.json`, and the rules for this machine go to `.claude/settings.local.json`. If you said no, paste the rules that `init` prints.
 2. Merge the branch `sstack/setup` into the default branch. If you did not push it, push it first.
 3. Type `/start`.
 
@@ -297,7 +297,7 @@ The git hook, the merge gate and branch protection on the git host are the fence
 - With `both`, it does the two, and the Claude Code deny rules also name the `.codex/` guard files. With `none`, it writes no `.claude/` or `.codex/` folder and no guard.
 - It copies the templates: `AGENTS.md`, `GLOSSARY.md`, the decision record template in `docs/adr/` and the git hook in `.githooks/`.
 - It creates a starter `.stack/check`, a starter `docs/agents/enforcement.md` and `docs/agents/permissions.md`. The last file lists the commands that the stack runs and the files that it writes, for any agent tool.
-- It prints the allow rules for Claude Code. They cover the project path `.agents/skills/` and the Claude link `.claude/skills/`. The installer writes them into no settings file. To run `/build` with no prompt for each command, paste them into `.claude/settings.local.json`.
+- It prints the allow rules for Claude Code. They cover the project path `.agents/skills/` and the Claude link `.claude/skills/`. `init` asks if it can write them (the recommended answer is yes), and `--write-permissions` writes them. The portable rules go to `.claude/settings.json`, and the rules for this machine go to `.claude/settings.local.json`. With them, `/build` runs with no prompt for each command.
 - It switches on the git hook with `git config core.hooksPath .githooks`. If `core.hooksPath` already has a value, the installer keeps it and prints the command to run by hand. With `core.hooksPath` set, git stops running the hooks in `.git/hooks`. So if `.git/hooks` has a hook that is not a `.sample` file, the installer names it and does not set `core.hooksPath`. To set it anyway, run the installer again with `--replace-git-hooks`. In a linked worktree, the installer does not set `core.hooksPath`, because git shares that setting with the main checkout.
 
 Without `--update`, the installer never overwrites a file. If a file already exists, the installer skips it and says so. If the project already has `.claude/settings.json`, the installer prints what to add by hand.

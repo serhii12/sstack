@@ -1,13 +1,13 @@
 ---
 name: spec
-description: Turn a confirmed /grill summary into a draft spec, then a ticket breakdown for one approval.
+description: Turn a confirmed grill summary into a draft spec, then a ticket breakdown. One approve publishes the tickets and builds them all.
 argument-hint: "[feature name]"
 disable-model-invocation: true
 ---
 
 # Spec
 
-`spec` is a typed workflow. It runs only when the user types `/spec`. It reads this conversation, turns it into one spec, and goes on to the ticket breakdown in the same run. The user approves the breakdown once. A spec is a written record of what the user decided. A fresh session can then pick up the work without the user explaining it again. A spec records decisions the user made. It is never the place to make new decisions.
+`spec` is a typed workflow. The user types `/spec`, or `grill` goes on to it after the user confirms the summary. It reads this conversation, turns it into one spec, and goes on to the ticket breakdown in the same run. The user approves the breakdown once. A spec is a written record of what the user decided. A fresh session can then pick up the work without the user explaining it again. A spec records decisions the user made. It is never the place to make new decisions.
 
 ## It asks nothing new
 
@@ -68,7 +68,7 @@ No fence yet
 8. Publish it as `docs/agents/tracker.md` says. If the user typed text after `/spec`, use it as the feature name. Otherwise make a short lowercase name with dashes. If a local file already exists, ask before you replace it. On GitHub or GitLab, run the check from the tracker doc before the first write.
    No fence yet
 9. Report the spec in short. Give the link or path, the open questions and assumptions, and the gaps that you found as statements. If an essential other than "Test boundaries" is missing, the first line is the "Missing from the spec" line. Then stop. The next commands are `/grill`, then `/spec` again. Otherwise go on to step 10 in the same reply.
-10. Break the spec into tickets, in the same run, so the user does not type `/tickets`. Read `../tickets/SKILL.md` and follow its steps 1 to 8, with this spec as the plan. Show the breakdown in its format. End the message with one approval: "Do these test boundaries match, and is the breakdown right? Reply approve to publish the tickets." Wait. Publish nothing before a clear yes. If "Test boundaries" was not agreed and the user does not confirm the sketch, publish no tickets. Start the reply with the "Missing from the spec" line. The next commands are `/grill`, then `/spec` again. The approval of the breakdown is also the approval of the label `ready-for-agent`. Add no other step. If `../tickets/SKILL.md` is missing, tell the user the next command: type `/tickets` in this same session. The user can also type `/tickets` alone later, for a spec that exists.
+10. Break the spec into tickets, in the same run, so the user does not type `/tickets`. Read `../tickets/SKILL.md` and follow its steps 1 to 8, with this spec as the plan. Show the breakdown in its format. End the message with one approval: "Do these test boundaries match, and is the breakdown right? Reply approve to publish the tickets and build them all, or approve, no build to publish only." Wait. Publish nothing before a clear yes. After the yes, follow steps 6 to 9 of `../tickets/SKILL.md` in the same run. Its step 9 goes on to the all mode of `build`. If "Test boundaries" was not agreed and the user does not confirm the sketch, publish no tickets. Start the reply with the "Missing from the spec" line. The next commands are `/grill`, then `/spec` again. The approval of the breakdown is also the approval of the label `ready-for-agent` and of the build. Add no other step. If `../tickets/SKILL.md` is missing, tell the user the next command: type `/tickets` in this same session. The user can also type `/tickets` alone later, for a spec that exists.
     No fence yet
 
 ## When to skip the spec
