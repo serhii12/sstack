@@ -23,10 +23,9 @@ Every failure prints as `FAIL <code>: <what failed>. Fix: <what to do>.` When se
 | 18 | The latest review of a reviewer requests changes. | needs-person | Stop. A person decides. |
 | 19 | A review thread is unresolved. | needs-person | Stop. A person resolves it. |
 | 20 | The review file is missing or stale, or its ranges have a gap or do not cover the branch. A chain that does not start at the merge base of the head and the base of the pull request does not cover it. A clean merge of the default branch needs no new review. The head is covered when a merge of the reviewed end and the merge base gives the head tree. A conflict, an edit in the merge commit, a dropped base change or a git older than 2.38 gives 20. An open finding that is not of severity low gives 20 too. | fix, needs-person (open findings) | Do what step 8 of `SKILL.md` says for exit 20. |
-| 28 | An acceptance check has the status `fail` in the evidence index. `untested` does not block. | stopped | Stop. `land` writes no new code for it. The user can type `/build` to fix the change. `prove` runs again there. |
+| 28 | An acceptance check has the status `fail` in the evidence index. `untested` does not block. | stopped | Stop. `land` writes no new code for it. The agent can load `build` to fix the change. `prove` runs again there. |
 | 21 | The risk is high and no person approved the head. | needs-person | Hand off. Stop. |
 | 24 | The repo does not allow the merge method of the config. | stopped | Stop. A person fixes the config. |
-| 27 | `--owner-approved` was in use and the note on the pull request did not post. Nothing merged. | stopped | Stop. Report the message. |
 | 25 | GitHub refused the merge. A push after the check also gives 25. | stopped | Stop. Report the message. |
 | 26 | The merge is not visible after the call, for example in a merge queue. | stopped | Report the pull request as open. |
 | 29 | `close-ticket`: the pull request is not merged, or the ticket file has no `Status:` line. | stopped | Leave the ticket as it is. Report it. |
@@ -71,7 +70,7 @@ The cap of 2 fix rounds is a safety limit. A person can change it for one run wi
 
 ## States of a land run
 
-One run of `/land` is in one of these states. The exit codes move it.
+One run of the land skill is in one of these states. The exit codes move it.
 
 | State | Entered when | Leaves to |
 | --- | --- | --- |
@@ -82,7 +81,7 @@ One run of `/land` is in one of these states. The exit codes move it.
 | fixing | A check failed (at most 2 rounds), or the default branch must come into the task branch. | waiting |
 | checks-green | `land-wait.mjs` exits 0. | merged (gate 0), reviewing (gate 20), needs-person (gate 21, 18, 19, 20 with open findings), waiting (gate 15, 16), fixing (gate 12, 17), stopped (gate 28 and each other code) |
 | reviewing | `peer-review` runs once for the new commits. | waiting |
-| needs-person | A person must act. The run ends. | checks-green (the user types `/land` again) |
+| needs-person | A person must act. The run ends. | checks-green (the agent runs the merge check again after a person approves) |
 | merged | The gate printed `MERGED`, or exit 10 says "already merged". The ticket closes here. | reported |
 | stopped | A stop that the agent cannot fix. | reported |
 | reported | The report is printed. | (end) |
@@ -127,7 +126,6 @@ A private repo on the GitHub Free plan has no branch protection, no rulesets and
 
 - If the review file tells the truth. The script checks only its commits, its shape and its finding lines. The file can hold one `Range:` line for each review. The ranges must make one chain from the merge base of the pull request to the head. A later block with the same finding id decides the status of that finding.
 - If a person approved for a good reason. Approval is a decision of a person.
-- If the user typed the approval. The script sees only the flag `--owner-approved <sha>`.
 - If a check tests the right thing. A required check that always passes still passes.
 - If the branch has the newest CI files. A branch that started before a CI change runs the old CI on a push. The ruleset rule 3 holds this.
 - What a symlink or a submodule pointer brings in. Each one gets the level of its own path.

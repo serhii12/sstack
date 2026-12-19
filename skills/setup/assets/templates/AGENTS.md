@@ -14,9 +14,9 @@ The mark (agent) shows an agent skill. The agent can also load it on its own.
 - Not sure where to start: `/start`. It sorts the task and names the next command. Its `SKILL.md` lists every command.
 - Once for each repo: `/setup` chooses the issue tracker.
 - A code change: `/grill` (agent), then `/spec`, then `/tickets`, then `/build` for each ticket. `/build` opens the pull request and merges through the merge gate. Only a high risk waits for you.
-- A bug: `/diagnose` (agent) finds the cause and fixes it with a test. Then `/peer-review` (agent), then `/land`.
-- A change made by hand: `/peer-review` (agent), then `/land`.
-- A request to ship: `/land`. It opens the pull request and merges only through its merge gate.
+- A bug: `/diagnose` (agent) finds the cause and fixes it with a test. Then `/peer-review` (agent). Then ask the agent to ship it.
+- A change made by hand: `/peer-review` (agent). Then ask the agent to ship it.
+- A request to ship: ask the agent to ship it. `/land` (agent) opens the pull request and merges only through its merge gate.
 - A report that another person filed: `/triage`.
 - A design question that talk cannot settle: `/prototype` (agent) builds throwaway code on `prototype/<name>`, then `/grill` (agent) uses the verdict.
 - Options with real trade-offs: `/decide` (agent). Proof of acceptance checks: `/prove` (agent).

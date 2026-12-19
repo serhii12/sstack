@@ -9,7 +9,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, w
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { EXIT, GATE_STATES, localGit, preflight, MERGE_PHASES, OWNER_NOTE, REVIEW_STATES, acceptanceResults, closeTicketText, decide, gateState, gather, main as checkMain, mergeNow, parseReview, reviewEvidence, simulatedGit } from "../../skills/land/scripts/land-check.mjs";
+import { EXIT, GATE_STATES, localGit, preflight, MERGE_PHASES, REVIEW_STATES, acceptanceResults, closeTicketText, decide, gateState, gather, main as checkMain, mergeNow, parseReview, reviewEvidence, simulatedGit } from "../../skills/land/scripts/land-check.mjs";
 import { CHECK_STATES, FetchError, builtinRule, checksState, ghFetcher, levelOf, quoteName, readConfig, untrustedBlock } from "../../skills/land/scripts/land-lib.mjs";
 import { riskFromGit } from "../../skills/land/scripts/land-risk.mjs";
 import { OUTCOMES, formatEvents, loadState, newState, poll, run as waitRun, soundState } from "../../skills/land/scripts/land-wait.mjs";
@@ -60,21 +60,9 @@ const run = (over) => ({ id: 11, name: "test", head_sha: HEAD, status: "complete
 expectLevel("ruling: a medium change passes with no approval", { files: [{ filename: "src/total.js", status: "modified" }], pr: { changed_files: 1 } }, "medium", 0);
 expectLevel("ruling: a path that matches no glob is medium and passes", { files: [{ filename: "server/pay.js", status: "modified" }], pr: { changed_files: 1 } }, "medium", 0);
 expectLevel("ruling: a high change with no approval stops", CI_FILE, "high", 21);
-test("ruling: --owner-approved skips the approval gate and no other gate", { timeout: 120000 }, () => {
-  let v = gate(CI_FILE, { ownerApproved: HEAD });
-  assert.equal(v.exitCode, 0, JSON.stringify(v.failures));
-  assert.equal(v.ownerApprovalUsed, true);
-  for (const [patch, code] of [
-    [{ checkRuns: [run({ conclusion: "failure" })] }, 17], [{ checkRuns: [] }, 15], [{ pr: { changed_files: 1, draft: true } }, 11], [{ pr: { changed_files: 1, mergeable: false } }, 12],
-    [{ pr: { changed_files: 1, auto_merge: { merge_method: "squash" } } }, 22], [{ review: { text: "nothing" } }, 20], [{ threads: [{ isResolved: false }] }, 19],
-    [{ reviews: [approval({ state: "CHANGES_REQUESTED" })] }, 18], [{ pr: { changed_files: 1, base: { ref: "release" } } }, 13], [{ pr: { changed_files: 1, state: "closed" } }, 10],
-  ]) {
-    v = gate({ ...CI_FILE, ...patch }, { ownerApproved: HEAD });
-    assert.equal(v.exitCode, code, `${JSON.stringify(patch)}: ${JSON.stringify(v.failures.map((f) => f.code))}`);
-  }
-  // The flag is not used when the risk is not high, or when a person approved on GitHub.
-  assert.equal(gate({}, { ownerApproved: HEAD }).ownerApprovalUsed, false);
-  assert.equal(gate(high(), { ownerApproved: HEAD }).ownerApprovalUsed, false);
+test("ruling: a high change stays at exit 21 with no person, and a passed owner sha changes nothing", { timeout: 120000 }, () => {
+  assert.equal(gate(CI_FILE, { ownerApproved: HEAD }).exitCode, 21);
+  assert.equal(gate(CI_FILE).exitCode, 21);
 });
 
 // ---------------------------------------------------------------------------
@@ -870,45 +858,9 @@ test("merge: when GitHub deleted the branch itself, the script says yes. When th
   assert.equal(there.code, 0);
 });
 
-test("owner approval: the note is posted before the merge call, with the risk and the rule", { timeout: 120000 }, () => {
-  const s = stateWith(CI_FILE);
-  let merged = false;
-  const extra = { "GET repos/acme/cart/pulls/7": () => (merged ? mergedPr(s) : s.pr), "PUT repos/acme/cart/pulls/7/merge": () => { merged = true; return { merged: true }; }, "DELETE repos/acme/cart/git/refs/heads/agent/total-fix-1a2": null, "POST repos/acme/cart/issues/7/comments": { id: 55 } };
-  const stop = runMain(s, extra);
-  assert.equal(stop.code, 21);
-  assert.ok(!stop.calls.some((c) => c.method === "POST" || c.method === "PUT"));
-  assert.match(stop.out, /STATE needs-person: exit 21\./);
-  const r = runMain(s, extra, [...mainArgs, "--owner-approved", HEAD]);
-  assert.equal(r.code, 0, r.err);
-  const writes = r.calls.filter((c) => c.method && c.method !== "GET");
-  assert.deepEqual(writes.map((c) => c.method), ["POST", "PUT", "DELETE"]);
-  assert.equal(writes[0].fields.body, "Merged on the word of the repo owner in the session. Risk: high, rule builtin:ci-workflow.");
-  assert.equal(writes[0].fields.body, OWNER_NOTE({ level: "high", rule: "builtin:ci-workflow" }));
-  assert.match(r.out, /Owner approval note posted: yes\./);
-});
-
-test("owner approval: no note and a plain merge when the flag is not needed", { timeout: 120000 }, () => {
-  const s = stateWith({});
-  let merged = false;
-  const r = runMain(s, { "GET repos/acme/cart/pulls/7": () => (merged ? mergedPr(s) : s.pr), "PUT repos/acme/cart/pulls/7/merge": () => { merged = true; return { merged: true }; }, "DELETE repos/acme/cart/git/refs/heads/agent/total-fix-1a2": null }, [...mainArgs, "--owner-approved", HEAD]);
-  assert.equal(r.code, 0, r.err);
-  assert.ok(!r.calls.some((c) => c.method === "POST"));
-  assert.match(r.out, /--owner-approved was passed and not used/);
-});
-
-test("owner approval: a note that does not post stops the merge with exit 27", { timeout: 120000 }, () => {
-  const s = stateWith(CI_FILE);
-  for (const answer of [new FetchError("gh: Forbidden (HTTP 403). Fix: x.", { status: 403 }), null, { message: "no id" }]) {
-    const r = runMain(s, { "POST repos/acme/cart/issues/7/comments": answer, ...MERGE_OK(s) }, [...mainArgs, "--owner-approved", HEAD]);
-    assert.equal(r.code, 27, r.out + r.err);
-    assert.ok(!r.calls.some((c) => c.method === "PUT"), "no merge call");
-    assert.ok(!/^MERGED/m.test(r.out));
-  }
-});
-
 test("the gate never sends --admin, never turns on auto-merge and never approves", { timeout: 120000 }, () => {
   const s = stateWith(CI_FILE);
-  const r = runMain(s, { "POST repos/acme/cart/issues/7/comments": { id: 1 }, ...MERGE_OK(s) }, [...mainArgs, "--owner-approved", HEAD]);
+  const r = runMain(s, { ...MERGE_OK(s) }, mainArgs);
   const all = JSON.stringify(r.calls);
   assert.ok(!/admin|auto[-_]?merge|enablePullRequestAutoMerge|\/reviews"|APPROVE|rulesets|protection/i.test(all.replace(/"api":"repos\/acme\/cart\/pulls\/7\/reviews\?[^"]*"/g, "")), all);
 });
@@ -946,9 +898,6 @@ test("L9: an acceptance check with the status fail blocks (exit 28). An untested
   r = runMain(s, {}, mainArgs.slice(0, -1));
   assert.equal(r.code, 0);
   assert.match(r.out, /no evidence index was found beside the review file\. Report every check as untested\./);
-  // The owner approval skips the approval gate only.
-  r = runMain(stateWith(CI_FILE), { "POST repos/acme/cart/issues/7/comments": { id: 1 }, ...MERGE_OK(s) }, [...mainArgs, "--owner-approved", HEAD], { index: index(["fail"]) });
-  assert.equal(r.code, 28);
 });
 
 test("L3: close-ticket sets Status: closed only when GitHub shows the merge", { timeout: 120000 }, () => {
@@ -1000,7 +949,7 @@ test("states: every exit code of the gate maps to one state, and every review st
   }
   assert.equal(gate({ review: { text: "x" } }).exitCode, 20);
   assert.equal(decide(stateWith({}), { review: { state: "a state that nobody knows" } }).exitCode, 20, "an unknown review state blocks");
-  assert.deepEqual(MERGE_PHASES, ["method-allowed", "owner-note-posted", "merge-sent", "merge-seen", "branch-deleted"]);
+  assert.deepEqual(MERGE_PHASES, ["method-allowed", "merge-sent", "merge-seen", "branch-deleted"]);
 });
 
 test("states: checksState gives exactly one state of CHECK_STATES", { timeout: 120000 }, () => {

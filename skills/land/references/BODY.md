@@ -64,7 +64,7 @@ Made with <agent tool> and <model>.
 
 ## Comments on the pull request
 
-`land` posts no comment as a rule. The merge check posts one note when it merges on the word of the user. If the user asks for a comment, do these steps:
+`land` posts no comment as a rule. The merge check posts no note. If the user asks for a comment, do these steps:
 
 - Say in the first line that an agent wrote it, and for which ticket.
 - Lead with the conclusion. Cite the code, the check or the command output.

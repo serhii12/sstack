@@ -639,7 +639,7 @@ export const ALLOW_RULES = [
   ],
   ["Bash(node .claude/skills/*)", null],
   ["Bash(./.stack/check)", "`./.stack/check`: the project check, the same file that the commit hook runs."],
-  ["Bash(gh --version)", "`gh --version`, `gh auth status`, `gh repo view`, `gh issue view|list|create`, `gh pr list|view|diff|create|checks`, `gh run view|rerun`: read, create or rerun only, for /setup, /tickets, /build and /land."],
+  ["Bash(gh --version)", "`gh --version`, `gh auth status`, `gh repo view`, `gh issue view|list|create`, `gh pr list|view|diff|create|checks`, `gh run view|rerun`: read, create or rerun only, for /setup, /tickets, /build and the land skill."],
   ["Bash(gh auth status)", null],
   ["Bash(gh repo view:*)", null],
   ["Bash(gh issue view:*)", null],

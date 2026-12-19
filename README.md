@@ -16,7 +16,7 @@ flowchart TD
   S -->|"a bug with<br/>clear behavior"| DG["/diagnose<br/>a failing command first"]
   S -->|"work made by hand"| HR["/peer-review<br/>local review file"]
   DG -->|"to ship the fix"| HR
-  HR -->|"/land"| SH
+  HR -->|"ask the agent to ship it"| SH
 
   subgraph P1["1. Agree"]
     G["/grill<br/>rounds of questions,<br/>each with a recommended answer"] --> C{"You confirm<br/>the summary?"}
@@ -73,11 +73,11 @@ flowchart TD
 | 2. Plan | `/spec`, then `/tickets` | A draft spec, after you confirm its test boundaries. Then a list of small tickets. |
 | 3. Build | `/build` for each ticket, or nothing when a runner starts it | Tested code on a task branch, with a review file. |
 | 4. Prove | Nothing. `/build` runs `prove`. You can also type `/prove` or say "prove it". | Evidence for each acceptance check. For work you can see: screenshots or video. |
-| 5. Ship | Nothing. `/build` runs the steps of `land`. | A pull request with the evidence. It merges when the checks pass. Only a high risk waits for a person. Type `/land` for a branch that `/build` did not ship. |
+| 5. Ship | Nothing. `/build` runs the steps of `land`. | A pull request with the evidence. It merges when the checks pass. Only a high risk waits for a person, who merges on GitHub. For a branch that `/build` did not ship, ask the agent to ship it. |
 
 Two side entrances join the loop. `/triage` takes a report that another person filed and ends at a ticket for `/build`. `/prototype` answers a design question during a grill. Its code stays on a `prototype/<name>` branch and never merges into `main`. `/build` can take its tested logic into the real code, with tests.
 
-Work that you made by hand, or a fix from `/diagnose`, has no review file. Type `/peer-review`. The review file stays local, so do not commit it. Then type `/land`.
+Work that you made by hand, or a fix from `/diagnose`, has no review file. Type `/peer-review`. The review file stays local, so do not commit it. Then ask the agent to ship it.
 
 After the merge, `/build` names the next command, and `/retro` if the session was hard. `/retro` turns a mistake from the session into a check or a reviewer standard.
 
@@ -109,7 +109,7 @@ You type a typed skill as a command. The agent loads an agent skill when it need
 | `skills/prototype` | agent | Builds throwaway code on its own `prototype/<name>` branch to answer one design question. The branch never merges into `main`. If a ticket holds the question, it leaves a pointer to the branch on that ticket. |
 | `skills/friction` | agent | Files a lasting problem in the repo or its tools as an issue with a priority. |
 | `skills/retro` | typed | Lists the mistakes of the agent in a session, proposes one fix for each, and waits for approval. |
-| `skills/land` | typed | `/build` runs its steps as the last step. Type `/land` for a branch that `/build` did not ship. Pushes a finished ticket branch and its evidence, opens the pull request with the evidence, waits for the checks, and merges through the merge gate. Only a high risk needs a person. A change in `.claude/`, `.agents/`, `.codex/`, `.stack/`, the git hooks or the CI files is always high risk. Data migrations, dependency manifests and agent instruction files are high risk by default. A clean merge of the default branch needs no new review. A flaky check gets one rerun, which is not a fix round. |
+| `skills/land` | agent | `/build` loads it as the last step. The agent also loads it when you ask it to ship a branch that you made by hand. Pushes a finished ticket branch and its evidence, opens the pull request with the evidence, waits for the checks, and merges through the merge gate. Only a high risk needs a person. A change in `.claude/`, `.agents/`, `.codex/`, `.stack/`, the git hooks or the CI files is always high risk. Data migrations, dependency manifests and agent instruction files are high risk by default. A clean merge of the default branch needs no new review. A flaky check gets one rerun, which is not a fix round. |
 | `hooks/guard-git.mjs`, `hooks/git-policy.mjs` | hook | The git guard. It blocks git commands that skip checks, force pushes, deletes of `main` or `master` on the remote, and writes to guard files. It is the hook adapter for Claude Code and Codex. |
 | `templates/githooks/prepare-commit-msg` | git hook | Runs `.stack/check` before every commit, also when `git commit -n` skips the other hooks. |
 | `templates/` | template | The files that the installer copies: `AGENTS.md`, `GLOSSARY.md`, the decision record template, the Claude Code settings, the Codex hook file and the git hook. `templates/github/agent-build.yml` is opt-in: a person copies it to `.github/workflows/`. |

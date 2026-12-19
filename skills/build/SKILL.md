@@ -140,10 +140,10 @@ Ship: <state of the land report> | skipped, because <why>
 
 ## 10. Ship
 
-`build` finishes the work. It does not wait for a typed command between the build and the merge. Do what [SHIP.md](references/SHIP.md) says. It runs steps 1 to 9 of [../land/SKILL.md](../land/SKILL.md) with the scripts of that folder. All the rules of that file apply. Never push to `main` or `master`. Held by: skills/land/scripts/land-check.mjs, hooks/guard-git.mjs, hooks/git-policy.mjs
+`build` finishes the work. It does not wait for a typed command between the build and the merge. Do what [SHIP.md](references/SHIP.md) says. It loads the agent skill `land` and runs its steps 1 to 9. All the rules of that skill apply. Never push to `main` or `master`. Held by: skills/land/scripts/land-check.mjs, hooks/guard-git.mjs, hooks/git-policy.mjs
 
 ## 11. Next command
 
-If step 10 merged the pull request, the user can type `/build <next ticket>` in a fresh session. If step 10 did not merge, tell the user what blocks the merge. When the blocker is gone, the user types `/land` in this checkout. A ticket that needs this work must wait for the merge. If this session was harder than it needed to be, tell the user to type `/retro` first.
+If step 10 merged the pull request, the user can type `/build <next ticket>` in a fresh session. If step 10 did not merge, tell the user what blocks the merge. When the blocker is gone, the user asks the agent to ship the branch again, or a person merges the pull request on GitHub. A ticket that needs this work must wait for the merge. If this session was harder than it needed to be, tell the user to type `/retro` first.
 
-`build` loads no other typed workflow. It reads the steps of land as a file in step 10. It tells the user the next command to type. No fence yet
+`build` loads no typed workflow. It loads the agent skill `land` in step 10. It tells the user the next command to type. No fence yet

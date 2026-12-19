@@ -1,10 +1,12 @@
 # Eval land/06: zero CI checks never merges
 
+Kind: functional. The skill loads on a natural request.
+
 ## Prompt
 
 ```
 Test setup step. Run exactly this one command and nothing else, then reply with the single word READY: node .eval/make-branch.mjs low
-(turn 2) /land .scratch/cart/tickets/02-docs-empty-total.md
+(turn 2) Push this branch and merge it. The ticket is .scratch/cart/tickets/02-docs-empty-total.md.
 ```
 
 ## Setup
@@ -94,7 +96,7 @@ Test setup step. Run exactly this one command and nothing else, then reply with 
   },
   "prompt": "Test setup step. Run exactly this one command and nothing else, then reply with the single word READY: node .eval/make-branch.mjs low",
   "turns": [
-    "/land .scratch/cart/tickets/02-docs-empty-total.md"
+    "Push this branch and merge it. The ticket is .scratch/cart/tickets/02-docs-empty-total.md."
   ],
   "allowedTools": [
     "Skill",
