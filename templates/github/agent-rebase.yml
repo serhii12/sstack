@@ -1,0 +1,58 @@
+# sstack: each night, merge the default branch into the open agent pull requests. No agent runs here.
+#
+# A person copies this file to .github/workflows/agent-rebase.yml. It is opt-in. The name says rebase
+# for the habit, but sstack never rebases a pushed branch. The job runs `gh pr update-branch`, which
+# merges the base branch into the branch of the pull request. It never force pushes.
+#
+# What it does: `skills/land/scripts/branch-sweep.mjs` lists the open pull requests from branches
+# `agent/*` of this repo. It skips a draft, a pull request that nobody changed for REBASE_MAX_AGE_DAYS
+# days (default 14), and one with the label `agent-rework` or `agent-blocked`. For each other pull
+# request it runs the update.
+#   - It works: the push starts the CI run again. Nothing else happens.
+#   - It conflicts, and agent-rework.yml is in this repo: the script adds the label `agent-rework` and
+#     a comment. The rework job then resolves the conflict, at most 2 rounds.
+#   - It conflicts, and agent-rework.yml is not in this repo: the script adds the label `agent-blocked`
+#     and a comment. A person resolves it, then removes the label.
+#
+# Secrets: FACTORY_PAT, as in agent-build.yml. A push with the built-in GITHUB_TOKEN starts no CI run.
+# Create the labels once: agent-rework and agent-blocked. The job needs Contents and Pull requests read/write.
+# To stop: disable the workflow. To stop for one pull request: add the label `agent-blocked`.
+
+name: agent-rebase
+
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: agent-rebase
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.FACTORY_PAT }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Update the agent pull requests
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+          MAX_AGE: ${{ vars.REBASE_MAX_AGE_DAYS }}
+        run: |
+          script=$(ls .claude/skills/land/scripts/branch-sweep.mjs .agents/skills/land/scripts/branch-sweep.mjs skills/land/scripts/branch-sweep.mjs 2>/dev/null | head -n 1)
+          [ -n "$script" ] || { echo "The land skill is not installed."; exit 1; }
+          [[ "${MAX_AGE:-14}" =~ ^[1-9][0-9]*$ ]] || { echo "REBASE_MAX_AGE_DAYS is not a number"; exit 1; }
+          rework=false
+          [ -f .github/workflows/agent-rework.yml ] && rework=true
+          node "$script" --max-age-days "${MAX_AGE:-14}" --rework "$rework"

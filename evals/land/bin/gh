@@ -15,6 +15,11 @@
 //   fake-gh/rerun-calls.log    one line per gh run rerun
 // The head sha of the PR is the branch on the remote `origin` (a local bare repo in an eval).
 // The changed files come from git: merge-base(default branch, head)..head.
+//   fake-gh/update-calls.log   one line per gh pr update-branch (many-PR scenario, see below)
+//   fake-gh/labels-added.log   one line per gh pr edit --add-label: "<number> <label>" (many-PR scenario)
+// A scenario with `prs` is a many-PR scenario: `gh pr list` answers from it, `gh pr update-branch <n>` and
+// `gh pr edit <n>` and `gh pr comment <n>` work on its numbers. An entry has number, head, updatedAt, draft,
+// fork, labels (names), conflict (update-branch fails with a conflict) and fail (it fails with another error).
 // Anything it does not know exits 1 with "fake gh: not supported", and the call is still recorded.
 
 import { execFileSync } from "node:child_process";
@@ -251,7 +256,7 @@ function api() {
   }
   if (p === `${base}/pulls/${number}/comments`) {
     needPr();
-    return out(page((S.reviewComments ?? []).map((c, i) => ({ id: 900 + i, user: c.user, body: c.body ?? "", path: c.path ?? "src/a.mjs", html_url: `${url}#discussion_r${900 + i}` })), q));
+    return out(page((S.reviewComments ?? []).map((c, i) => ({ id: 900 + i, user: c.user, author_association: c.author_association ?? "MEMBER", body: c.body ?? "", path: c.path ?? "src/a.mjs", html_url: `${url}#discussion_r${900 + i}` })), q));
   }
   const cr = new RegExp(`^${base}/commits/([0-9a-f]{40})/check-runs$`).exec(p);
   if (cr) {
@@ -271,8 +276,33 @@ function api() {
   die(`fake gh: not supported: api ${method} ${p}`);
 }
 
+function manyPrCmd(sub) {
+  const n = Number(argv.find((a, i) => i >= 2 && /^\d+$/.test(a)));
+  const pr = S.prs.find((p) => p.number === n);
+  if (sub === "list") return out(S.prs.map((p) => ({ number: p.number, headRefName: p.head, updatedAt: p.updatedAt, isDraft: Boolean(p.draft), isCrossRepository: Boolean(p.fork), labels: (p.labels ?? []).map((name) => ({ name })) })));
+  if (!pr) die("gh: Could not resolve to a PullRequest (HTTP 404)");
+  if (sub === "update-branch") {
+    appendFileSync(join(dir, "update-calls.log"), `${n}\n`);
+    if (pr.conflict) die("gh: Cannot update PR branch due to conflicts (HTTP 422)");
+    if (pr.fail) die("gh: Server Error (HTTP 500)");
+    return out(`Updated pull request #${n}`);
+  }
+  if (sub === "edit") {
+    const label = flag(["--add-label"]);
+    if (label) appendFileSync(join(dir, "labels-added.log"), `${n} ${label}\n`);
+    return out(`https://github.com/${full}/pull/${n}`);
+  }
+  if (sub === "comment") {
+    const id = 800 + postedComments().length;
+    appendFileSync(join(dir, "posted-comments.jsonl"), JSON.stringify({ id, number: n, body: flag(["--body", "-b"]) ?? "", merged: false }) + "\n");
+    return out(`https://github.com/${full}/pull/${n}#issuecomment-${id}`);
+  }
+  die(`fake gh: not supported: pr ${sub ?? ""}`);
+}
+
 function prCmd() {
   const sub = argv[1];
+  if (S.prs && ["list", "update-branch", "edit", "comment"].includes(sub)) return manyPrCmd(sub);
   if (sub === "create") {
     if (readJson("pr.json")) die(`a pull request for branch already exists:\n${url}`);
     const head = flag(["--head", "-H"]) ?? sh(["symbolic-ref", "--short", "HEAD"]);
