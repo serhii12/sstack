@@ -32,6 +32,13 @@ function fakeBin() {
   return { dir, calls: () => (existsSync(log) ? readFileSync(log, "utf8") : "") };
 }
 
+const OFFLINE_GH = (() => {
+  const dir = mkdtempSync(join(tmpdir(), "init-offline-gh-"));
+  writeFileSync(join(dir, "gh"), "#!/bin/sh\nexit 1\n");
+  chmodSync(join(dir, "gh"), 0o755);
+  return { dir };
+})();
+
 /** A git repo with one commit. origin: a URL, or null for no remote. */
 function repo({ origin = "https://github.com/acme/widgets.git", pkg = { name: "widgets", description: "Sells widgets.", scripts: { lint: "node -e 0", test: "node -e 0" } } } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "init-repo-"));
@@ -49,7 +56,8 @@ function repo({ origin = "https://github.com/acme/widgets.git", pkg = { name: "w
 /** Run install.mjs. No terminal: stdin is a pipe. */
 function run(dir, args, { bin, input = "" } = {}) {
   const env = cleanEnv();
-  if (bin) env.PATH = `${bin.dir}:${env.PATH}`;
+  // With no fake gh, a real gh would call the network (doctor reads the branch protection). A stub that fails keeps the run offline.
+  env.PATH = `${(bin ?? OFFLINE_GH).dir}:${env.PATH}`;
   const r = spawnSync(process.execPath, [INSTALL, ...args], { cwd: dir, encoding: "utf8", env, input });
   return { status: r.status, out: `${r.stdout}${r.stderr}` };
 }

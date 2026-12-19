@@ -39,6 +39,9 @@
 // A pass writes `summary.json` in the queue folder (ticket, exit, duration, log for each run). A pass takes a
 // lock file in the git common dir (`sstack-queue.lock`), so two passes cannot run at once.
 //
+// A ticket with the line `Door: one-way` waits for a person. It starts only with the label `human-approved`
+// (GitHub) or an `Approved-by:` line (local). A ticket with no Door line is not blocked by this rule.
+//
 // When a run fails, the script marks the ticket so that it is visible and the next pass skips it:
 //   github  adds the label `agent-blocked`, removes the ready label, and comments on the issue.
 //           To try again, a person adds the ready label (or `agent-rebuild` in the Actions workflow).
@@ -67,6 +70,15 @@ export const BLOCKED_LABEL = "agent-blocked";
 export const LOCK_FILE = "sstack-queue.lock";
 // The line that a failed run leaves in a local ticket. A person deletes it to try again.
 const BLOCKED_LINE = /^agent-blocked:/m;
+export const APPROVED_LABEL = "human-approved";
+const ONE_WAY = /^\s*Door:\s*one-way/im;
+const APPROVED_LINE = /^\s*Approved-by:\s*\S/im;
+
+/** Does a one-way door still wait for a person? text: the ticket file or the issue body. */
+export function doorWaits(text, labels = [], tracker = "local") {
+  if (!ONE_WAY.test(text ?? "")) return false;
+  return tracker === "github" ? !labels.includes(APPROVED_LABEL) : !APPROVED_LINE.test(text);
+}
 const AGENTS = { claude: ["claude", "-p", "{prompt}"], codex: ["codex", "exec", "{prompt}"] };
 
 class UsageError extends Error {}
@@ -195,7 +207,7 @@ function candidates(root, tracker) {
     return { items: listLocal(root).map((p) => ({ id: p, key: taskKey(p), arg: p, path: p })) };
   }
   const label = readyLabel(root);
-  const r = gh(["issue", "list", "--state", "open", "--label", label, "--json", "number,title"], root);
+  const r = gh(["issue", "list", "--state", "open", "--label", label, "--json", "number,title,body,labels"], root);
   if (!r.ok) return { items: [], error: `Cannot list issues with the label "${label}" (${r.err || "gh failed"}). Fix: run \`gh auth status\`, then run this script again.` };
   let list;
   try {
@@ -203,12 +215,14 @@ function candidates(root, tracker) {
   } catch {
     return { items: [], error: "Cannot read the output of `gh issue list`. Fix: update `gh`, then run this script again." };
   }
-  return { items: list.map((i) => ({ id: `#${i.number}`, key: `issue-${i.number}`, arg: String(i.number), number: i.number })) };
+  return { items: list.map((i) => ({ id: `#${i.number}`, key: `issue-${i.number}`, arg: String(i.number), number: i.number, body: i.body ?? "", labels: (i.labels ?? []).map((l) => l.name ?? l) })) };
 }
 
 /** Is the ticket ready to start? Returns { ok, why }. */
 function readiness(root, item, tracker) {
   if (item.key === null) return { ok: false, why: "its file name gives no task key (lowercase letters, digits, hyphens)" };
+  const door = tracker === "local" ? readFileSync(item.path, "utf8") : item.body;
+  if (doorWaits(door, item.labels, tracker)) return { ok: false, why: "Door is one-way, a person must approve" };
   if (tracker === "local") {
     const r = checkTicket(item.path);
     if (r.code !== 0) return { ok: false, why: `blocked: ${r.messages[0] ?? "the blocker check failed"}` };

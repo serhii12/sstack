@@ -10,7 +10,7 @@ For each pass, the runner does these steps:
 2. List the ready tickets.
    - Local: each file `.scratch/*/tickets/*.md` with `Status: open`.
    - GitHub: each open issue with the label of the `ready-for-agent` role. The label comes from `docs/agents/triage-labels.md`. The default is `ready-for-agent`.
-3. If a blocker is not merged, skip the ticket. If another worktree or branch already builds it, skip the ticket. The runner prints one line for each skipped ticket with the reason.
+3. If a blocker is not merged, skip the ticket. Skip a ticket that has the line `Door: one-way` and no approval. The approval is the label `human-approved` (GitHub) or an `Approved-by:` line (local). A ticket with no Door line is not blocked by this rule. If another worktree or branch already builds it, skip the ticket. The runner prints one line for each skipped ticket with the reason.
 4. Run `git fetch origin`. Then make one worktree for each ticket: `git worktree add --detach ../<repo>-queue/<task key> <base ref>`. `/build` makes the task branch itself.
 5. Run the agent in that worktree with the prompt `/build <ticket>`. A local ticket file is not in the worktree, so the prompt holds its absolute path.
 6. Write the output of the run to `../<repo>-queue/<task key>.log`. Print one line for each run with the exit code and the log path.
@@ -68,6 +68,8 @@ A runner on your machine shares its CPU and its checkout folder with you. A disp
 4. Add the repo variable `AGENT_ALLOWED_COMMANDS`. It is required. Put the test and lint commands of your project in it, one allow rule on each line, for example `Bash(npm test:*)`. If it is empty, the run fails at once with a message.
 5. Limit issue creation to collaborators. The agent reads the text of the issue.
 6. Turn on branch protection that requires the CI checks. `doctor` warns when the default branch has none.
+
+Before the agent starts, the workflow checks the door and lints the ticket. If the issue says `Door: one-way` and has no label `human-approved`, the job comments on the issue and fails. Then `tickets-lint.mjs --stdin` checks the issue (title, body and labels as JSON) and a failed lint stops the job. Both stops mark the issue as blocked.
 
 The workflow installs the dependencies of the project before the agent starts. It detects the lockfile: `bun install --frozen-lockfile`, `pnpm install --frozen-lockfile`, `yarn install --frozen-lockfile` or `npm ci`. For another language, add a step.
 

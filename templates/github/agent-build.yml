@@ -111,6 +111,17 @@ jobs:
             exit 1
           fi
 
+      # A ticket with `Door: one-way` needs a person. The label `human-approved` is that approval.
+      - name: Check the door of the ticket
+        run: |
+          gh issue view "$ISSUE" --json body,labels > "$RUNNER_TEMP/door.json"
+          if jq -e '(.body | test("(^|\\n)[ \\t]*Door:\\s*one-way"; "i")) and ([.labels[].name] | index("human-approved") | not)' "$RUNNER_TEMP/door.json" > /dev/null; then
+            echo "Issue #$ISSUE has Door: one-way and no label human-approved. A person must read it and add the label, then add the label ready-for-agent again." > "$RUNNER_TEMP/door.md"
+            gh issue comment "$ISSUE" --body-file "$RUNNER_TEMP/door.md" || true
+            echo "::error::Door is one-way, a person must approve. Fix: add the label human-approved to issue #$ISSUE."
+            exit 1
+          fi
+
       - name: Clear the retry labels
         run: |
           gh issue edit "$ISSUE" --remove-label agent-rebuild --remove-label agent-blocked || true
@@ -126,6 +137,10 @@ jobs:
           elif [ -f yarn.lock ]; then corepack enable && yarn install --frozen-lockfile
           elif [ -f package-lock.json ] || [ -f npm-shrinkwrap.json ]; then npm ci
           else echo "No lockfile for node. Skipping the install. Add a step here for other languages."; fi
+
+      - name: Lint the ticket
+        run: |
+          gh issue view "$ISSUE" --json body,labels > "$RUNNER_TEMP/ticket.json" && node .agents/skills/tickets/scripts/tickets-lint.mjs --stdin < "$RUNNER_TEMP/ticket.json"
 
       - name: Turn on the git hooks of the stack
         run: |

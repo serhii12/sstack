@@ -376,3 +376,36 @@ test("a second pass stops at the lock, and a stale lock is taken", () => {
 test("--timeout, --retries and --lock-hours reject bad values", () => {
   for (const a of [["--timeout", "0"], ["--timeout", "abc"], ["--retries", "2"], ["--lock-hours", "0"]]) assert.throws(() => parseArgs(a), /needs/);
 });
+
+// ---- Door: one-way
+
+test("a one-way ticket waits for a person; an Approved-by line, a two-way door or no Door line starts", () => {
+  const w = world();
+  ticket(w, "01-oneway.md", `${TICKET("open")}\nDoor: one-way\n`);
+  ticket(w, "02-approved.md", `${TICKET("open")}\nDoor: one-way\nApproved-by: kolos\n`);
+  ticket(w, "03-twoway.md", `${TICKET("open")}\nDoor: two-way\n`);
+  ticket(w, "04-nodoor.md", TICKET("open"));
+  const r = run(w);
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.match(r.out, /skip .*01-oneway\.md: Door is one-way, a person must approve/);
+  assert.deepEqual(records(w).map((x) => x.argv[0].split("/").pop()).sort(), ["02-approved.md", "03-twoway.md", "04-nodoor.md"]);
+});
+
+test("GitHub: a one-way issue starts only with the label human-approved", () => {
+  const w = world("github");
+  const bin = join(w.base, "bin");
+  mkdirSync(bin);
+  const gh = join(bin, "gh");
+  writeFileSync(gh, `#!/bin/sh
+case "$1" in
+  issue) [ "$2" = list ] && echo '[{"number":4,"title":"a","body":"Door: one-way","labels":[{"name":"ready-for-agent"}]},{"number":5,"title":"b","body":"Door: one-way","labels":[{"name":"human-approved"}]},{"number":6,"title":"c","body":"no door","labels":[]}]' ;;
+  api) echo 0 ;;
+esac
+exit 0
+`);
+  chmodSync(gh, 0o755);
+  const r = runWith(w, `node ${w.agent} {prompt}`, [], { PATH: `${bin}:${process.env.PATH}` });
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.match(r.out, /skip #4: Door is one-way, a person must approve/);
+  assert.deepEqual(records(w).map((x) => x.argv[0]).sort(), ["/build 5", "/build 6"]);
+});

@@ -66,6 +66,7 @@ test("the workflow has the stall guards: failure path, retry, kill switch, caps,
     "workflow_dispatch", "vars.FACTORY_PAUSED", "vars.AGENT_ALLOWED_COMMANDS", "--max-turns", "--max-budget-usd", "--output-format json",
     "GITHUB_STEP_SUMMARY", "actions/upload-artifact@v4", "sha256sum", "git-common-dir", "bun install --frozen-lockfile", "npm ci",
     "pnpm install --frozen-lockfile", "yarn install --frozen-lockfile",
+    "Door: one-way", "human-approved", "tickets-lint.mjs --stdin",
   ]) assert.ok(WORKFLOW.includes(need), `the workflow lacks: ${need}`);
   assert.match(WORKFLOW, /upload-artifact@v4\n\s+if: always\(\)/);
   assert.match(WORKFLOW, /Post the report\n\s+if: always\(\)/);
