@@ -32,6 +32,13 @@ function fakeBin() {
   return { dir, calls: () => (existsSync(log) ? readFileSync(log, "utf8") : "") };
 }
 
+const OFFLINE_GH = (() => {
+  const dir = mkdtempSync(join(tmpdir(), "init-offline-gh-"));
+  writeFileSync(join(dir, "gh"), "#!/bin/sh\nexit 1\n");
+  chmodSync(join(dir, "gh"), 0o755);
+  return { dir };
+})();
+
 /** A git repo with one commit. origin: a URL, or null for no remote. */
 function repo({ origin = "https://github.com/acme/widgets.git", pkg = { name: "widgets", description: "Sells widgets.", scripts: { lint: "node -e 0", test: "node -e 0" } } } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "init-repo-"));
@@ -49,7 +56,8 @@ function repo({ origin = "https://github.com/acme/widgets.git", pkg = { name: "w
 /** Run install.mjs. No terminal: stdin is a pipe. */
 function run(dir, args, { bin, input = "" } = {}) {
   const env = cleanEnv();
-  if (bin) env.PATH = `${bin.dir}:${env.PATH}`;
+  // With no fake gh, a real gh would call the network (doctor reads the branch protection). A stub that fails keeps the run offline.
+  env.PATH = `${(bin ?? OFFLINE_GH).dir}:${env.PATH}`;
   const r = spawnSync(process.execPath, [INSTALL, ...args], { cwd: dir, encoding: "utf8", env, input });
   return { status: r.status, out: `${r.stdout}${r.stderr}` };
 }
@@ -483,4 +491,40 @@ test("guard: blocks init and every other run of the installer, lets doctor throu
     assert.match(r.stderr, /stack-installer|installer of the stack/, c);
   }
   for (const c of ["node .agents/skills/setup/scripts/init.mjs doctor", "npx github:serhii12/sstack doctor"]) assert.equal(guard(c).status, 0, c);
+});
+
+// ---- doctor: branch protection (read only, via gh api)
+
+function protectionBin(script) {
+  const dir = mkdtempSync(join(tmpdir(), "init-bin-"));
+  const log = join(dir, "calls.log");
+  writeFileSync(join(dir, "gh"), `#!/bin/sh\necho "$@" >> "${log}"\n${script}\n`);
+  chmodSync(join(dir, "gh"), 0o755);
+  return { dir, calls: () => (existsSync(log) ? readFileSync(log, "utf8") : "") };
+}
+
+test("doctor: WARN when the default branch has no protection and no ruleset, and it only reads", () => {
+  const dir = installed();
+  const bin = protectionBin(`case "$2" in *protection) echo "gh: Branch not protected (HTTP 404)" >&2; exit 1 ;; *rules/branches*) echo '[]'; exit 0 ;; esac\nexit 0`);
+  try {
+    const r = run(dir, ["doctor"], { bin });
+    assert.equal(r.status, 0, r.out);
+    assert.match(r.out, /WARN {2}branch protection: main has no protection and no ruleset/);
+    assert.match(bin.calls(), /api repos\/acme\/widgets\/branches\/main\/protection/);
+    assert.doesNotMatch(bin.calls(), /-X|--method|-f |-F /);
+  } finally {
+    cleanup(dir, bin);
+  }
+});
+
+test("doctor: PASS when the branch is protected, or a ruleset covers it", () => {
+  const dir = installed();
+  const prot = protectionBin(`exit 0`);
+  const rules = protectionBin(`case "$2" in *protection) echo "Branch not protected" >&2; exit 1 ;; *rules/branches*) echo '[{"type":"pull_request"}]'; exit 0 ;; esac\nexit 0`);
+  try {
+    assert.match(run(dir, ["doctor"], { bin: prot }).out, /PASS {2}branch protection: main has protection rules/);
+    assert.match(run(dir, ["doctor"], { bin: rules }).out, /PASS {2}branch protection: main has 1 ruleset rule/);
+  } finally {
+    cleanup(dir, prot, rules);
+  }
 });
