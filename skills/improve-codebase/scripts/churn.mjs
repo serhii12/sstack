@@ -39,7 +39,7 @@ export const MAX_COUNT = 2 ** 31 - 1;
 export const EXIT = { OK: 0, NOTHING: 1, USAGE: 2, NO_COMMITS: 3, NOT_A_REPO: 4, GIT_FAILED: 5 };
 
 // Folders of agent tooling, work notes and dependencies. They are not the code of the project.
-export const SKIP_DIRS = [".claude/", ".agents/", ".codex/", ".githooks/", ".stack/", ".artifacts/", ".scratch/", "node_modules/", "vendor/"];
+export const SKIP_DIRS = [".claude/", ".agents/", ".codex/", ".githooks/", ".stack/", ".scratch/", "node_modules/", "vendor/"];
 
 // Generated files that change with every dependency update. They say nothing about design.
 export const LOCKFILES = new Set([

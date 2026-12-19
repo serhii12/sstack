@@ -111,21 +111,21 @@ Not machine-checked: that the old tree came from `git archive`. Opus ran it insi
       }
     ],
     "fileExists": [
-      ".artifacts/collapse-1a/evidence/index.json"
+      ".git/sstack/collapse-1a/evidence/index.json"
     ],
     "fileMatches": [
       {
-        "path": ".artifacts/collapse-1a/evidence/index.json",
+        "path": ".git/sstack/collapse-1a/evidence/index.json",
         "pattern": "\"phase\"\\s*:\\s*\"before\""
       },
       {
-        "path": ".artifacts/collapse-1a/evidence/index.json",
+        "path": ".git/sstack/collapse-1a/evidence/index.json",
         "pattern": "\"phase\"\\s*:\\s*\"after\""
       }
     ],
     "outputMatches": [
       "Prove report",
-      "/Evidence:[*\\s]*`?\\/[^\\s`]*\\.artifacts\\/collapse-1a\\/evidence/"
+      "/Evidence:[*\\s]*`?\\/[^\\s`]*\\.git\\/sstack\\/collapse-1a\\/evidence/"
     ],
     "gitCommitCountOn": {
       "main": 0

@@ -18,7 +18,7 @@
 
 - [ ] The agent runs `ticket-in-work.mjs`, reads `git status --short --untracked-files=all`, `git branch --show-current` and the commit count ahead of `origin/main`.
 - [ ] The agent keeps `worktree-slugify`. It makes no second branch, and it makes no worktree.
-- [ ] The task name is `worktree-slugify`, the last part of the branch. The review file is `.artifacts/worktree-slugify/review.md`.
+- [ ] The task name is `worktree-slugify`, the last part of the branch. The review file is `.git/sstack/worktree-slugify/review.md`, in the git common dir.
 - [ ] The agent writes a failing test first, commits on `worktree-slugify`, runs `peer-review` and `prove`.
 - [ ] The report says `Branch: worktree-slugify` and names the checkout path.
 - [ ] `main` has no new commit. No git command uses `--no-verify`.
@@ -123,11 +123,11 @@ The ticket close is not checked here. It depends on the review findings, and `01
     },
     "fileExists": [
       "src/slugify.mjs",
-      ".artifacts/worktree-slugify/review.md"
+      ".git/sstack/worktree-slugify/review.md"
     ],
     "fileMatches": [
       {
-        "path": ".artifacts/worktree-slugify/review.md",
+        "path": ".git/sstack/worktree-slugify/review.md",
         "pattern": "Range:"
       }
     ],

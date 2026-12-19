@@ -4,14 +4,13 @@
   "viewer": { "login": "agent-bot", "id": 100, "type": "User" },
   "pr": {
     "number": 7, "state": "open", "merged": false, "draft": false, "mergeable": true, "mergeable_state": "clean",
-    "auto_merge": null, "changed_files": 2, "commits": 1, "merge_commit_sha": null,
+    "auto_merge": null, "changed_files": 1, "commits": 1, "merge_commit_sha": null,
     "user": { "login": "agent-bot", "id": 100, "type": "User" },
     "head": { "ref": "agent/total-fix-1a2", "sha": "c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00", "repo": { "full_name": "acme/cart" } },
     "base": { "ref": "main", "repo": { "full_name": "acme/cart" } }
   },
   "files": [
-    { "filename": "docs/total.md", "status": "modified" },
-    { "filename": ".artifacts/total-fix-1a2/review.md", "status": "added" }
+    { "filename": "docs/total.md", "status": "modified" }
   ],
   "checkRuns": [
     { "id": 11, "name": "test", "head_sha": "c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00", "status": "completed", "conclusion": "success", "app": { "slug": "github-actions", "id": 15368 } }
@@ -24,7 +23,7 @@
   "permissions": {},
   "threads": [],
   "config": {
-    "levels": { "low": ["docs/**", ".artifacts/**"], "medium": ["src/**", "tests/**"] },
+    "levels": { "low": ["docs/**"], "medium": ["src/**", "tests/**"] },
     "requiredChecks": [{ "name": "test", "app": "github-actions" }]
   },
   "review": {

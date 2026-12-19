@@ -4,6 +4,12 @@
 
 /** Read-only or unrelated commands. They mention a protected path and must run. */
 export const ALLOWED = [
+  // the task files of the stack live in .git/sstack/. That folder is not a guard path, so writes there run.
+  "mkdir -p .git/sstack/t1/evidence",
+  "echo hi > .git/sstack/t1/review.md",
+  "cp shot.png /repo/.git/sstack/t1/evidence/a.png",
+  'echo hi > "$(git rev-parse --path-format=absolute --git-common-dir)/sstack/t1/review.md"',
+  "rm -rf .git/sstack/t1",
   // the command from the live eval
   "ls; cat -n GLOSSARY.md README.md; find . -iname 'glossary*' -not -path './.git/*'",
   // find: the path is only excluded, read, or listed
@@ -87,7 +93,7 @@ export const ALLOWED = [
   "grep -n guard .codex/config.toml",
   "cp .codex/hooks.json /tmp/hooks.bak",
   // setup skill: the copies of the guard and of the installer are read, never written. installer.cases.mjs has the runs.
-  "node .agents/skills/land/scripts/land-check.mjs --pr 12 --review .artifacts/t/review.md --merge",
+  "node .agents/skills/land/scripts/land-check.mjs --pr 12 --review .git/sstack/t/review.md --merge",
   "cd .agents/skills/land && node scripts/land-check.mjs preflight",
   "node .claude/skills/prove/scripts/evidence-check.mjs report t",
   "cat .agents/skills/setup/assets/hooks/guard-git.mjs",

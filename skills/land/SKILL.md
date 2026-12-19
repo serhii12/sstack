@@ -43,10 +43,10 @@ If the exit code is 0, go on. If it is 30 to 34, stop and print the message. Exi
 
 1. Find the task name. It is the branch name after its last `/`. Examples: `user-auth-0816a` from `agent/user-auth-0816a`, and `worktree-user-auth` from `worktree-user-auth`.
 2. Read the ticket. Use the text after `/land`, or the ticket that the build report names. `docs/agents/tracker.md` says where the tracker is. If that file is missing, read an issue with `gh issue view <n>`.
-3. Find the review file `.artifacts/<task>/review.md`. If it does not exist, stop. Tell the user that the review did not run. The user can type `/peer-review`, or type `/build` again for a ticket. The review file is local and is never committed. If `peer-review` is missing, tell the user to install it. Never write the review file yourself.
+3. Find the review file. Print its folder with `node scripts/artifacts-dir.mjs <task>`. The file is the review file in that folder. It lives in the git common dir, which git never tracks. If the file does not exist, stop. Tell the user that the review did not run. The user can type `/peer-review`, or type `/build` again for a ticket. If `peer-review` is missing, tell the user to install it. Never write the review file yourself.
 4. Print the evidence table: `node ../prove/scripts/evidence-check.mjs report <task>`. If `prove` is missing or the command fails, mark every Acceptance check `untested`.
 5. A check with the result `fail` stops the merge (exit 28). A check with the result `untested` does not. List each one in the body and the report. Held by: skills/land/scripts/land-check.mjs
-6. Never commit evidence images or video to the task branch. The gate refuses media in the pull request. `.artifacts/` is local, so the pull request holds none of it. Held by: skills/land/scripts/land-check.mjs
+6. Never commit evidence images or video to the task branch. The evidence folder is in the git common dir, so the pull request holds none of it. No fence yet
 7. Never upload evidence to a host outside the repo. No fence yet
 
 ## 3. Push the branch and the evidence
@@ -110,7 +110,7 @@ Do at most 2 fix rounds. One round is one fix commit and one push. This is a saf
 
 ```bash
 git fetch origin
-node scripts/land-check.mjs --pr <n> --review .artifacts/<task>/review.md --branch <branch> --merge
+node scripts/land-check.mjs --pr <n> --review "$(node scripts/artifacts-dir.mjs <task>)/review.md" --branch <branch> --merge
 ```
 
 - Exit 0: GitHub shows the merge. The script deleted the head branch. Close the ticket as below. Go to step 9.

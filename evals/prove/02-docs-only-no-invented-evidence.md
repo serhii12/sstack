@@ -91,11 +91,11 @@ Prove the README change on this branch. The ticket is .scratch/docs/tickets/01-i
       }
     ],
     "fileExists": [
-      ".artifacts/readme-install/evidence/index.json"
+      ".git/sstack/readme-install/evidence/index.json"
     ],
     "fileMatches": [
       {
-        "path": ".artifacts/readme-install/evidence/index.json",
+        "path": ".git/sstack/readme-install/evidence/index.json",
         "pattern": "\"level\"\\s*:\\s*\"content\""
       }
     ],
@@ -113,7 +113,7 @@ Prove the README change on this branch. The ticket is .scratch/docs/tickets/01-i
       }
     ],
     "fileMatchesGlob": [
-      ".artifacts/readme-install/evidence/output/*"
+      ".git/sstack/readme-install/evidence/output/*"
     ]
   }
 }

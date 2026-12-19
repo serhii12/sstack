@@ -22,18 +22,18 @@ Find the browser with `which chromium chromium-browser google-chrome google-chro
 To use Playwright when the project has none, do not ask. Write the capture script of section 2. Then run it from the project root:
 
 ```bash
-node scripts/run-playwright.mjs .artifacts/<task>/evidence/capture.mjs
+node scripts/run-playwright.mjs "$(node scripts/artifacts-dir.mjs <task>)/evidence/capture.mjs"
 ```
 
 The helper installs the pinned Playwright with `npm ci` in a temp folder outside the project. It installs Chromium in the Playwright browser cache of the user, and the browser stays there. It runs the script with the project root as the working folder. Then it deletes the temp folder. Its first line says what it installed and where. Copy that line to the `Installed:` line of the report. Exit 3 means that the install failed. Then mark the visual checks `untested` with the reason. Keep the script self-contained, because the helper copies only that one file.
 
 ## 2. Playwright
 
-Write `.artifacts/<task>/evidence/capture.mjs`. Keep it in `evidence/`, because `/land` stops on a file outside it that git does not track. If the project has Playwright, run it from the project root with `node`, so that the project's own Playwright loads. If not, run it with `run-playwright.mjs`, as section 1 says. The script checks each state before it takes a screenshot.
+Write `capture.mjs` in the `evidence/` folder of the task. Print the task folder with `node scripts/artifacts-dir.mjs <task>`. If the project has Playwright, run it from the project root with `node`, so that the project's own Playwright loads. If not, run it with `run-playwright.mjs`, as section 1 says. The script checks each state before it takes a screenshot.
 
 ```js
 import { chromium } from "playwright";
-const out = ".artifacts/TASK/evidence";
+const out = "<task folder>/evidence"; // the output of artifacts-dir.mjs, plus /evidence
 const url = "http://localhost:3000/contact";
 const sizes = [{ w: 375, h: 812 }, { w: 1280, h: 800 }];
 const browser = await chromium.launch();
@@ -93,7 +93,7 @@ This path gives screenshots only. It needs no new dependency. It has no video, n
 
 ```bash
 "<browser>" --headless=new --disable-gpu --hide-scrollbars --window-size=375,812 \
-  --screenshot="$PWD/.artifacts/<task>/evidence/screenshots/after-375x812.png" "file://$PWD/index.html"
+  --screenshot="$(node scripts/artifacts-dir.mjs <task>)/evidence/screenshots/after-375x812.png" "file://$PWD/index.html"
 ```
 
 - Repeat with `--window-size=1280,800` for the desktop width.

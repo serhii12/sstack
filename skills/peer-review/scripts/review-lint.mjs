@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// review-lint: checks `.artifacts/<task>/review.md` against skills/peer-review/SKILL.md.
+// review-lint: checks the review file of a task against skills/peer-review/SKILL.md.
 //
 // Rules:
 //   title       first non-empty line is `# Review: <task>`
@@ -296,7 +296,7 @@ export function main(argv, out = console.log, err = console.error) {
     file = a;
   }
   if (!file) {
-    err(`review-lint: no review file. Fix: pass .artifacts/<task>/review.md.\n${USAGE}`);
+    err(`review-lint: no review file. Fix: pass the review file, which is <git common dir>/sstack/<task>/review.md (node scripts/artifacts-dir.mjs <task> prints the folder).\n${USAGE}`);
     return 2;
   }
   let r;

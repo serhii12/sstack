@@ -4,8 +4,7 @@
     "config": {
       "levels": {
         "low": [
-          "docs/**",
-          ".artifacts/**"
+          "docs/**"
         ]
       },
       "requiredChecks": [

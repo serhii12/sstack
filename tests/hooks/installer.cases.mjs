@@ -68,7 +68,7 @@ export const BLOCKED = [
 
 /** Each command runs another skill script, or only names the installer. It must run. */
 export const ALLOWED = [
-  "node .agents/skills/land/scripts/land-check.mjs --pr 12 --review .artifacts/t/review.md --merge",
+  "node .agents/skills/land/scripts/land-check.mjs --pr 12 --review .git/sstack/t/review.md --merge",
   "node .claude/skills/spec/scripts/spec-lint.mjs .scratch/s/spec.md",
   "node /home/u/app/.agents/skills/prove/scripts/evidence-check.mjs report t",
   "cd .agents/skills/land && node scripts/land-check.mjs preflight",

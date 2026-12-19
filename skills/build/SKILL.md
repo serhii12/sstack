@@ -45,10 +45,10 @@ Never build in a checkout that another task uses. Two sessions in one checkout s
 4. Find the task key. The key of a local ticket is its file name with no number and no extension, for example `user-auth`. The key of a tracker ticket is `issue-<number>`. Item 5 sets the task name. `peer-review`, `prove` and `land` find the same name from the branch.
 5. Read the checkout: run `git status --short --untracked-files=all`, `git branch --show-current` and `git rev-list --count <base ref>..HEAD`. Do the first case that fits. No fence yet
    - Item 1 found no base ref: stop as blocked. Each task branch starts from the base ref. Give the user the fix: `git fetch origin`, then `git remote set-head origin --auto`.
-   - `git status` lists a change: the checkout holds work that is not yours. Stop as blocked. Files under `.scratch/` and files under `.artifacts/` do not count. They are local tickets, and the review files and evidence of earlier tasks. Git ignores `.artifacts/`.
+   - `git status` lists a change: the checkout holds work that is not yours. Stop as blocked. Files under `.scratch/` do not count. They are local tickets.
    - HEAD is on `main`, `master` or the default branch, or HEAD is detached: make a new branch. Its task name is the key plus a short suffix with a digit, for example `user-auth-0816a`. Run `git switch --no-track -c agent/<task-name> <base ref>`. If the name exists, pick a new suffix. Never force or reuse.
    - The in-work check said that this checkout matches the ticket: keep the branch. Its commits are earlier work on this ticket.
-   - The count is 0, and `.artifacts/` has no folder with the task name of this branch: keep the branch. The agent tool or a runner made it for this session. Do not make a second branch. A merged task branch can also count 0, but it has that folder.
+   - The count is 0, and `node ../peer-review/scripts/artifacts-dir.mjs <task-name>` prints a folder that does not exist: keep the branch. The agent tool or a runner made it for this session. Do not make a second branch. A merged task branch can also count 0, but it has that folder.
    - Any other branch holds the commits of another task. Stop as blocked.
    When you keep a branch, the task name is the branch name after its last `/`. A name with no `/` is the task name as a whole, for example `worktree-user-auth`. If the count is 0 and `git rev-list --count HEAD..<base ref>` is not 0, run `git merge --ff-only <base ref>`.
    To stop as blocked, start your reply with `Cannot build <ticket>. Blocked: <why>.` Name the checkout path, the branch and what you found. Change no file and no branch.
@@ -86,7 +86,7 @@ If the range is empty, `peer-review` stops. Held by: skills/peer-review/scripts/
 Load the agent skill `peer-review`. Give it these items. Then it does not need to ask:
 
 - the base ref from step 2
-- the task name from step 2, so the file is `.artifacts/<task-name>/review.md`
+- the task name from step 2, so the file is the review file in the folder that `node ../peer-review/scripts/artifacts-dir.mjs <task-name>` prints (in the git common dir)
 - the full text of the ticket, and of the spec if there is one
 - the agreed test boundaries, or "none agreed"
 
@@ -94,17 +94,17 @@ If it will not load, tell the user. Report the review as `not run`. Do not revie
 
 ## 7. Fix the findings and commit again
 
-Act on every finding. Fix the finding. Set its status in the findings file to `fixed`, as `peer-review` says. If you think a `low` or `medium` finding is wrong or outside the ticket, do not wait for the user. Mark it `won't fix: <reason>` with your reason. The pull request body shows it to a person. If you think a `high` finding is wrong, leave it `open` and list it in the report. Then the merge gate leaves the pull request to a person. Run the touched tests. Make a new commit of the code. Never put `.artifacts/` files in it. The review file stays local. Do not amend the reviewed commit. Then the review still matches a commit that exists. No fence yet
+Act on every finding. Fix the finding. Set its status in the findings file to `fixed`, as `peer-review` says. If you think a `low` or `medium` finding is wrong or outside the ticket, do not wait for the user. Mark it `won't fix: <reason>` with your reason. The pull request body shows it to a person. If you think a `high` finding is wrong, leave it `open` and list it in the report. Then the merge gate leaves the pull request to a person. Run the touched tests. Make a new commit of the code. The review file is not in the work tree. Do not amend the reviewed commit. Then the review still matches a commit that exists. No fence yet
 
-Then review the fix commits once, as a follow-up. If `peer-review` is missing, skip the follow-up and report it as `not run`. Read the last `Range:` line of `.artifacts/<task-name>/review.md`. The reviewed commit is the sha after `to`. Run `node ../peer-review/scripts/review-range.mjs --stat --base <that sha>`. Exit 3 means that only `.artifacts/` changed, so skip the follow-up. Exit 0 lists the changed files. Put them on the `Changed after the review:` line. Load `peer-review` with that base, as a follow-up. Fix only its `high` and `medium` findings, as above, in a new commit. Leave its `low` findings `open`. They do not block the merge, and a fix makes the review stale. Do not review again. Then run the full test suite once. This is the one full run on your machine. Held by: skills/peer-review/scripts/review-range.mjs (exit 3 when only `.artifacts/` changed)
+Then review the fix commits once, as a follow-up. If `peer-review` is missing, skip the follow-up and report it as `not run`. Read the last `Range:` line of the review file in that folder. The reviewed commit is the sha after `to`. Run `node ../peer-review/scripts/review-range.mjs --stat --base <that sha>`. Exit 3 means that nothing changed after the reviewed commit, so skip the follow-up. Exit 0 lists the changed files. Put them on the `Changed after the review:` line. Load `peer-review` with that base, as a follow-up. Fix only its `high` and `medium` findings, as above, in a new commit. Leave its `low` findings `open`. They do not block the merge, and a fix makes the review stale. Do not review again. Then run the full test suite once. This is the one full run on your machine. Held by: skills/peer-review/scripts/review-range.mjs (exit 3 when nothing changed)
 
 If a problem outside the ticket will hit the next agent too, load the agent skill `friction`.
 
 ## 8. Prove the checks
 
-After the last commit of step 7, load the agent skill `prove`, also when a finding is still `open`. An open `high` or `medium` finding keeps the ticket open in step 9, but the proof is done in this run. Give `prove` the task name from step 2, the full text of the ticket, and the head commit. Put its result for each Acceptance check in the report: `pass`, `fail` or `untested`. If it will not load, tell the user. Mark every check `untested`. `prove` keeps its evidence under `.artifacts/<task-name>/evidence/`. Never commit that folder to the task branch. The installed `.gitignore` keeps it out of `git status`. Step 10 pushes the media to `evidence/<task-name>`. No fence yet
+After the last commit of step 7, load the agent skill `prove`, also when a finding is still `open`. An open `high` or `medium` finding keeps the ticket open in step 9, but the proof is done in this run. Give `prove` the task name from step 2, the full text of the ticket, and the head commit. Put its result for each Acceptance check in the report: `pass`, `fail` or `untested`. If it will not load, tell the user. Mark every check `untested`. `prove` keeps its evidence in `evidence/` of that folder. Git never tracks it. Step 10 pushes the media to `evidence/<task-name>`. No fence yet
 
-Do not commit `.artifacts/<task-name>/review.md` or `.artifacts/<task-name>/ticket.md`. They stay local, and `/land` reads the review file from its path. If `git status` shows one of them, the project has no `.artifacts/` rule in `.gitignore`. Tell the user to run the installer again. Step 10 stops while another file is not committed. Held by: skills/land/scripts/land-check.mjs (exit 33 of preflight)
+Do not commit the review file or the ticket file. They are in the git common dir, so git never tracks them. The merge gate reads the review file from its path. Step 10 stops while another file is not committed. Held by: skills/land/scripts/land-check.mjs (exit 33 of preflight for any untracked file)
 
 ## 9. Close a local ticket and report
 
@@ -117,7 +117,7 @@ A local ticket has no pull request, so nothing else closes it. An open ticket bl
 - The user can make a decision during the build that changes the spec. Then add it with the date under `## Comments` of the ticket and of the spec. A later ticket then reads it.
 No fence yet
 
-Before you write the report, run `git diff --shortstat <base ref>...HEAD -- . ':(exclude).artifacts'`. Put its output on the `Size:` line. If it prints nothing, write `no change`. A person judges the size. No fence yet
+Before you write the report, run `git diff --shortstat <base ref>...HEAD`. Put its output on the `Size:` line. If it prints nothing, write `no change`. A person judges the size. No fence yet
 
 Write the report in this exact form:
 ```markdown

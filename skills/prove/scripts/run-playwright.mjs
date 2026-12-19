@@ -11,7 +11,7 @@
 //   4. Run `playwright install chromium`. The browser goes to the Playwright browser cache of
 //      the user, and it stays there for later runs.
 //   5. Run `node record.mjs <args>` with the current folder as its working folder, so that
-//      relative paths such as `.artifacts/<task>/evidence/` point into the project.
+//      relative paths point into the project. Pass absolute paths for the evidence folder.
 //   6. Delete the temp folder, also when a step fails.
 // Before step 2 it prints what it will install and where. The skill copies that line into its report.
 //

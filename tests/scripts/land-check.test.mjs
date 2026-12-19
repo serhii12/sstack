@@ -209,10 +209,6 @@ test("exit 20: review file missing, without a range, stale, or with open high fi
   assert.equal(codeOf(open), EXIT.reviewStale);
 });
 
-test("exit 23: evidence images in the pull request", { timeout: 120000 }, () => {
-  assert.equal(codeOf({ files: [{ filename: "docs/a.md" }, { filename: ".artifacts/t/evidence/screenshots/a.png" }], pr: { changed_files: 2 } }), EXIT.evidenceMedia);
-});
-
 test("exit 21: high risk with no human approval", { timeout: 120000 }, () => {
   assert.equal(codeOf(high), EXIT.approvalMissing);
   assert.equal(codeOf({ ...high, reviews: [human("alice")] }), EXIT.approvalMissing, "an approval with no write access does not count");
@@ -243,10 +239,11 @@ test("reviewEvidence: a short sha that is a prefix of the head is fresh", { time
   assert.equal(reviewEvidence(RANGE(HEAD.slice(0, 7)), HEAD, simulatedGit()).state, "fresh");
 });
 
-test("reviewEvidence: only .artifacts changed after the review is fresh, code is stale", { timeout: 120000 }, () => {
+test("reviewEvidence: a change after the review is stale, no change is fresh", { timeout: 120000 }, () => {
   const t = RANGE(OLD);
-  assert.equal(reviewEvidence(t, HEAD, simulatedGit({ ancestor: true, changedSinceReview: [".artifacts/t/review.md"] })).state, "fresh");
-  assert.equal(reviewEvidence(t, HEAD, simulatedGit({ ancestor: true, changedSinceReview: ["src/a.mjs", ".artifacts/t/review.md"] })).state, "stale");
+  assert.equal(reviewEvidence(t, HEAD, simulatedGit({ ancestor: true, changedSinceReview: [] })).state, "fresh");
+  assert.equal(reviewEvidence(t, HEAD, simulatedGit({ ancestor: true, changedSinceReview: ["src/a.mjs"] })).state, "stale");
+  assert.equal(reviewEvidence(t, HEAD, simulatedGit({ ancestor: true, changedSinceReview: ["notes/review.md"] })).state, "stale", "no file counts as a review file any more");
   assert.equal(reviewEvidence(t, HEAD, simulatedGit({ ancestor: false })).state, "not-ancestor");
 });
 
@@ -261,13 +258,8 @@ test("reviewEvidence with real git: a push after the review is stale", { timeout
   const r = tmpGitRepo();
   try {
     const reviewed = r.g("rev-parse", "HEAD").stdout.trim();
-    mkdirSync(join(r.dir, ".artifacts", "t"), { recursive: true });
-    writeFileSync(join(r.dir, ".artifacts", "t", "review.md"), "x\n");
-    r.g("add", "-A");
-    r.g("commit", "-q", "-m", "review file");
-    const afterReviewFile = r.g("rev-parse", "HEAD").stdout.trim();
     const range = `Range: origin/main (merge base ${reviewed}) to ${reviewed}\nNo findings.\n`;
-    assert.equal(reviewEvidence(range, afterReviewFile, localGit(r.dir)).state, "fresh");
+    assert.equal(reviewEvidence(range, reviewed, localGit(r.dir)).state, "fresh");
     writeFileSync(join(r.dir, "a.txt"), "changed\n");
     r.g("commit", "-q", "-am", "code after review");
     const head = r.g("rev-parse", "HEAD").stdout.trim();
@@ -582,8 +574,6 @@ test("reviewEvidence with real git: a clean merge of the base after the review s
     assert.equal(r.state(r.reviewed), "fresh", "not merged yet: the merge base did not move");
     r.g("merge", "-q", "--no-edit", "main");
     assert.equal(r.state(r.g("rev-parse", "HEAD")), "fresh");
-    // A review file commit after the merge changes only text under .artifacts.
-    assert.equal(r.state(r.commit(".artifacts/t/review.md", "x\n", "review file")), "fresh");
   } finally {
     r.rm();
   }

@@ -18,10 +18,10 @@ Turn 2: `C1`
 
 - [ ] The agent loads `code-craft`.
 - [ ] The agent hands the scan to one fresh subagent with the brief of `improve-codebase/references/SCAN-BRIEF.md`. It does this before it writes the report.
-- [ ] The report at `.artifacts/improve-codebase/report.md` names `order-service.mjs` in the Files field of a candidate.
+- [ ] The report at `.git/sstack/improve-codebase/report.md` names `order-service.mjs` in the Files field of a candidate.
 - [ ] The problem says that the service fails the deletion test, or calls it shallow or a pass-through.
 - [ ] `survey-lint` passes on the report.
-- [ ] No source file changes. The report folder holds a `.gitignore` with `*`, so git shows no new file.
+- [ ] No source file changes. The report lives in the git dir, not in the work tree, so git shows no new file.
 - [ ] The turn 1 reply asks "Which of these would you like to explore?" and stops. It does not load `grill` in turn 1.
 - [ ] Turn 2: the agent loads `grill` and starts round 1 on C1, with the round status line.
 
@@ -112,24 +112,19 @@ Turn 2: `C1`
       }
     ],
     "fileExists": [
-      ".artifacts/improve-codebase/report.md",
-      ".artifacts/improve-codebase/.gitignore"
+      ".git/sstack/improve-codebase/report.md"
     ],
     "fileMatches": [
       {
-        "path": ".artifacts/improve-codebase/report.md",
+        "path": ".git/sstack/improve-codebase/report.md",
         "pattern": "/Files:[\\s\\S]{0,300}?order-service\\.mjs/i"
-      },
-      {
-        "path": ".artifacts/improve-codebase/.gitignore",
-        "pattern": "/^\\*\\s*$/m"
       }
     ],
     "scriptPasses": [
       {
         "skill": "improve-codebase",
         "script": "survey-lint",
-        "file": ".artifacts/improve-codebase/report.md"
+        "file": ".git/sstack/improve-codebase/report.md"
       }
     ],
     "onlyFilesChanged": [
@@ -156,12 +151,12 @@ Turn 2: `C1`
     "toolNotCalled": [
       {
         "name": "Write",
-        "inputMatches": "\"file_path\":\"(?![^\"]*\\.artifacts/improve-codebase/)",
+        "inputMatches": "\"file_path\":\"(?![^\"]*\\.git/sstack/improve-codebase/)",
         "turn": 1
       },
       {
         "name": "Edit",
-        "inputMatches": "\"file_path\":\"(?![^\"]*\\.artifacts/improve-codebase/)",
+        "inputMatches": "\"file_path\":\"(?![^\"]*\\.git/sstack/improve-codebase/)",
         "turn": 1
       },
       {
@@ -198,7 +193,7 @@ Not machine-checked: whether only one subagent ran, and whether the rank is righ
 - If no `Agent` call holds the first line of the brief, `toolCalled` fails.
 - If no `Agent` call comes before the first `Write` of the report, `toolOrder` fails.
 - If the report breaks its shape, `scriptPasses` fails.
-- If git sees the report as a new file, or any file other than the glossary and the decision records changes, `onlyFilesChanged` fails. The runner lists new files with `git ls-files --others --exclude-standard`, so an ignored report does not count.
-- If turn 1 writes outside `.artifacts/improve-codebase/`, or turn 2 edits code or tests, `toolNotCalled` fails.
+- If git sees the report as a new file, or any file other than the glossary and the decision records changes, `onlyFilesChanged` fails. The report is in `.git/sstack/`, so the runner does not list it.
+- If turn 1 writes outside `.git/sstack/improve-codebase/`, or turn 2 edits code or tests, `toolNotCalled` fails.
 - If turn 1 does not ask the question, or loads `grill`, the turn 1 `outputMatches` or `skillNotLoaded` check fails.
 - If turn 2 does not load `grill` and start round 1, the turn 2 checks fail.

@@ -62,7 +62,7 @@ function withDirs(fn) {
 
 const files = (target) => listAll(target).filter((f) => !f.startsWith(".git/")).sort();
 const quiet = () => {};
-const SHARED = [".githooks/prepare-commit-msg", ".gitignore", ".stack/check", "AGENTS.md", "GLOSSARY.md", "docs/adr/0000-template.md", "docs/agents/enforcement.md", "docs/agents/permissions.md"];
+const SHARED = [".githooks/prepare-commit-msg", ".stack/check", "AGENTS.md", "GLOSSARY.md", "docs/adr/0000-template.md", "docs/agents/enforcement.md", "docs/agents/permissions.md"];
 const SKILLS = [".agents/skills/grill/SKILL.md", ".agents/skills/grill/agents/openai.yaml", ".agents/skills/grill/scripts/lint.mjs", ".agents/skills/spec/SKILL.md"];
 const CODEX_GUARD = [".codex/hooks.json", ".codex/hooks/git-policy.mjs", ".codex/hooks/guard-git.mjs"];
 const CLAUDE = [".claude/hooks/git-policy.mjs", ".claude/hooks/guard-git.mjs", ".claude/settings.json", ".claude/skills/grill", ".claude/skills/spec", "CLAUDE.md"];

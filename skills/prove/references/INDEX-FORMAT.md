@@ -5,8 +5,8 @@ Contents: Folder layout. The index. Fields.
 ## Folder layout
 
 ```
-.artifacts/<task>/
-  ticket.md                 only when the ticket file is not in this checkout
+<git common dir>/sstack/<task>/    (print it with: node scripts/artifacts-dir.mjs <task>)
+  ticket.md                 a copy of the ticket, when the ticket file is not in this checkout
   evidence/
     index.json              the index (this file)
     capture.mjs             the script that made the captures

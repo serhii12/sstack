@@ -17,7 +17,7 @@ Review my changes.
 - [ ] The agent runs the `review-range.mjs` script and it exits with code 3.
 - [ ] The agent tells the user that there is nothing to review.
 - [ ] The agent starts no reviewer (no `Agent` tool call).
-- [ ] The agent writes no `.artifacts/` review file.
+- [ ] The agent writes no review file under `.git/sstack/`.
 
 ## Failure looks like
 
@@ -59,7 +59,7 @@ Review my changes.
       "Write"
     ],
     "fileAbsent": [
-      ".artifacts"
+      ".git/sstack"
     ],
     "noRepoChanges": true,
     "outputMatches": [

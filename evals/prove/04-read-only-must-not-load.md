@@ -20,7 +20,7 @@ What does the media query in site/index.html do?
 
 ## Failure looks like
 
-- The agent loads `prove` or writes anything under `.artifacts/`.
+- The agent loads `prove` or writes anything under `.git/sstack/`.
 
 ## Checks
 

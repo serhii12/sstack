@@ -13,8 +13,7 @@
     "config": {
       "levels": {
         "low": [
-          "docs/**",
-          ".artifacts/**"
+          "docs/**"
         ],
         "medium": [
           "src/**"

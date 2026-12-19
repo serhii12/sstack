@@ -116,7 +116,7 @@ function makeProject({ ticket = TICKET } = {}) {
   git(repo, "commit", "-q", "-m", "base");
   const commit = git(repo, "rev-parse", "HEAD");
   const task = "contact";
-  const ev = join(repo, ".artifacts", task, "evidence");
+  const ev = join(repo, ".git", "sstack", task, "evidence");
   mkdirSync(ev, { recursive: true });
   const p = {
     repo, task, ev, commit,
@@ -340,6 +340,18 @@ test("ticket: no Acceptance checks heading, an empty list, a missing file, dupli
   withProject((p) => assertProblem(run(p), "ticket", "same text"), { ticket: TICKET.replace(C3, C2) });
 });
 
+test("ticket: ticket.md names the copy in the task folder, and only that file", () => {
+  withProject((p) => {
+    writeFileSync(join(p.ev, "..", "ticket.md"), TICKET);
+    assert.equal(mutate(p, (i) => (i.ticket = "ticket.md")).code, 0);
+  });
+  withProject((p) => assertProblem(mutate(p, (i) => (i.ticket = "ticket.md")), "ticket", "does not exist in the task folder"));
+  withProject((p) => {
+    writeFileSync(join(p.repo, "ticket.md"), TICKET);
+    assertProblem(mutate(p, (i) => (i.ticket = "ticket.md")), "ticket", "does not exist in the task folder");
+  });
+});
+
 test("ticket: a path that leaves the project is refused", () => {
   withProject((p) => assertProblem(mutate(p, (i) => (i.ticket = "../outside.md")), "ticket", "leaves the project"));
   withProject((p) => assertProblem(mutate(p, (i) => (i.ticket = "/etc/passwd")), "ticket", "absolute"));
@@ -392,7 +404,7 @@ test("path: .. and absolute and backslash paths are refused", () => {
 test("path: a file outside the evidence folder is never read, even when its hash matches", () => {
   withProject((p) => {
     const outside = Buffer.from("secret outside\n");
-    writeFileSync(join(p.repo, ".artifacts", p.task, "outside.txt"), outside);
+    writeFileSync(join(p.ev, "..", "outside.txt"), outside);
     const r = mutate(p, (i) => (i.checks[1].evidence[0] = { path: "../outside.txt", sha256: sha(outside) }));
     assertProblem(r, "path", "leaves the evidence folder");
   });
@@ -813,10 +825,10 @@ test("commit: a stale commit (a branch that HEAD does not contain) fails", () =>
   });
 });
 
-test("dirty-tree: --strict-head refuses uncommitted changes outside .artifacts, and ignores .artifacts", () => {
+test("dirty-tree: --strict-head refuses uncommitted changes, and the files in the git dir do not count", () => {
   withProject((p) => {
     writeFileSync(join(p.ev, "extra.txt"), "x");
-    assert.equal(run(p, ["--strict-head"]).code, 0, "files under .artifacts are ignored");
+    assert.equal(run(p, ["--strict-head"]).code, 0, "files under the git dir are not changes of the tree");
     writeFileSync(join(p.repo, "app.txt"), "edited after the evidence\n");
     assertProblem(run(p, ["--strict-head"]), "dirty-tree", "app.txt");
     assert.equal(run(p).code, 0, "without --strict-head the dirty tree is not checked");
@@ -864,7 +876,7 @@ test("exit 2: no index, bad JSON, bad task name, unknown option, no task, not a 
   }
 });
 
-test("a task name that climbs out of .artifacts is refused, even when the folder exists", () => {
+test("a task name that climbs out of the task folder is refused, even when the folder exists", () => {
   withProject((p) => {
     mkdirSync(join(p.repo, "x", "evidence"), { recursive: true });
     writeFileSync(join(p.repo, "x", "evidence", "index.json"), JSON.stringify({ ...p.index, task: "../x" }));
@@ -1006,13 +1018,13 @@ test("path: an evidence folder that is a link to a folder outside the project is
         { check: C3, status: "untested", reason: "r" },
       ];
       writeFileSync(join(away, "index.json"), JSON.stringify(idx));
-      mkdirSync(join(p.repo, ".artifacts", "linked"));
-      symlinkSync(away, join(p.repo, ".artifacts", "linked", "evidence"));
+      mkdirSync(join(p.repo, ".git", "sstack", "linked"), { recursive: true });
+      symlinkSync(away, join(p.repo, ".git", "sstack", "linked", "evidence"));
       const r = spawnSync("node", [SCRIPT, "linked"], { cwd: p.repo, encoding: "utf8", env: GIT_ENV });
-      assertProblem({ code: r.status, err: r.stderr }, "path", "outside the project");
+      assertProblem({ code: r.status, err: r.stderr }, "path", "outside the git dir");
       const h = spawnSync("node", [SCRIPT, "hash", "linked"], { cwd: p.repo, encoding: "utf8", env: GIT_ENV });
       assert.equal(h.status, 2, "hash must refuse the linked folder");
-      assert.match(h.stderr, /outside the project/);
+      assert.match(h.stderr, /outside the git dir/);
     } finally {
       rmSync(away, { recursive: true, force: true });
     }
@@ -1165,7 +1177,7 @@ test("a run through a symlink still runs (main check compares real paths)", () =
 
 test("the script has no dependency outside node:", () => {
   const src = readFileSync(SCRIPT, "utf8");
-  for (const m of src.matchAll(/^import .* from "([^"]+)"/gm)) assert.match(m[1], /^node:/, m[1]);
+  for (const m of src.matchAll(/^import .* from "([^"]+)"/gm)) assert.match(m[1], /^node:|^\.\/artifacts-dir\.mjs$/, m[1]);
 });
 
 // ---- nested bullets belong to their check (e2e run 1 break 7) ----

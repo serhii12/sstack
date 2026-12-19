@@ -1,6 +1,6 @@
 # Output format
 
-Write the report to `.artifacts/improve-codebase/report.md`, in this shape. Keep a `.gitignore` with the one line `*` in the same folder, so that git ignores the report. `scripts/survey-lint.mjs` checks the shape.
+Write the report to `report.md` in the folder that `node scripts/artifacts-dir.mjs improve-codebase` prints, in this shape. `scripts/survey-lint.mjs` checks the shape.
 
 ```markdown
 # Improve codebase report

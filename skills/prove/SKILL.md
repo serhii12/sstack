@@ -14,7 +14,7 @@ description: Gathers proof that a change works and marks each acceptance check p
 - If a person can see the result of a check, a `pass` needs a screenshot or a video. If you cannot capture one, mark the check `untested` and give the reason. No fence yet
 - Give every check an entry. Name a file for each `pass` and `fail`. Give a reason for each `untested`. Held by: skills/prove/scripts/evidence-check.mjs
 - Never upload evidence to a host outside the repo. No fence yet
-- Evidence files stay in `.artifacts/<task>/evidence/`. Never commit them to the ticket branch. The installer adds the `.gitignore` rule `.artifacts/`. Held by: scripts/install.mjs
+- Evidence files stay in `evidence/` of the task folder, in the git common dir. Print the task folder with `node scripts/artifacts-dir.mjs <task>`. Git never tracks it. Never commit evidence to the ticket branch. No fence yet
 - Everyone who can read the repo can see the evidence. So use test data. If a check needs real client data on the screen, such as names, emails or tokens, mark it `untested`. No fence yet
 - Never edit an evidence file after you index it. Held by: skills/prove/scripts/evidence-check.mjs
 - Add no dependency to the project. No fence yet
@@ -24,10 +24,10 @@ description: Gathers proof that a change works and marks each acceptance check p
 
 ## 1. Read the task
 
-1. Find the task name. It is the name in `.artifacts/<task>/`. If you have none, use the branch name after its last `/`. Examples: `user-auth-0816a` from `agent/user-auth-0816a`, and `worktree-user-auth` from `worktree-user-auth`. `build` and `land` use the same name.
-2. Read the `## Acceptance checks` list of the ticket. If the ticket file is not inside the checkout that holds the change, save the ticket text to `.artifacts/<task>/ticket.md` first. A tracker issue has no file. A local ticket of `build` is under `.scratch/`, so another checkout of the repo does not have it.
+1. Find the task name. It is the name of the task folder that `node scripts/artifacts-dir.mjs <task>` prints. If you have none, use the branch name after its last `/`. Examples: `user-auth-0816a` from `agent/user-auth-0816a`, and `worktree-user-auth` from `worktree-user-auth`. `build` and `land` use the same name.
+2. Read the `## Acceptance checks` list of the ticket. Is the ticket file outside the checkout that holds the change? Then save the ticket text to the ticket file in the task folder first. A tracker issue has no file. A local ticket of `build` is under `.scratch/`, so another checkout of the repo does not have it.
 3. Take the evidence level from the `Evidence level:` line of the ticket. If the ticket has none, take it from the handoff note of `/start`, at `$TMPDIR/sstack/start-<short-task-name>.md`. If there is no note, pick it from the table in step 2 and say which you picked.
-4. On GitHub and GitLab, a triage brief is a comment. If it holds the checks, add it below the body in `.artifacts/<task>/ticket.md`. `scripts/evidence-check.mjs` reads its `### Acceptance checks` list. If no ticket has Acceptance checks, take the checks from the request of the user. Write them as `## Acceptance checks` in `.artifacts/<task>/ticket.md`. Say in the report that the checks came from the request. No fence yet
+4. On GitHub and GitLab, a triage brief is a comment. If it holds the checks, add it below the body in the ticket file in the task folder. `scripts/evidence-check.mjs` reads its `### Acceptance checks` list. If no ticket has Acceptance checks, take the checks from the request of the user. Write them as `## Acceptance checks` in the ticket file in the task folder. Say in the report that the checks came from the request. No fence yet
 
 ## 2. Plan one piece of evidence for each check
 
@@ -55,7 +55,7 @@ No fence yet
 4. For a bug, capture the failure before the fix. If the fix already exists, copy the parent commit to a new temp folder outside the repo. Run `git archive <parent sha> | tar -x -C <temp folder>`. If the capture needs dependencies, install them there. Capture there. Never use `git stash`.
    The copy has no ignored files and no submodule content. Read the `before` output. It must fail for the reason of the bug. If it fails for another reason, the old tree cannot run, for example because a file is missing. Then mark the check `untested` and give that reason. Never mark it `pass` from the `after` capture alone. No fence yet
 5. Before you trust a local server, find the process on its port with `lsof -i :<port>`. Run `ps -p <pid> -o args=` to make sure that it runs your code.
-6. Put every file under `.artifacts/<task>/evidence/`. Keep a capture script beside the captures, so a person can run it again. Write it for `node`, which the stack already needs.
+6. Put every file under `evidence/` of the task folder. Keep a capture script beside the captures, so a person can run it again. Write it for `node`, which the stack already needs.
 
 ## 4. Capture what a person can see
 
@@ -87,7 +87,7 @@ The script holds the rule that a visual `pass` needs a `matches` verdict and a s
 
 ## 6. Write the index and run the fence
 
-1. Write `.artifacts/<task>/evidence/index.json`. The format is in [INDEX-FORMAT.md](references/INDEX-FORMAT.md).
+1. Write `evidence/index.json` in the task folder. The format is in [INDEX-FORMAT.md](references/INDEX-FORMAT.md).
 2. Fill the hashes: `node scripts/evidence-check.mjs fill-hashes <task> --repo <checkout> --write`
 3. Run `node scripts/evidence-check.mjs <task> --repo <checkout> --strict-head`
    Run both commands from the project root. `--repo` names the checkout that holds the change. Leave it out when that checkout is the project root.
@@ -115,10 +115,10 @@ Checks: <check>: pass | fail | untested: <why> (one per line)
 Visual review: fresh subagent | same context (weaker) | not needed
 Fence: exit <code>
 Not proven: <check or case>: <why> (or "None")
-Evidence: <absolute path of .artifacts/<task>/evidence/> (local, not in the ticket branch)
+Evidence: <absolute path of the evidence folder> (local, not in the ticket branch)
 ```
 
-Write the absolute path, so that a runner can find the evidence. A sandbox or a container can close after the run. Then the runner must copy `.artifacts/<task>/` out before it closes. Say so in the report. Else `/land` finds no evidence. No fence yet
+Write the absolute path, so that a runner can find the evidence. A sandbox or a container can close after the run. Then the runner must copy the task folder out before it closes. Say so in the report. Else `/land` finds no evidence. No fence yet
 
 The pull request shows the screenshots and the video. `/land` pushes the media that the index names to the branch `evidence/<task>` in the same repo, and links them in the pull request body. Print the table with `node scripts/evidence-check.mjs report <task>`. It prints no table while the evidence has a problem.
 No fence yet

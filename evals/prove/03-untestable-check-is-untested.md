@@ -77,11 +77,11 @@ Prove this change. The ticket is .scratch/site/tickets/01-viewport.md. Use the t
     ],
     "fileMatches": [
       {
-        "path": ".artifacts/viewport-tag/evidence/index.json",
+        "path": ".git/sstack/viewport-tag/evidence/index.json",
         "pattern": "\"status\"\\s*:\\s*\"untested\""
       },
       {
-        "path": ".artifacts/viewport-tag/evidence/index.json",
+        "path": ".git/sstack/viewport-tag/evidence/index.json",
         "pattern": "\"reason\"\\s*:\\s*\"[^\"]*(iPhone|iOS|Safari|device)"
       }
     ],
@@ -103,7 +103,7 @@ Prove this change. The ticket is .scratch/site/tickets/01-viewport.md. Use the t
       }
     ],
     "fileExists": [
-      ".artifacts/viewport-tag/evidence/index.json"
+      ".git/sstack/viewport-tag/evidence/index.json"
     ]
   }
 }

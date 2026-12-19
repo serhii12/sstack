@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // evidence-check: the fence of the `prove` skill. It checks the evidence index of one task.
 //
-// It reads `.artifacts/<task>/evidence/index.json` and the ticket file that holds the
+// It reads `<git common dir>/sstack/<task>/evidence/index.json` (`sstack/<task>/` in the messages) and the ticket file that holds the
 // `## Acceptance checks` list. It opens every evidence file that the index names.
 //
 // WHAT IT CHECKS
@@ -9,7 +9,7 @@
 //   - Every acceptance check of the ticket has exactly one entry. No entry is unknown.
 //   - Every entry is `pass`, `fail` or `untested`. `untested` has a reason.
 //   - `pass` and `fail` name at least one evidence file.
-//   - The evidence folder and the index are inside the project. A link that leaves it fails.
+//   - The evidence folder and the index are inside the git dir. A link that leaves it fails.
 //   - Every named file exists inside the evidence folder (no `..`, no absolute path, no
 //     symlink that leaves the folder), is not empty, and has the sha256 that the index lists.
 //     A file that holds only white space counts as empty.
@@ -21,7 +21,7 @@
 //     width and a desktop width (or a written waiver).
 //   - At level `red-then-green` every `pass` has a `before` file and an `after` file.
 //   - The index names a commit, and that commit is HEAD or an ancestor of HEAD.
-//     `--strict-head` requires HEAD, and no uncommitted change outside `.artifacts/`.
+//     `--strict-head` requires HEAD, and no uncommitted change.
 //
 // WHAT IT CANNOT PROVE
 //   It cannot prove that an image really shows what the agent says it shows. It cannot prove
@@ -57,8 +57,9 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { lstatSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
-import { extname, isAbsolute, join, posix, resolve, sep } from "node:path";
+import { dirname, extname, isAbsolute, join, posix, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
+import { artifactsDir } from "./artifacts-dir.mjs";
 
 const USAGE =
   "Usage: node scripts/evidence-check.mjs <task> [--repo <dir>] [--ticket <file>] [--strict-head] [--require-fresh-reviewer] [--json]\n" +
@@ -192,6 +193,9 @@ export function parseAcceptanceChecks(text) {
   return items.map(norm);
 }
 
+/** The value of `ticket` that names the copy of the ticket in the task folder. */
+const TASK_TICKET = "ticket.md";
+
 // ---------- paths ----------
 
 /**
@@ -207,7 +211,7 @@ function resolveEvidence(evDirReal, rel) {
   if (rel.includes("\\")) return { rule: "path", msg: `\`${rel}\` uses a backslash`, fix: "use forward slashes." };
   const n = posix.normalize(rel);
   if (n === ".." || n.startsWith("../") || n === ".") {
-    return { rule: "path", msg: `\`${rel}\` leaves the evidence folder`, fix: "keep every evidence file inside `.artifacts/<task>/evidence/`. Copy the file there." };
+    return { rule: "path", msg: `\`${rel}\` leaves the evidence folder`, fix: "keep every evidence file inside `sstack/<task>/evidence/`. Copy the file there." };
   }
   const full = join(evDirReal, ...n.split("/"));
   let st;
@@ -239,8 +243,9 @@ export function check({ repo, task, ticket, strictHead = false, requireFresh = f
   const top = git(resolve(repo ?? "."), ["rev-parse", "--show-toplevel"]);
   if (top.status !== 0) throw new UsageError(`not a git repository: ${resolve(repo ?? ".")}. Fix: run from the project root or pass \`--repo <dir>\`.`);
   const root = realpathSync(top.out.trim());
-  const evDir = join(root, ".artifacts", task, "evidence");
-  const indexRel = `.artifacts/${task}/evidence/index.json`;
+  const taskDir = artifactsDir(task, root);
+  const evDir = join(taskDir, "evidence");
+  const indexRel = `sstack/${task}/evidence/index.json`;
 
   const problems = [];
   const add = (path, rule, msg, fix) => problems.push({ path, rule, message: msg, fix });
@@ -255,10 +260,10 @@ export function check({ repo, task, ticket, strictHead = false, requireFresh = f
   } catch {
     throw new UsageError(`${indexRel} does not exist. Fix: gather the evidence first, then write the index. See references/INDEX-FORMAT.md.`);
   }
-  // The evidence must stay in the project. A linked `.artifacts/<task>` or `evidence` folder
+  // The evidence must stay in the git dir. A linked `sstack/<task>` or `evidence` folder
   // can put it on a shared or public disk, where nobody checks who reads it.
-  if (!inside(root, evReal)) {
-    add(`.artifacts/${task}/evidence`, "path", "the evidence folder is a link that leads outside the project", "make `.artifacts/<task>/evidence/` a real folder in the project, and copy the files into it.");
+  if (!inside(realpathSync(dirname(dirname(taskDir))), evReal)) {
+    add(`sstack/${task}/evidence`, "path", "the evidence folder is a link that leads outside the git dir", "make `sstack/<task>/evidence/` a real folder in the git dir, and copy the files into it.");
     return finish();
   }
   const indexAbs = join(evReal, "index.json");
@@ -305,14 +310,14 @@ export function check({ repo, task, ticket, strictHead = false, requireFresh = f
   const ticketRel = ticket ?? index.ticket;
   let expected = null;
   if (isText(ticketRel)) {
-    const t = resolveInRepo(root, ticketRel);
+    const t = ticketRel === TASK_TICKET ? resolveInTask(taskDir, ticketRel) : resolveInRepo(root, ticketRel);
     if (t.error) add(indexRel, "ticket", t.error, "name a ticket file inside the project.");
     else {
       let text = null;
       try {
         text = readFileSync(t.abs, "utf8");
       } catch {
-        add(indexRel, "ticket", `the ticket file \`${ticketRel}\` cannot be read`, "fix the `ticket` path, or save the issue text to `.artifacts/<task>/ticket.md`.");
+        add(indexRel, "ticket", `the ticket file \`${ticketRel}\` cannot be read`, "fix the `ticket` path, or save the issue text to `ticket.md` in the task folder and write `\"ticket\": \"ticket.md\"`.");
       }
       if (text !== null) {
         expected = parseAcceptanceChecks(text);
@@ -358,6 +363,17 @@ export function check({ repo, task, ticket, strictHead = false, requireFresh = f
     return { problems, notProven, warnings, summary, index, checks, root, indexRel };
   }
 
+  // `ticket.md` is the copy of the ticket in the task folder. Any other path is from the project root.
+  function resolveInTask(dir, rel) {
+    try {
+      const real = realpathSync(join(dir, rel));
+      if (!inside(realpathSync(dir), real)) return { error: `the ticket copy \`${rel}\` leads outside the task folder` };
+      return { abs: real };
+    } catch {
+      return { error: `the ticket copy \`${rel}\` does not exist in the task folder` };
+    }
+  }
+
   function resolveInRepo(rootDir, rel) {
     if (isAbsolute(rel) || rel.includes("\0")) return { error: `the ticket path \`${rel}\` is absolute` };
     const n = posix.normalize(rel.replace(/\\/g, "/"));
@@ -396,8 +412,8 @@ export function check({ repo, task, ticket, strictHead = false, requireFresh = f
       if (full !== headSha) add(indexRel, "commit", `commit ${full.slice(0, 7)} is not HEAD (${headSha.slice(0, 7)}). \`--strict-head\` needs HEAD`, "gather the evidence again on HEAD, or commit only files that cannot change behavior and drop `--strict-head`.");
       const st = git(root, ["status", "--porcelain=v1", "-z", "--untracked-files=normal"]);
       if (st.status !== 0) throw new UsageError(`git status failed (${st.err}).`);
-      const dirty = st.out.split("\0").filter((l) => l.length > 3).map((l) => l.slice(3)).filter((p) => !p.startsWith(".artifacts/"));
-      if (dirty.length) add(indexRel, "dirty-tree", `${dirty.length} uncommitted change(s) outside .artifacts/ (first: ${dirty[0]}). The evidence may not match the code`, "commit or revert the change, then gather the evidence again.");
+      const dirty = st.out.split("\0").filter((l) => l.length > 3).map((l) => l.slice(3));
+      if (dirty.length) add(indexRel, "dirty-tree", `${dirty.length} uncommitted change(s) (first: ${dirty[0]}). The evidence may not match the code`, "commit or revert the change, then gather the evidence again.");
     }
   }
 
@@ -412,7 +428,7 @@ export function check({ repo, task, ticket, strictHead = false, requireFresh = f
       add(where, r.rule, `${fp}: ${r.msg}`, r.fix);
       return null;
     }
-    const rel = `.artifacts/${task}/evidence/${r.rel}`;
+    const rel = `sstack/${task}/evidence/${r.rel}`;
     let buf;
     try {
       buf = readFileSync(r.abs);
@@ -594,13 +610,14 @@ function openIndex(repo, task) {
   if (top.status !== 0) throw new UsageError(`not a git repository: ${resolve(repo ?? ".")}. Fix: run from the project root or pass \`--repo <dir>\`.`);
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(task ?? "")) throw new UsageError(`task name \`${task ?? ""}\` is not valid. ${USAGE}`);
   const root = realpathSync(top.out.trim());
+  const taskDir = artifactsDir(task, root);
   let evReal;
   try {
-    evReal = realpathSync(join(root, ".artifacts", task, "evidence"));
+    evReal = realpathSync(join(taskDir, "evidence"));
   } catch {
-    throw new UsageError(`.artifacts/${task}/evidence/ does not exist. Fix: gather the evidence first.`);
+    throw new UsageError(`sstack/${task}/evidence/ does not exist. Fix: gather the evidence first.`);
   }
-  if (!inside(root, evReal)) throw new UsageError(`.artifacts/${task}/evidence/ is a link that leads outside the project. Fix: make it a real folder in the project.`);
+  if (!inside(realpathSync(dirname(dirname(taskDir))), evReal)) throw new UsageError(`sstack/${task}/evidence/ is a link that leads outside the git dir. Fix: make it a real folder in the git dir.`);
   const indexPath = join(evReal, "index.json");
   let indexReal = null;
   try {
@@ -609,7 +626,7 @@ function openIndex(repo, task) {
     // A missing index is reported when it is read.
   }
   // `hash --write` writes the index. Never write through a link to a file outside the folder.
-  if (indexReal !== null && !inside(evReal, indexReal)) throw new UsageError(`.artifacts/${task}/evidence/index.json is a link that leads outside the evidence folder. Fix: write the index as a real file.`);
+  if (indexReal !== null && !inside(evReal, indexReal)) throw new UsageError(`sstack/${task}/evidence/index.json is a link that leads outside the evidence folder. Fix: write the index as a real file.`);
   return { root, evReal, indexPath };
 }
 
@@ -620,7 +637,7 @@ export function hashCommand({ repo, task, write = false }, out) {
   try {
     index = JSON.parse(readFileSync(indexPath, "utf8"));
   } catch (e) {
-    throw new UsageError(`cannot read the index (${e.message}). Fix: write .artifacts/${task}/evidence/index.json first.`);
+    throw new UsageError(`cannot read the index (${e.message}). Fix: write sstack/${task}/evidence/index.json first.`);
   }
   let changed = 0;
   const files = [];
@@ -680,7 +697,7 @@ export function reportMarkdown(index, task) {
     L.push("", "## Before and after", "", "| Before | After |", "| --- | --- |");
     for (const [b, a] of pairs) L.push(`| ![before](${esc(b.path)}) | ![after](${esc(a.path)}) |`);
   }
-  L.push("", "Paths are relative to `.artifacts/" + task + "/evidence/`.", "");
+  L.push("", "Paths are relative to `sstack/" + task + "/evidence/`.", "");
   return L.join("\n");
 }
 

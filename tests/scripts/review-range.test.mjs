@@ -132,14 +132,6 @@ test("nothing changed with --json: exit 3 and ok is false", () => {
   });
 });
 
-test("only a .artifacts/ file changed: still nothing to review", () => {
-  withRepo({}, (repo) => {
-    write(repo, ".artifacts/task/review.md", "notes\n");
-    const r = run([], repo);
-    assert.equal(r.code, 3);
-  });
-});
-
 test("no base found: exit 2 and the message says how to pass one", () => {
   withRepo({ branch: "trunk" }, (repo) => {
     write(repo, "x.txt", "x\n");
@@ -338,24 +330,6 @@ test("usage errors exit 2", () => {
   }
 });
 
-test("a tracked file under .artifacts/ is left out of the lists and the diff", () => {
-  withRepo({}, (repo) => {
-    write(repo, ".artifacts/t/review.md", "old\n");
-    git(repo, "add", "-A");
-    git(repo, "commit", "-q", "-m", "artifacts");
-    git(repo, "checkout", "-q", "-b", "feature");
-    write(repo, ".artifacts/t/review.md", "old\nSECRET-REVIEW-NOTE\n");
-    write(repo, "code.txt", "real change\n");
-    git(repo, "add", "-A");
-    const r = run(["--json"], repo);
-    assert.equal(r.code, 0, r.err);
-    const j = JSON.parse(r.out);
-    assert.deepEqual(j.staged, ["code.txt"]);
-    assert.doesNotMatch(j.diff, /SECRET-REVIEW-NOTE/);
-    assert.match(j.diff, /\+real change/);
-  });
-});
-
 test("a file staged and then deleted again is nothing to review (exit 3)", () => {
   withRepo({}, (repo) => {
     write(repo, "gone.txt", "x\n");
@@ -466,16 +440,14 @@ test("installed layout: runs as .agents/skills/peer-review/scripts/review-range.
 
 // ---- --base <reviewed commit>: what changed after the review (e2e run 2 break 2) ----
 
-test("--base <reviewed commit>: only .artifacts/ changed after the review gives exit 3, a product change gives exit 0 with its file", () => {
+test("--base <reviewed commit>: no change after the review gives exit 3, a product change gives exit 0 with its file", () => {
   withRepo({}, (repo) => {
     git(repo, "checkout", "-q", "-b", "agent/t-1a");
     write(repo, "src/list.tsx", "v1\n");
     git(repo, "add", "-A");
     git(repo, "commit", "-q", "-m", "ticket");
     const reviewed = git(repo, "rev-parse", "--short", "HEAD");
-    write(repo, ".artifacts/t-1a/review.md", "Range: main (merge base x) to " + reviewed + "\nStatus: fixed\n");
-    git(repo, "add", "-A");
-    git(repo, "commit", "-q", "-m", "review statuses");
+    git(repo, "commit", "-q", "--allow-empty", "-m", "empty");
     const same = run(["--stat", "--base", reviewed, repo], repo);
     assert.equal(same.code, 3, same.out + same.err);
     write(repo, "src/list.tsx", "v2, a phone layout made during prove\n");
@@ -484,7 +456,6 @@ test("--base <reviewed commit>: only .artifacts/ changed after the review gives 
     const changed = run(["--stat", "--base", reviewed, repo], repo);
     assert.equal(changed.code, 0, changed.err);
     assert.match(changed.out, /src\/list\.tsx/);
-    assert.doesNotMatch(changed.out, /review\.md/);
   });
 });
 

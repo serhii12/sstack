@@ -62,7 +62,7 @@ function fixture({ task = "t1", files = { "screenshots/a.png": PNG }, unindexed 
     g(root, "config", "remote.origin.url", originUrl);
     g(root, "config", `url.${origin}.insteadOf`, originUrl);
   }
-  const ev = join(root, ".artifacts", task, "evidence");
+  const ev = join(root, ".git", "sstack", task, "evidence");
   const put = (rel, buf) => {
     mkdirSync(dirname(join(ev, rel)), { recursive: true });
     writeFileSync(join(ev, rel), buf);
@@ -180,7 +180,7 @@ test("happy path: the branch lands on origin with every named file, and the loca
   assert.equal(g(fx.origin, "log", "-1", "--format=%s", tip), `Evidence for t1 on ${g(fx.root, "rev-parse", "--short", "HEAD")}`);
   assert.equal(g(fx.origin, "rev-list", "--count", tip), "1");
   assert.deepEqual(stateOf(fx.root), before);
-  assert.match(before.status, /\?\? \.artifacts\//);
+  assert.equal(before.status, "", "the evidence is in the git dir, so the work tree stays clean");
   // origin is a local path here, so the lines carry no URL.
   const img = "screenshots/after-form-375x812-light.png";
   assert.deepEqual(r.out, [
@@ -198,12 +198,9 @@ test("happy path: the branch lands on origin with every named file, and the loca
   ]);
 });
 
-test("a repo that git-ignores all of .artifacts/ still pushes the evidence, and the review file stays out of the branch", { timeout: 120000 }, () => {
+test("the review file beside the evidence stays out of the branch", { timeout: 120000 }, () => {
   const fx = fixture();
-  writeFileSync(join(fx.root, ".gitignore"), ".artifacts/\n");
-  g(fx.root, "add", ".gitignore");
-  g(fx.root, "commit", "-m", "ignore artifacts");
-  writeFileSync(join(fx.root, ".artifacts", fx.task, "review.md"), "No findings.\n");
+  writeFileSync(join(fx.root, ".git", "sstack", fx.task, "review.md"), "No findings.\n");
   assert.equal(g(fx.root, "status", "--porcelain", "-uall"), "");
   const r = go(fx);
   assert.equal(r.code, 0, r.err.join("\n"));
@@ -305,7 +302,7 @@ test("text files named by the index go up, a file that the index does not name a
 
 test("no folder, no index, no named file: exit 0, one line, nothing pushed", { timeout: 120000 }, () => {
   const cases = {
-    "no folder": (fx) => rmSync(join(fx.root, ".artifacts"), { recursive: true }),
+    "no folder": (fx) => rmSync(join(fx.root, ".git", "sstack"), { recursive: true }),
     "no index": (fx) => rmSync(join(fx.ev, "index.json")),
     "no evidence list": (fx) => writeFileSync(join(fx.ev, "index.json"), JSON.stringify({ checks: [{ check: "c", status: "untested" }] })),
     "empty checks": (fx) => writeFileSync(join(fx.ev, "index.json"), JSON.stringify({ checks: [] })),
@@ -420,15 +417,15 @@ test("a symlinked parent folder is refused with 41", { timeout: 120000 }, () => 
   }
 });
 
-test("a symlinked .artifacts, task folder, evidence folder or index is refused with 41", { timeout: 120000 }, () => {
+test("a symlinked sstack folder, task folder, evidence folder or index is refused with 41", { timeout: 120000 }, () => {
   for (const which of ["artifacts", "task", "evidence", "index"]) {
     const fx = fixture();
     const real = join(fx.base, "elsewhere");
-    const art = join(fx.root, ".artifacts");
+    const art = join(fx.root, ".git", "sstack");
     if (which === "artifacts") {
       mkdirSync(real);
-      spawnSync("mv", [art, join(real, ".artifacts")]);
-      symlinkSync(join(real, ".artifacts"), art);
+      spawnSync("mv", [art, join(real, "sstack")]);
+      symlinkSync(join(real, "sstack"), art);
     } else if (which === "task") {
       spawnSync("mv", [join(art, fx.task), real]);
       symlinkSync(real, join(art, fx.task));

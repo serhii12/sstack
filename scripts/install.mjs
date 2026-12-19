@@ -28,7 +28,6 @@
 //   templates/githooks/*       -> <target>/.githooks/
 //   (built in)                 -> <target>/.stack/check, docs/agents/enforcement.md, docs/agents/permissions.md (starter files)
 //   (printed, never written)   -> the allow rules for Claude Code, to paste into .claude/settings.local.json
-//   (built in)                 -> <target>/.gitignore: the rule that keeps `.artifacts/` out of commits
 //
 // --tool claude (the default), codex, both or none. none is for an agent tool with no guard adapter:
 // the skills and the project files, and no .claude/ or .codex/ file. With both, the Claude Code deny
@@ -46,22 +45,11 @@
 // .codex/hooks/, templates/githooks/* in .githooks/ and, in repo layout, the skills in .agents/skills/.
 // When <target>/skills-lock.json exists, a skills installer manages the skills, so the update leaves
 // every skill file alone. Files that the user owns never change (AGENTS.md, GLOSSARY.md, CLAUDE.md,
-// docs/adr/, docs/agents/, .stack/check, .claude/settings.json, .codex/hooks.json and each .gitignore
-// line). A missing one is created, as a plain install does. Before any write, the update refuses the
+// docs/adr/, docs/agents/, .stack/check, .claude/settings.json, .codex/hooks.json). A missing one is created, as a plain install does. Before any write, the update refuses the
 // whole run when a file that it would overwrite is untracked, ignored, or has changes that git has not
 // committed: the old text must be in git, so that `git diff` shows the change. It never overwrites a
 // path that is not a regular file. It reports each file in a stack skill folder that the stack no
 // longer ships, and deletes nothing.
-//
-// .gitignore: `.artifacts/` holds local work files: the review file `.artifacts/<task>/review.md`,
-// the ticket copy and the evidence of `prove`. None of them goes into a commit. `land-check.mjs`
-// reads the review file from the local path of its `--review` option, and `land-evidence.mjs`
-// reads the evidence files from the disk. So the installer appends the one rule `.artifacts/`.
-// The installer only appends. It never rewrites a line, never writes through a symlink, and
-// adds no rule that is already there. A rule that ignores all of `.artifacts/` counts as present.
-// A rule does not stop git from tracking a file that it already tracks. When the repo tracks
-// files under `.artifacts/`, the installer deletes none of them. It prints the step
-// `git rm -r --cached .artifacts`, which the person runs and commits.
 //
 // CLAUDE.md: one file for every agent tool. AGENTS.md is the file, and CLAUDE.md is a relative
 // symlink to it (`ln -s AGENTS.md CLAUDE.md`). There is no templates/CLAUDE.md, because a symlink
@@ -91,7 +79,7 @@
 // an update over text that git does not hold), 2 usage or read error.
 
 import { spawnSync } from "node:child_process";
-import { appendFileSync, chmodSync, closeSync, constants, copyFileSync, existsSync, fchmodSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, readlinkSync, realpathSync, statSync, symlinkSync, writeFileSync, writeSync } from "node:fs";
+import { chmodSync, closeSync, constants, copyFileSync, existsSync, fchmodSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, readlinkSync, realpathSync, statSync, symlinkSync, writeFileSync, writeSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -577,10 +565,6 @@ function enableHooksPath(tgt, dryRun, replaceGitHooks = false) {
   return { state: "set", lines: [`ran  ${cmd}`, ...lost] };
 }
 
-export const GITIGNORE_HEADER = "# sstack: local work files (review file, ticket copy, evidence) stay out of commits. /land pushes evidence to the branch evidence/<task>.";
-export const GITIGNORE_RULES = [".artifacts/"];
-const BROAD_ARTIFACTS = new Set([".artifacts", ".artifacts/", "/.artifacts", "/.artifacts/", ".artifacts/*", ".artifacts/**", "/.artifacts/*", "/.artifacts/**"]);
-
 // The text that marks the starter .stack/check and the line to replace in the AGENTS.md template.
 export const CHECK_PLACEHOLDER_MARK = "# PLACEHOLDER.";
 export const AGENTS_PLACEHOLDER_MARK = "Replace this line.";
@@ -751,53 +735,6 @@ export function permissionLines(tgt, tmp = tmpdir()) {
   ];
 }
 
-/**
- * Append the `.artifacts/` rule to <target>/.gitignore. Returns { state, lines }.
- * state is one of: added, would-add, already, manual. A dry run changes nothing.
- */
-export function ensureGitignore(tgt, dryRun = false) {
-  const res = ensureGitignoreRules(tgt, dryRun);
-  return { ...res, lines: [...res.lines, ...trackedArtifactsLines(tgt)] };
-}
-
-function trackedArtifactsLines(tgt) {
-  const r = git(tgt, ["ls-files", "-z", "--", ".artifacts"]);
-  if (r.status !== 0 || r.stdout === "") return [];
-  const n = r.stdout.split("\0").filter(Boolean).length;
-  return [
-    `note    git tracks ${n} file(s) under .artifacts/. The rule does not stop that, and the installer deletes none of them.`,
-    "        To stop tracking them and keep them on disk, run: git rm -r --cached .artifacts",
-    "        Then commit that change.",
-  ];
-}
-
-function ensureGitignoreRules(tgt, dryRun) {
-  const p = join(tgt, ".gitignore");
-  let text = "";
-  if (present(p)) {
-    const st = lstatSync(p);
-    if (!st.isFile()) {
-      return {
-        state: "manual",
-        lines: [`.gitignore is ${st.isSymbolicLink() ? "a symlink" : "not a regular file"}, so it was not changed.`, "Add these lines to it by hand, so that the local work files stay out of commits:", ...GITIGNORE_RULES.map((r) => `    ${r}`)],
-      };
-    }
-    text = readFileSync(p, "utf8");
-  }
-  const have = new Set(text.split("\n").map((l) => l.replace(/\r$/, "").trim()));
-  if ([...have].some((l) => BROAD_ARTIFACTS.has(l))) return { state: "already", lines: ["skip    .gitignore (it already ignores .artifacts/)"] };
-  const missing = GITIGNORE_RULES.filter((r) => !have.has(r));
-  if (missing.length === 0) return { state: "already", lines: ["skip    .gitignore (the .artifacts/ rule is already there)"] };
-  const eol = text.includes("\r\n") ? "\r\n" : "\n";
-  const block = [...(have.has(GITIGNORE_HEADER) ? [] : [GITIGNORE_HEADER]), ...missing].join(eol) + eol;
-  const lead = text === "" ? "" : (text.endsWith("\n") ? "" : eol) + eol;
-  const verb = text === "" ? "create" : "append to";
-  if (dryRun) return { state: "would-add", lines: [`would ${verb}  .gitignore (the .artifacts/ rule)`] };
-  if (!present(p)) writeFileSync(p, block, { flag: "wx", mode: 0o644 });
-  else appendFileSync(p, lead + block);
-  return { state: "added", lines: [`${verb}  .gitignore (the .artifacts/ rule)`] };
-}
-
 
 export const MIN_CLAUDE_VERSION = "2.1.295";
 
@@ -962,8 +899,6 @@ export function install({ source, layout, target, tool = "claude", dryRun = fals
     hooksPath = hp.state;
   }
   log("");
-  const gi = ensureGitignore(tgt, dryRun);
-  for (const l of gi.lines) log(l);
   const claude = tool === "claude" || tool === "both";
   // A note for the Claude Code adapter only. It never changes the result of the install.
   let version = null;
@@ -990,7 +925,7 @@ export function install({ source, layout, target, tool = "claude", dryRun = fals
   });
   log("");
   for (const l of steps) log(l);
-  return { items, notes, stale, counts, hooksPath, gitignore: gi.state, nextSteps: steps, layout: lay, target: tgt };
+  return { items, notes, stale, counts, hooksPath, nextSteps: steps, layout: lay, target: tgt };
 }
 
 function main(argv, layout = DEFAULT_LAYOUT) {
