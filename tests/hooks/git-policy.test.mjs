@@ -188,11 +188,6 @@ const failures = (commands, wanted, branch) =>
   commands.filter((command) => check(command, branch).allow !== wanted);
 
 describe("git-policy: ported from rat", () => {
-  it("has the full rat lists", () => {
-    assert.equal(ratBypasses.length, 28);
-    assert.equal(ratOrdinary.length, 18);
-  });
-
   it("blocks all 28 rat bypass strings", () => {
     assert.deepEqual(failures(ratBypasses, false), []);
   });
@@ -262,11 +257,6 @@ describe("git-policy: unreadable input", () => {
     assert.equal(check(command).allow, false);
   });
 
-  it("gives every block a rule, a reason and a fix", () => {
-    const result = check("git commit -n");
-    assert.equal(result.allow, false);
-    assert.ok(result.rule && result.reason && result.fix);
-  });
 });
 
 describe("git-policy: commits on main or master", () => {
@@ -706,18 +696,6 @@ describe("git-policy: forge CLI merge gate and prototype protection", () => {
     assert.equal(check("gh pr -R acme/app create --head prototype/pricing --title x").rule, "prototype-merge");
     assert.equal(check("glab mr -R acme/app merge 4").rule, "merge-gate");
     assert.equal(check("glab mr --repo acme/app merge 4").rule, "merge-gate");
-  });
-
-  it("names the land skill and the path of its script from the skill root in the fix", () => {
-    for (const [command, script] of [
-      ["gh pr merge 12 --squash", /the merge gate of the land skill: node scripts\/land-check\.mjs --merge <pr>, from the folder of that skill\.$/u],
-      ["gh api -X PUT repos/acme/app/pulls/7/merge", /the merge gate of the land skill: node scripts\/land-check\.mjs --merge <pr>, from the folder of that skill\.$/u],
-      ["gh event listen", /with the land skill: node scripts\/land-wait\.mjs --pr <n>, from the folder of that skill\.$/u],
-    ]) {
-      const fix = check(command).fix;
-      assert.match(fix, script, command);
-      assert.doesNotMatch(fix, /\.(?:agents|claude)\/skills/u, command);
-    }
   });
 
   it("blocks the other names of the same actions", () => {

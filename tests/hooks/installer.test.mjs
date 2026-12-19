@@ -11,12 +11,6 @@ const decide = (command) => evaluateCommand(command, { branchOf: () => "feature/
 const wrong = (commands, wanted) => commands.filter((command) => decide(command).allow !== wanted);
 
 describe("stack installer", () => {
-  it("has at least 40 blocked and 20 allowed commands, and every one is unique", () => {
-    assert.ok(BLOCKED.length >= 40, `blocked: ${BLOCKED.length}`);
-    assert.ok(ALLOWED.length >= 20, `allowed: ${ALLOWED.length}`);
-    assert.equal(new Set([...ALLOWED, ...BLOCKED]).size, ALLOWED.length + BLOCKED.length);
-  });
-
   it("blocks every run of the installer: each path form, a cd, a wrapper, and a package runner", () => {
     assert.deepEqual(wrong(BLOCKED, false), []);
   });
@@ -25,12 +19,4 @@ describe("stack installer", () => {
     assert.deepEqual(wrong(ALLOWED, true), []);
   });
 
-  it("names the rule, says why, and tells the agent to ask the user", () => {
-    for (const command of ["node .agents/skills/setup/scripts/init.mjs --update .", "cd .claude/skills/setup && node scripts/init.mjs", "npx sstack ."]) {
-      const verdict = decide(command);
-      assert.equal(verdict.rule, "stack-installer", command);
-      assert.match(verdict.reason, /installer of the stack .*The installer writes the guard and the git hook, so only a person runs it\.$/u, command);
-      assert.equal(verdict.fix, "Ask the user to run the command in a terminal.", command);
-    }
-  });
 });

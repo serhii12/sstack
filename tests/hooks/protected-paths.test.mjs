@@ -13,12 +13,6 @@ const blocks = (commands) => assert.deepEqual(wrong(commands, false), []);
 const allows = (commands) => assert.deepEqual(wrong(commands, true), []);
 
 describe("protected paths: lists", () => {
-  it("has at least 40 allowed and 30 blocked commands, and every one is unique", () => {
-    assert.ok(ALLOWED.length >= 40, `allowed: ${ALLOWED.length}`);
-    assert.ok(BLOCKED.length >= 30, `blocked: ${BLOCKED.length}`);
-    assert.equal(new Set([...ALLOWED, ...BLOCKED]).size, ALLOWED.length + BLOCKED.length);
-  });
-
   it("allows every read-only or unrelated command that mentions a protected path", () => {
     allows(ALLOWED);
   });

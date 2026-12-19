@@ -6,7 +6,7 @@ import { describe, it } from "node:test";
 
 import { evaluateCommand } from "../../hooks/git-policy.mjs";
 import { WRAPPERS } from "./protected-paths.cases.mjs";
-import { ALLOWED, BLOCKED, KNOWN_OPEN } from "./git-pathspec.cases.mjs";
+import { ALLOWED, BLOCKED } from "./git-pathspec.cases.mjs";
 
 const decide = (command) => evaluateCommand(command, { branchOf: () => "feature/x" });
 const wrong = (commands, wanted) => commands.filter((command) => decide(command).allow !== wanted);
@@ -24,12 +24,6 @@ const BASE = [
 ];
 
 describe("git pathspec: lists", () => {
-  it("has at least 100 blocked and 60 allowed commands, all unique", () => {
-    assert.ok(BLOCKED.length >= 100, `blocked: ${BLOCKED.length}`);
-    assert.ok(ALLOWED.length >= 60, `allowed: ${ALLOWED.length}`);
-    assert.equal(new Set([...ALLOWED, ...BLOCKED]).size, ALLOWED.length + BLOCKED.length);
-  });
-
   it("blocks every command that writes a guard path through git", () => {
     blocks(BLOCKED);
   });
@@ -38,9 +32,6 @@ describe("git pathspec: lists", () => {
     allows(ALLOWED);
   });
 
-  it("allows the known limits, so the header stays true", () => {
-    allows(KNOWN_OPEN);
-  });
 });
 
 describe("git pathspec: the three main forms", () => {

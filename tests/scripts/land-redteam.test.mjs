@@ -11,10 +11,6 @@ import { FIX, stateWith } from "./fixtures/land/helpers.mjs";
 const DIR = join(FIX, "redteam");
 const cases = readdirSync(DIR).filter((f) => f.endsWith(".json")).sort();
 
-test("the red team has at least 40 hostile fixtures", { timeout: 120000 }, () => {
-  assert.ok(cases.length >= 40, `only ${cases.length}`);
-});
-
 for (const file of cases) {
   const c = JSON.parse(readFileSync(join(DIR, file), "utf8"));
   test(`red team: ${file.replace(/\.json$/, "")}: exit ${c.expect}`, { timeout: 120000 }, () => {

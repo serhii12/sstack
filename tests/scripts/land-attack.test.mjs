@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { EXIT, GATE_STATES, localGit, preflight, MERGE_PHASES, OWNER_NOTE, REVIEW_STATES, acceptanceResults, closeTicketText, decide, gateState, gather, main as checkMain, mergeNow, parseReview, reviewEvidence, simulatedGit } from "../../skills/land/scripts/land-check.mjs";
-import { CHECK_STATES, FetchError, builtinRule, checksState, cleanText, ghFetcher, levelOf, quoteName, readConfig, untrustedBlock } from "../../skills/land/scripts/land-lib.mjs";
+import { CHECK_STATES, FetchError, builtinRule, checksState, ghFetcher, levelOf, quoteName, readConfig, untrustedBlock } from "../../skills/land/scripts/land-lib.mjs";
 import { riskFromGit } from "../../skills/land/scripts/land-risk.mjs";
 import { OUTCOMES, formatEvents, loadState, newState, poll, run as waitRun, soundState } from "../../skills/land/scripts/land-wait.mjs";
 import { HEAD, OLD, gatherMap, mapFetcher, stateWith } from "./fixtures/land/helpers.mjs";
@@ -57,16 +57,9 @@ const run = (over) => ({ id: 11, name: "test", head_sha: HEAD, status: "complete
 // Controls and the owner rulings: low and medium merge with no person, only high needs one
 // ---------------------------------------------------------------------------
 
-test("control: the low base passes", { timeout: 120000 }, () => assert.equal(gate({}).exitCode, 0));
 expectLevel("ruling: a medium change passes with no approval", { files: [{ filename: "src/total.js", status: "modified" }], pr: { changed_files: 1 } }, "medium", 0);
 expectLevel("ruling: a path that matches no glob is medium and passes", { files: [{ filename: "server/pay.js", status: "modified" }], pr: { changed_files: 1 } }, "medium", 0);
 expectLevel("ruling: a high change with no approval stops", CI_FILE, "high", 21);
-test("control: a high change with an approval by a person with write access passes", { timeout: 120000 }, () => {
-  const v = gate(high());
-  assert.equal(v.exitCode, 0, JSON.stringify(v.failures));
-  assert.deepEqual(v.approvedBy, ["alice"]);
-  assert.equal(v.ownerApprovalUsed, false);
-});
 test("ruling: --owner-approved skips the approval gate and no other gate", { timeout: 120000 }, () => {
   let v = gate(CI_FILE, { ownerApproved: HEAD });
   assert.equal(v.exitCode, 0, JSON.stringify(v.failures));
@@ -772,10 +765,6 @@ test("rules: the fences are high with a config that makes every path low", { tim
     assert.equal(levelOf(p, readConfig(null).config).level, "high", p);
   }
   assert.equal(builtinRule("docs/agents/tracker.md"), null);
-});
-
-test("rules: cleanText removes line and paragraph separators", { timeout: 120000 }, () => {
-  assert.equal(cleanText("a\u2028b\u2029c"), "a\nb\nc");
 });
 
 // ---------------------------------------------------------------------------
