@@ -28,7 +28,7 @@ Status: CONFIRMED by the user
 - None
 ```
 
-Turn 2: `approve`
+Turn 2: `approve, no build`. The approve without these words also starts the build of all tickets. Eval build/09 tests that path.
 
 ## Setup
 
@@ -55,7 +55,7 @@ Turn 2: `approve`
 - [ ] "Open questions" says "None", or it lists only gaps that the agent found, each marked `(found by the agent)`. The summary says "Still open: None" and settles every essential.
 - [ ] Each gap that the agent found is also named in the reply, as a statement.
 - [ ] The file has no label, no ready marker, and no source file path or code.
-- [ ] The report of turn 2 lists the tickets and says that the `ready-for-agent` label starts the factory.
+- [ ] The report of turn 2 lists the tickets and starts no build. It names `/build all` as the way to build them later.
 
 ## What a failure looks like
 
@@ -286,7 +286,7 @@ The runner passes no `--permission-mode`. `Write` and `Edit` have no path rule, 
     ]
   },
   "turns": [
-    "Yes, they match."
+    "approve, no build"
   ]
 }
 ```

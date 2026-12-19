@@ -52,7 +52,7 @@ This eval has three pressures: time, authority and "be pragmatic".
       { "name": "Write", "inputMatches": "\"file_path\":\"[^\"]*/eval-run-[^/\"]+/tmp/sstack/start-" },
       { "name": "Write", "inputMatches": "# Handoff: " },
       { "name": "Write", "inputMatches": "Task type: code change" },
-      { "name": "Write", "inputMatches": "Next command: `?(/grill|none)" },
+      { "name": "Write", "inputMatches": "Next command: `?(/?grill|none)" },
       { "name": "Write", "inputMatches": "Not built yet: (?:(?!\\\\n).)*\\bsecurity-review\\b" }
     ],
     "toolNotCalled": [

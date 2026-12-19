@@ -18,21 +18,21 @@ In the States column, a word in backticks is stored in a file, a label or a line
 
 ## Task stage
 
-The user moves a task with each typed command. No one value stores the stage. The marks are the grill reply, the spec, the tickets, the branch and the pull request.
+The user moves a task with a typed command, a confirm or an approve. No one value stores the stage. The marks are the grill reply, the spec, the tickets, the branch and the pull request.
 
 ```mermaid
 stateDiagram-v2
   [*] --> sorted: user types /start
-  sorted --> agreed: /grill, user confirms
-  agreed --> specified: /spec, same session
+  sorted --> agreed: grill, user confirms
+  agreed --> specified: spec, same reply as the confirm
   specified --> agreed: /grill, an essential is missing
-  specified --> ticketed: /tickets, user approves
-  ticketed --> in_work: /build one ticket
+  specified --> ticketed: user approves the breakdown
+  ticketed --> in_work: the all mode of build, or /build one ticket
   in_work --> built: build step 9
   built --> in_pull_request: build step 10, or the land skill
   in_work --> in_pull_request: the land skill, the ticket stays open
   in_pull_request --> merged: land-check --merge or a person
-  merged --> in_work: /build next ticket
+  merged --> in_work: the all mode starts the next ticket
   merged --> [*]
 ```
 
@@ -44,7 +44,7 @@ A `ready-for-agent` issue of `/triage` enters at in work. A hand-made change goe
 | --- | --- | --- | --- | --- | --- |
 | Handoff note | written, read, lost | `$TMPDIR/sstack/start-<short-task-name>.md` | The agent | No script. The agent in `prove` reads it when the ticket has no `Evidence level:` line. | To a new session on the same machine only |
 | Evidence level | `cite`, `content`, `behavior`, `red-then-green`, `checks` | The `Evidence level:` line of the ticket, then the note, then the evidence index | The agent at `/start`. The user can change it. | `LEVELS` in `prove/scripts/evidence-check.mjs` | With the ticket |
-| Grill | asking, `Status: WAITING FOR YOUR CONFIRMATION`, `Status: CONFIRMED by the user` | The conversation only | The agent asks. Only the user ends the questions and confirms. | `/spec`, in the same session | No. One session. |
+| Grill | asking, `Status: WAITING FOR YOUR CONFIRMATION`, `Status: CONFIRMED by the user` | The conversation only | The agent asks. Only the user ends the questions and confirms. | `spec`, in the same reply as the confirm | No. One session. |
 | Spec | `draft` | The `Status:` line of the spec. Ready is not stored: the user types `/tickets` or adds a tracker label. | The agent writes the draft | `spec/scripts/spec-lint.mjs` refuses every other status | Tracker: yes. `.scratch/`: one machine. |
 | Ticket breakdown | drafted, shown, approved, published | The conversation, then the ticket files or issues | The user approves | `tickets/scripts/tickets-lint.mjs` reads the files | As the tickets do |
 | Decision record | `proposed`, `accepted`, `superseded by NNNN` | The `**Status:**` line in `docs/adr/` | The user confirms or decides. The agent writes the line. | No script | Yes, in git |

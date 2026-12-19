@@ -22,6 +22,11 @@ Source repos and the commits we read:
      No license file. Author: Serhii Panchyshyn.
   6. t3dotgg/tstack          https://github.com/t3dotgg/tstack          commit 11e37a7
      MIT License. Copyright (c) 2026 Theo Browne
+  8. kody-hq/kody            https://github.com/kody-hq/kody            commit 3bf3dcc
+     Kody License, based on the Functional Source License 1.1 (not MIT).
+     Author: Kent C. Dodds (kody-hq). Ideas only, no text or code copied.
+
+Some entries below name a later commit of the same repo. That commit applies to that entry.
 
 
 1. mattpocock/skills (MIT, Matt Pocock)
@@ -111,8 +116,10 @@ docs/engineering/prototype.md
     -> skills/prototype/SKILL.md, skills/prototype/scripts/prototype-check.mjs. Ideas only.
 skills/engineering/implement/SKILL.md
     -> skills/build/SKILL.md. Adapted. The base of the skill.
-skills/engineering/implement-spec/SKILL.md
-    -> skills/build/SKILL.md. Idea only.
+skills/engineering/implement-spec/SKILL.md (commit 6634aff)
+    -> skills/build/references/ALL.md, skills/build/SKILL.md (the all mode). Idea only: the
+       tickets are a task graph with a frontier, each ticket gets a fresh agent in its own
+       worktree, and the frontier is found again when an agent ends.
 docs/engineering/implement.md
     -> skills/build/SKILL.md, docs/parallel-work.md. Ideas, and a field report close to the source.
 skills/engineering/tdd/SKILL.md
@@ -224,6 +231,11 @@ skills/gardener/SKILL.md
     -> skills/retro/SKILL.md. Adapted.
 skills/uncomplect/SKILL.md (line 63)
     -> skills/retro/SKILL.md, skills/retro/references/REFERENCE.md. Idea only: the No fence yet label.
+AGENTS.md (commit 214f8350), section "Worker autonomy ladder"
+    -> templates/AGENTS.md, section "How far to go alone". Adapted: the steps of the ladder
+       (do it, do it and report, ask, owner sign-off, never), one question with a
+       recommendation while the other work goes on, a red check is work, and no wait
+       with no wake. Rewritten in our own words.
 
 The rat-stack router and separate-writers-verify-readers.md credit pstack by Lauren Tan
 (MIT). We copied nothing from pstack.
@@ -301,6 +313,10 @@ skills/full-send/SKILL.md
 skills/file-pr/SKILL.md
 skills/leaving-pr-comments/SKILL.md
     -> skills/land/references/BODY.md. Adapted: the rules for the pull request body.
+skills/full-send/SKILL.md (commit b4260d8)
+    -> templates/AGENTS.md (section "How far to go alone"), skills/build/references/ALL.md,
+       skills/build/SKILL.md. Idea only: decide the rest yourself, list those calls in the
+       final report, and ask only when you are blocked.
 
 
 7. Facts only (no text or code copied)
@@ -321,6 +337,15 @@ a local HTML copy on 18 Dec 2026
        starts a workflow in a disposable runner, a push needs its own token so that CI runs,
        and limit issue creation to collaborators.
     -> skills/land/scripts/land-lib.mjs. Idea only: a data migration never merges with no person.
+
+
+8. kody-hq/kody (Kody License, based on the Functional Source License 1.1, not MIT)
+------------------------------------------------------------------------------------
+
+packages/cli/.agents/skills/orchestrate/SKILL.md (commit 3bf3dcc, author Kent C. Dodds, kody-hq)
+    -> skills/build/references/ALL.md. Idea only, no text copied: the orchestrator checks the
+       end state itself and never trusts the claim of a subagent, and it does not build in
+       its own context.
 
 
 The MIT License, which applies to the material from projects 1 to 3 and 6:

@@ -1,19 +1,20 @@
 ---
 name: tickets
-description: Split one spec or agreed plan into small tickets. The plan must be agreed in this conversation. Each ticket has acceptance checks and named blockers. Shows the breakdown first.
+description: Split one spec or agreed plan into small tickets with acceptance checks and named blockers. One approve publishes them and builds them all.
 argument-hint: "[spec issue number, URL or path]"
 disable-model-invocation: true
 ---
 
 # Tickets
 
-`tickets` is a typed workflow. It runs only when the user types `/tickets`. It splits one spec, or a plan that the user agreed in this conversation, into tickets. A ticket is a piece of work that a fresh session can finish alone. Each ticket names the tickets that block it. A blocking ticket must finish before the blocked ticket can start.
+`tickets` is a typed workflow. The user types `/tickets`, or `spec` follows its steps after the breakdown. It splits one spec, or a plan that the user agreed in this conversation, into tickets. A ticket is a piece of work that a fresh session can finish alone. Each ticket names the tickets that block it. A blocking ticket must finish before the blocked ticket can start.
 
 Each ticket is a thin working piece (Matt Pocock calls it a tracer bullet). It cuts a narrow path through every layer that the change touches, such as data, logic, interface and tests. When the ticket is done, something works, and the user can check it alone.
 
 ## Important
 
 Publish nothing before the user gives a clear yes, such as "approve" or "yes".
+The approve also starts the build of every ready ticket in this run, as step 9 says. "approve, no build" publishes only.
 No fence yet
 
 ## Steps
@@ -24,12 +25,14 @@ No fence yet
 3. Read the area. Read `GLOSSARY.md` and the decision records in `docs/adr/` that touch this change. Read enough of the code to see its current state. Use the words of the glossary in every title and description. Look for prefactoring: a change to the existing code that makes the feature easier to add. "Make the change easy, then make the easy change." Put prefactoring tickets first. To judge a prefactoring, load the agent skill `code-craft`. A merge of shallow modules that the feature needs is a prefactoring ticket. Its acceptance check follows the restructure section of [REFERENCE.md](references/REFERENCE.md). Do not edit the spec. If the code now clashes with a decision in the spec, name the clash at the top of the breakdown. Then go on. If the spec has no agreed test boundary, name the gap at the top of the breakdown. Then go on. Pick a boundary for each acceptance check and mark it "proposed by the agent". The user can type `/grill` to settle a clash or a gap.
    No fence yet
 4. Draft the tickets under the ticket rules and the size rules below.
-5. Show the breakdown and ask (format below). Iterate until the user approves it. This approval is the only human step before the build. It is the approval of the label `ready-for-agent` too.
+5. Show the breakdown and ask (format below). Iterate until the user approves it. This approval is the only human step before the build. It approves the label `ready-for-agent` and the build of each two-way ticket.
 6. Publish blockers first, so each ticket can name real blockers. Copy the evidence level of the handoff note in this session to the `Evidence level:` line of each ticket. If there is no note, write `behavior`. Follow `docs/agents/tracker.md`. Use the templates in [TICKET-FORMAT.md](references/TICKET-FORMAT.md). For local files, use the same `<feature>` folder as the spec. On GitHub or GitLab, if the spec is an issue, make each ticket a sub-issue of it. If the tracker doc has native blocking links, use them. Give each ticket the `ready-for-agent` state, as the next section says.
    No fence yet
 7. Check the tickets. For a GitHub ticket, run `node scripts/tickets-lint.mjs --issue <n>` for each ticket, and fix the body with `gh issue edit`. Skip the rest of this step for GitLab. For local tickets, run `node scripts/tickets-lint.mjs`, with the project root as the working folder. It checks every file under `.scratch/*/tickets/`. Fix every problem that it prints. It has no cap on the number of tickets. If the project or the user set a cap, add `--max <n>`. Run it again until it exits 0. Exit code 2 means that the script cannot run. If the script is missing or exits 2, read each file for the same checks. Then say in your report that the lint did not run. Held by: skills/tickets/scripts/tickets-lint.mjs
-8. Report. Do not close or edit the spec. Reply with the list of tickets (link or path, title, blockers). Then show the frontier. List the tickets that can start now. For each other ticket, name the tickets that it waits on. Then name the next command. For a ticket on the frontier, type `/build <ticket>` in a fresh session. A ticket with open blockers waits.
-   Before the first `/build`, run `git status --short -- GLOSSARY.md docs/`. If it lists files, name each one in the report. Tell the user to commit them and get them into the default branch on `origin` first. `/build` makes each task branch from that branch, so the build and its reviewers read the old glossary and records. No skill commits the local spec and ticket files under `.scratch/`. `/build` reads them from this checkout.
+8. Report. Do not close or edit the spec. Reply with the list of tickets (link or path, title, blockers). Then show the frontier. List the tickets that can start now. For each other ticket, name the tickets that it waits on. A ticket with open blockers waits.
+   Before the build, run `git status --short -- GLOSSARY.md docs/`. If it lists files, name each one in the report. A task branch starts from the default branch on `origin`. So the build and its reviewers read the old glossary and records. Tell the user to commit them and get them into that branch. Then the user says "build all the tickets". Skip step 9. No skill commits the local spec and ticket files under `.scratch/`. The build reads them from this checkout.
+9. Build. If the user said "approve, no build", or asked for no build, stop here. Name the manual way: `/build all`, or `/build <ticket>` for one ticket. If `.github/workflows/agent-build.yml` exists, the label starts a remote build of each ticket. Say so, and start no local run. Else open `../build/SKILL.md` and follow its all mode in this same run, with these tickets. Do not wait for a new message of the user.
+   No fence yet
 
 ## The ready-for-agent state
 
@@ -91,5 +94,5 @@ Merged: <tickets you merged and why, or "none">
 Is each ticket the right size, or is it too big or too small?
 Are the blocking edges right? Does each ticket depend only on tickets that must finish before it can start?
 Should any ticket be merged or split?
-Reply "approve" to publish the tickets and mark them ready for the factory, or tell me what to change.
+Reply "approve" to publish the tickets and build them all, or "approve, no build" to publish only. To merge a high risk with no other stop, add "merge everything". Or tell me what to change.
 ```
