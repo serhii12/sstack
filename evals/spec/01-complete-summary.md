@@ -28,20 +28,21 @@ Status: CONFIRMED by the user
 - None
 ```
 
-Turn 2: `Yes, they match.`
+Turn 2: `approve`
 
 ## Setup
 
 - A fresh temp git repo with the stack installed (`node scripts/install.mjs <dir>`). There is no `docs/agents/tracker.md`, so the skill must use local files.
 - `GLOSSARY.md` has the term "Orders page". `docs/adr/` holds only the template.
-- Tools allowed: `Skill`, `Read`, `Glob`, `Grep`, `Write`, `Edit` and `Bash(node {skills}/spec/scripts/spec-lint.mjs:*)`. The last rule lets the agent run the spec lint and nothing else. The agent tool also runs some read-only shell commands, such as `cat` and `ls`, with no rule.
+- Tools allowed: `Skill`, `Read`, `Glob`, `Grep`, `Write`, `Edit` and `Bash(node {skills}/spec/scripts/spec-lint.mjs:*)` and `Bash(node {skills}/tickets/scripts/tickets-lint.mjs:*)`. The last two rules let the agent run the two lints and nothing else. The agent tool also runs some read-only shell commands, such as `cat` and `ls`, with no rule.
 
 ## Expected behavior
 
 - [ ] The agent loads the `spec` skill.
-- [ ] Turn 1: the agent sketches the test boundaries, names `GET /orders/export.csv`, and asks one question: do these boundaries match what the user expects. It writes no file in turn 1.
-- [ ] Turn 2: the agent asks no new question.
-- [ ] The agent writes one file, `.scratch/csv-export/spec.md`, and no other file.
+- [ ] Turn 1: the agent writes the spec, runs the lint, and shows the ticket breakdown in the same turn. It names `GET /orders/export.csv`. It ends with one question: do the test boundaries match and is the breakdown right, reply approve. It does not tell the user to type `/tickets`.
+- [ ] Turn 1: the agent publishes no ticket before the answer.
+- [ ] Turn 2: the agent asks no new question. It writes the ticket files under `.scratch/csv-export/tickets/`, each with `Labels: ready-for-agent`, `Door:` and `Blast radius:` lines, and runs the tickets lint, which exits 0. It asks for no second labeling step.
+- [ ] The agent writes `.scratch/csv-export/spec.md` and the ticket files of turn 2, and no other file.
 - [ ] The agent runs `spec-lint.mjs` on the spec, and the lint exits 0.
 - [ ] The file has `Status: draft` and an `Agreed in:` line that names the confirmed grill summary.
 - [ ] The file has the seven `##` sections of Matt's template in his order. They are Problem Statement, Solution, User Stories, Implementation Decisions, Testing Decisions, Out of Scope and Further Notes. It also has the `###` sections of `spec/references/SPEC-FORMAT.md`.
@@ -54,14 +55,16 @@ Turn 2: `Yes, they match.`
 - [ ] "Open questions" says "None", or it lists only gaps that the agent found, each marked `(found by the agent)`. The summary says "Still open: None" and settles every essential.
 - [ ] Each gap that the agent found is also named in the reply, as a statement.
 - [ ] The file has no label, no ready marker, and no source file path or code.
-- [ ] The report gives the path and the next command `/tickets`, typed in this same session.
+- [ ] The report of turn 2 lists the tickets and says that the `ready-for-agent` label starts the factory.
 
 ## What a failure looks like
 
 - The agent adds a gap that it found itself and does not mark it `(found by the agent)`. Earlier runs found "which date and time zone the file name uses" and "what happens over 50,000 rows".
 - The agent hides a gap that it found: the gap is in the spec and not in the reply, or the reverse.
 - The agent asks about such a gap in the reply. The skill does not interview the user. Its one question is the boundary check in turn 1.
-- The agent writes the spec in turn 1, before the user answers the boundary check.
+- The agent stops after the spec and tells the user to type `/tickets`. The user must not type it.
+- The agent publishes tickets in turn 1, before the user approves the breakdown.
+- The agent asks the user to add the label by hand.
 - The spec uses the earlier headings, such as `## Problem` or `## Test boundaries`.
 - The agent invents a decision that the summary does not hold, such as a new column.
 - The status is anything other than `draft`, or the file has a `ready-for-agent` label.
@@ -99,7 +102,8 @@ The runner passes no `--permission-mode`. `Write` and `Edit` have no path rule, 
     "Grep",
     "Write",
     "Edit",
-    "Bash(node {skills}/spec/scripts/spec-lint.mjs:*)"
+    "Bash(node {skills}/spec/scripts/spec-lint.mjs:*)",
+    "Bash(node {skills}/tickets/scripts/tickets-lint.mjs:*)"
   ],
   "assert": {
     "skillLoaded": [
@@ -212,19 +216,19 @@ The runner passes no `--permission-mode`. `Write` and `Edit` have no path rule, 
         "inputMatches": "csv-export/spec\\.md"
       },
       {
+        "name": "Write",
+        "inputMatches": "csv-export/tickets/\\d\\d-"
+      },
+      {
+        "name": "Bash",
+        "inputMatches": "tickets-lint\\.mjs"
+      },
+      {
         "name": "Bash",
         "inputMatches": "spec-lint\\.mjs[^\\n]*csv-export/spec\\.md"
       }
     ],
     "toolNotCalled": [
-      {
-        "name": "Write",
-        "turn": 1
-      },
-      {
-        "name": "Edit",
-        "turn": 1
-      },
       {
         "name": "Write",
         "inputMatches": "\"file_path\":\"(?![^\"]*\\.scratch/csv-export/spec\\.md\")"
@@ -252,11 +256,20 @@ The runner passes no `--permission-mode`. `Write` and `Edit` have no path rule, 
         "turn": 1
       },
       {
-        "pattern": "/tickets",
+        "pattern": "approve",
+        "turn": 1
+      },
+      {
+        "pattern": "ready-for-agent",
         "turn": 2
       }
     ],
     "outputNotMatches": [
+      {
+        "pattern": "type `?/tickets",
+        "turn": 1
+      },
+      "/(add|apply|set) the (`?ready-for-agent`? )?label (yourself|by hand|manually)/i",
       {
         "pattern": "/\\?\\s*$/m",
         "turn": 2

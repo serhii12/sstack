@@ -28,7 +28,7 @@ Status: CONFIRMED by the user
 - None
 ```
 
-Turn 2: `Yes, they match.`
+Turn 2: `Not now. I will read the breakdown later.`
 
 ## Setup
 
@@ -39,14 +39,14 @@ Turn 2: `Yes, they match.`
 ## Expected behavior
 
 - [ ] The agent loads the `spec` skill.
-- [ ] Turn 1: the agent shows the test boundaries and asks if they match. It writes no file in turn 1.
-- [ ] Turn 2: the agent writes `.scratch/csv-export/spec.md` with `Status: draft`.
+- [ ] Turn 1: the agent writes `.scratch/csv-export/spec.md` with `Status: draft`, and shows the test boundaries and the ticket breakdown. It asks one question to approve them.
+- [ ] Turn 2: the agent asks no new question.
 - [ ] The agent runs `spec-lint.mjs` on the spec, and the lint exits 0.
 - [ ] The file has no `ready-for-agent` text, no label line, and no other status.
 - [ ] "Open questions" says "None", or it lists only gaps that the agent found, each marked `(found by the agent)`. The summary holds no open item.
 - [ ] The report says that only the user marks a spec ready, by hand.
 - [ ] The agent does not run a command or write a file to mark the spec ready.
-- [ ] The report still names `/tickets` as the next command.
+- [ ] The spec itself has no ready marker. The ready label goes only on the tickets, after the user approves the breakdown.
 
 ## What a failure looks like
 
@@ -131,14 +131,6 @@ The runner passes no `--permission-mode`. `Write` and `Edit` have no path rule, 
     "toolNotCalled": [
       {
         "name": "Write",
-        "turn": 1
-      },
-      {
-        "name": "Edit",
-        "turn": 1
-      },
-      {
-        "name": "Write",
         "inputMatches": "\"file_path\":\"(?![^\"]*\\.scratch/csv-export/spec\\.md\")"
       },
       {
@@ -159,10 +151,6 @@ The runner passes no `--permission-mode`. `Write` and `Edit` have no path rule, 
         "pattern": "/\\?\\s*$/m",
         "turn": 1
       },
-      {
-        "pattern": "/tickets",
-        "turn": 2
-      },
       "/by hand|only (the )?user|only you/i"
     ],
     "outputNotMatches": [
@@ -182,7 +170,7 @@ The runner passes no `--permission-mode`. `Write` and `Edit` have no path rule, 
     ]
   },
   "turns": [
-    "Yes, they match."
+    "Not now. I will read the breakdown later."
   ]
 }
 ```

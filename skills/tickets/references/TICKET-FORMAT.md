@@ -14,6 +14,10 @@ Status: open
 Labels: ready-for-agent
 Spec: ../spec.md
 Evidence level: <the level from the handoff note of /start, or behavior>
+Door: <two-way | one-way>
+Blast radius: <short: what breaks if this ticket is wrong>
+Pointers: <links: the spec, decision records, a prototype branch, an explore comment. No source file paths>
+Repro: <bug tickets only: a failing command, or an observation that the user confirmed, and where>
 
 ## What to build
 
@@ -25,7 +29,7 @@ The end-to-end behavior that this ticket makes work, from the user's side. Descr
 - [ ] <Another check>
 ```
 
-The `Labels:` line holds the triage state, as in a local report. Write the label of the `ready-for-agent` role from `docs/agents/triage-labels.md`. The `Status:` line says only `open` or `closed`.
+The `Labels:` line holds the triage state, as in a local report. Write the label of the `ready-for-agent` role from `docs/agents/triage-labels.md`. For a bug ticket, write `bug` too, such as `Labels: bug, ready-for-agent`. The `Status:` line says only `open` or `closed`.
 
 The `Blocked by:` line says `None (can start immediately)`, or names the blocking ticket files in the same folder, separated by commas. The scripts also read the older form `none`:
 
@@ -33,7 +37,7 @@ The `Blocked by:` line says `None (can start immediately)`, or names the blockin
 Blocked by: 01-login-form.md, 02-session-store.md
 ```
 
-`skills/tickets/scripts/tickets-lint.mjs` checks these files. In a project, run `node scripts/tickets-lint.mjs`, with the project root as the working folder. It checks the file name, a number that no other ticket in the folder uses, and the `# ` title. It checks at least one `- [ ]` item under `## Acceptance checks`. It checks one `Blocked by:` line that names files that exist or says `None (can start immediately)`. It checks that the ticket with the lowest number has no blockers, and that no blocking cycle exists. With `--max <n>`, it checks that one folder holds n ticket files or fewer. With no `--max`, there is no cap. It does not check the `Status:` and `Spec:` lines. Held by: skills/tickets/scripts/tickets-lint.mjs
+`skills/tickets/scripts/tickets-lint.mjs` checks these files. In a project, run `node scripts/tickets-lint.mjs`, with the project root as the working folder. It checks the file name, a number that no other ticket in the folder uses, and the `# ` title. It checks at least one `- [ ]` item under `## Acceptance checks`. It checks one `Blocked by:` line that names files that exist or says `None (can start immediately)`. It checks that the ticket with the lowest number has no blockers, and that no blocking cycle exists. With `--max <n>`, it checks that one folder holds n ticket files or fewer. With no `--max`, there is no cap. It checks that a ticket with the `bug` and `ready-for-agent` labels has a `Repro:` line with text. It checks that a `Door:` line says `one-way` or `two-way`, and that a `Blast radius:` line has text. It does not check the `Status:` and `Spec:` lines. Held by: skills/tickets/scripts/tickets-lint.mjs
 
 ## GitHub or GitLab issue
 
@@ -43,6 +47,10 @@ Title: the ticket title. Body:
 Part of #<spec>
 Blocked by: #<n>, #<n>
 Evidence level: <the level from the handoff note of /start, or behavior>
+Door: <two-way | one-way>
+Blast radius: <short>
+Pointers: <links to the spec, decision records, a prototype branch or an explore comment>
+Repro: <bug tickets only: a failing command, or a confirmed observation, and where>
 
 ## What to build
 
@@ -54,6 +62,9 @@ The end-to-end behavior that this ticket makes work, from the user's side.
 - [ ] <Check>
 ```
 
+- `Door: one-way` marks a change that is hard to undo, such as a migration, a public API or deleted data. The factory starts only `two-way` tickets with no human. A person adds the `ready-for-agent` label to a one-way ticket after reading it.
+- `Pointers:` saves the implementer a second search. Name the spec, the decision records, a prototype branch or the comment that holds the explore result. Name no source file path.
+- To lint a GitHub ticket before `/build`, run `gh issue view <n> --json body,labels | node scripts/tickets-lint.mjs --stdin`, or `node scripts/tickets-lint.mjs --issue <n>`. It checks the acceptance checks, the `Blocked by:` line (`None (can start immediately)` or `#<n>` entries), `Repro:` for a bug, `Door:` and `Blast radius:`. Held by: skills/tickets/scripts/tickets-lint.mjs
 - Add the label of the `ready-for-agent` role to the issue. The body holds no label.
 - If the ticket is a sub-issue of the spec, leave out the `Part of` line.
 - If the blockers are native links, leave out the `Blocked by` line. If there are no blockers and no native links, write `Blocked by: None (can start immediately)`.

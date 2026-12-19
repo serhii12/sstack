@@ -4,7 +4,7 @@ Our own set of skills, hooks and scripts for AI coding agents. It reuses the bes
 
 ## How the loop works
 
-One task moves from a request to a merged pull request in five stages. You type the commands that start with `/`. The agent loads the other skills when it needs them. After `/tickets`, nothing needs a person until a high-risk merge: a runner can start `/build` for each ready ticket. See [docs/factory.md](docs/factory.md).
+One task moves from a request to a merged pull request in five stages. You type the commands that start with `/`. The agent loads the other skills when it needs them. After you approve the ticket breakdown, nothing needs a person. Two cases still wait: a high-risk merge and a one-way ticket: a runner can start `/build` for each ready ticket. See [docs/factory.md](docs/factory.md).
 
 ```mermaid
 flowchart TD
@@ -70,7 +70,7 @@ flowchart TD
 | Stage | You type | What you get |
 |---|---|---|
 | 1. Agree | `/grill` | A short summary of every decision, which you confirm |
-| 2. Plan | `/spec`, then `/tickets` | A draft spec, after you confirm its test boundaries. Then a list of small tickets. |
+| 2. Plan | `/spec` (it goes on to the tickets) | A draft spec and a ticket breakdown, in one run. One "approve" confirms the test boundaries, publishes the tickets and marks them `ready-for-agent`. `/tickets` still works alone. |
 | 3. Build | `/build` for each ticket, or nothing when a runner starts it | Tested code on a task branch, with a review file. |
 | 4. Prove | Nothing. `/build` runs `prove`. You can also type `/prove` or say "prove it". | Evidence for each acceptance check. For work you can see: screenshots or video. |
 | 5. Ship | Nothing. `/build` runs the steps of `land`. | A pull request with the evidence. It merges when the checks pass. Only a high risk waits for a person. Type `/land` for a branch that `/build` did not ship. |
@@ -97,7 +97,7 @@ You type a typed skill as a command. The agent loads an agent skill when it need
 | `skills/decide` | agent | Lists options with effort and undo cost, recommends one, then waits for you to choose. |
 | `skills/setup` | typed | `init` already does the common path. `/setup` stays for re-runs and can check the setup with `doctor`. Finds the tracker (GitHub, GitLab, local files, or another tracker as free text), sets up the triage labels, and writes the files in `docs/agents/` after you confirm. It creates missing labels after you confirm. It also holds `scripts/init.mjs` and `assets/`, the generated copies of the installer, the guard and the templates. |
 | `skills/spec` | typed | Turns this conversation, usually a confirmed grill summary, into one draft spec with the seven sections of Matt Pocock. Before it writes, it asks if the test boundaries match. It lists the gaps that it finds. |
-| `skills/tickets` | typed | Splits one spec into small tickets with acceptance checks and named blockers. Each new ticket gets the `ready-for-agent` state. It has no cap on the number of tickets. |
+| `skills/tickets` | typed | Splits one spec into small tickets with acceptance checks and named blockers. Each new ticket gets the `ready-for-agent` state when you approve the breakdown, and has `Door:`, `Blast radius:` and `Pointers:` lines (and `Repro:` for a bug). A one-way ticket gets no label until a person adds it. It has no cap on the number of tickets. |
 | `skills/build` | typed | Builds one ticket on a task branch in the checkout that it gets: test first, then commit, review, fix, prove, ship and report. It keeps `review.md` and `ticket.md` local and commits neither. It makes no worktree. It ships through the steps of `land`: it opens the pull request with the evidence and merges through the merge gate. A high risk or a high finding that is not fixed stops for a person. It decides a disputed low or medium finding itself, with a reason. It runs the full test suite once on the machine, and CI runs it again. The user can skip a step, and the report names it. |
 | `skills/test-craft` | agent | Picks the kind of test and the test boundary, writes the test first, and plants a bug in each new check. |
 | `skills/peer-review` | agent | Reviews a change with two fresh reviewers, one for repo standards and one for the spec. A follow-up review of fix commits uses one fresh reviewer with both briefs. It writes each finding with a status to `<git common dir>/sstack/<task>/review.md`. Git never tracks that folder. Nothing commits it or posts it to the pull request. |
@@ -105,7 +105,7 @@ You type a typed skill as a command. The agent loads an agent skill when it need
 | `skills/prove` | agent | Gathers proof that a change works and marks each acceptance check pass, fail or untested. For a bug that is already fixed, it copies the old tree with `git archive` to capture the failure. |
 | `skills/code-craft` | agent | Gives the shared terms and rules for the shape of code: module, interface, depth and module boundary. It is a reference and runs no process. |
 | `skills/improve-codebase` | typed | Scans the code for shallow modules and rule breaks, and writes a ranked report with no cap on the candidates. The report is in `<git common dir>/sstack/improve-codebase/`, which git never tracks. Then it asks which candidate to explore and loads `grill` for it. It changes no source file. |
-| `skills/triage` | typed | Sorts issues that other people filed into a triage state, then posts a brief, questions or a close reason. When the repo opts in, it also sorts pull requests from outside contributors. It uses the label mapping and never merges. Before a quick override to `ready-for-agent`, it asks if it must write a brief. Works with GitHub, GitLab and local files. |
+| `skills/triage` | typed | Sorts issues that other people filed into a triage state, then posts a brief, questions or a close reason. When the repo opts in, it also sorts pull requests from outside contributors. It uses the label mapping and never merges. Before a quick override to `ready-for-agent`, it asks if it must write a brief. A bug brief needs a `Repro:` line. The agent applies `needs-info` and an exact-duplicate close with no yes. `wontfix` and `ready-for-agent` keep the human yes. After `ready-for-agent`, the label starts the factory. Works with GitHub, GitLab and local files. |
 | `skills/prototype` | agent | Builds throwaway code on its own `prototype/<name>` branch to answer one design question. The branch never merges into `main`. If a ticket holds the question, it leaves a pointer to the branch on that ticket. |
 | `skills/friction` | agent | Files a lasting problem in the repo or its tools as an issue with a priority. |
 | `skills/retro` | typed | Lists the mistakes of the agent in a session, proposes one fix for each, and waits for approval. |
@@ -122,7 +122,7 @@ You type a typed skill as a command. The agent loads an agent skill when it need
 | `skills/domain-memory/scripts/adr-lint.mjs` | lint | Checks decision records: file name, number, heading, bold status and date, supersede links, length and immutability. |
 | `skills/domain-memory/scripts/glossary-lint.mjs` | lint | Checks `GLOSSARY.md` and `GLOSSARY-MAP.md`: headings, placeholders, 1-2 sentence domain-only definitions, bold cross-references and `_Avoid_` clashes. |
 | `skills/spec/scripts/spec-lint.mjs` | lint | Checks that a spec has every required section in order and no ready marker. |
-| `skills/tickets/scripts/tickets-lint.mjs` | lint | Checks local ticket files: names, blockers and no cycles. A project can set a cap with `--max <n>`. There is no default cap. |
+| `skills/tickets/scripts/tickets-lint.mjs` | lint | Checks local ticket files: names, blockers and no cycles, and `Repro:`, `Door:` and `Blast radius:`. It also checks one GitHub ticket body with `--issue <n>` or `--stdin`. A project can set a cap with `--max <n>`. There is no default cap. |
 | `skills/build/scripts/ticket-ready.mjs` | script | Checks that every blocker of a local ticket is closed. |
 | `skills/land/scripts/land-check.mjs`, `land-risk.mjs`, `land-wait.mjs`, `land-evidence.mjs`, `land-lib.mjs` | script | The merge gate, the risk level from the changed files, the watcher of the checks, and the push of evidence media to the branch `evidence/<task>`. `land-lib.mjs` holds their shared code. |
 | `skills/build/scripts/build-queue.mjs` | script | The runner of the software factory. A person or a scheduler runs it. It lists the ready tickets and skips blocked tickets and tickets in work. It makes one worktree for each ticket. It starts `/build` there with Claude Code, Codex or any command. |
@@ -133,7 +133,7 @@ You type a typed skill as a command. The agent loads an agent skill when it need
 | `skills/prove/scripts/run-playwright.mjs` | script | Runs a capture script with Playwright installed in a temp folder outside the project, and says what it installed and where. |
 | `skills/improve-codebase/scripts/churn.mjs` | script | Ranks the files of a repo by the number of commits that changed them. |
 | `skills/improve-codebase/scripts/survey-lint.mjs` | lint | Checks the report of `improve-codebase`: its sections, a rank on each candidate, and the cited paths. |
-| `skills/triage/scripts/triage-check.mjs` | script | Checks the labels and the triage comments of an issue or a pull request. It needs one category, one state, the AI line, and the text that the state needs. It maps labels through `docs/agents/triage-labels.md` or `--labels <file>`. A merged pull request counts as closed. |
+| `skills/triage/scripts/triage-check.mjs` | script | Checks the labels and the triage comments of an issue or a pull request. It needs one category, one state, the AI line, and the text that the state needs, such as `Repro:` for a ready bug. It maps labels through `docs/agents/triage-labels.md` or `--labels <file>`. A merged pull request counts as closed. |
 | `skills/prototype/scripts/prototype-check.mjs` | script | Checks that a prototype lives only in `prototypes/<name>/` on its branch, and that the base branch never got a merge of it. |
 | `scripts/eval-run.mjs` | eval runner | Runs the evals that have a `## Checks` block against a real agent and gives a pass rate for each model. |
 | `evals/` | evals | Test cases for each skill. Each case has a prompt, a setup, a checklist of expected behaviors, and a description of a failure. `bun run eval -- --dry-run` lists them and starts no agent. |

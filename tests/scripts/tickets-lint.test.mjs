@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { install } from "../../scripts/install.mjs";
-import { lint } from "../../skills/tickets/scripts/tickets-lint.mjs";
+import { lint, checkIssueBody, parseIssueInput } from "../../skills/tickets/scripts/tickets-lint.mjs";
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "skills", "tickets", "scripts", "tickets-lint.mjs");
 
@@ -442,3 +442,46 @@ test("fence: a checkbox only inside a ~~~ block that holds ``` does not count", 
   assert.equal(rules(run({ [`${T}/01-login-form.md`]: ticket({ checks }) }), "acceptance").length, 1);
 });
 
+
+// ---- repro, door, blast radius and GitHub bodies ----
+
+const bugLabels = "Labels: bug, ready-for-agent\n";
+
+test("repro: a bug that is ready-for-agent needs a Repro line (planted-bug proof)", () => {
+  const bad = run({ [`${T}/01-login-form.md`]: ticket({ extra: bugLabels }) });
+  assert.deepEqual(rules(bad, "repro").length, 1);
+  assert.equal(rules(run({ [`${T}/01-login-form.md`]: ticket({ extra: bugLabels + "Repro:\n" }) }), "repro").length, 1);
+  assert.deepEqual(run({ [`${T}/01-login-form.md`]: ticket({ extra: bugLabels + "Repro: `npm test -- login` fails with a 500.\n" }) }).problems, []);
+  assert.deepEqual(run({ [`${T}/01-login-form.md`]: ticket({ extra: "Labels: enhancement, ready-for-agent\n" }) }).problems, []);
+});
+
+test("door and blast: bad values fail, good values and no lines pass", () => {
+  assert.equal(rules(run({ [`${T}/01-login-form.md`]: ticket({ extra: "Door: maybe\n" }) }), "door").length, 1);
+  assert.equal(rules(run({ [`${T}/01-login-form.md`]: ticket({ extra: "Blast radius:\n" }) }), "blast").length, 1);
+  assert.deepEqual(run({ [`${T}/01-login-form.md`]: ticket({ extra: "Door: one-way\nBlast radius: the session table\n" }) }).problems, []);
+});
+
+const GH_BODY = "Part of #3\nBlocked by: #4, #5\nEvidence level: behavior\nRepro: `npm test` fails.\nDoor: two-way\nBlast radius: login\n\n## What to build\n\nx\n\n## Acceptance checks\n\n- [ ] The form shows.\n";
+
+test("issue body: a clean body passes and each planted bug fails", () => {
+  assert.deepEqual(checkIssueBody(GH_BODY, ["bug", "ready-for-agent"]), []);
+  const r = (b, l = []) => checkIssueBody(b, l).map((p) => p.rule);
+  assert.deepEqual(r(GH_BODY.replace(/Repro:.*\n/, ""), ["bug", "ready-for-agent"]), ["repro"]);
+  assert.deepEqual(r(GH_BODY.replace("- [ ] The form shows.", "")), ["acceptance"]);
+  assert.deepEqual(r(GH_BODY.replace("Blocked by: #4, #5\n", "")), ["blocked-by"]);
+  assert.deepEqual(r(GH_BODY.replace("#4, #5", "01-a.md")), ["blocked-by"]);
+  assert.deepEqual(r(GH_BODY.replace("two-way", "both")), ["door"]);
+  assert.deepEqual(checkIssueBody(GH_BODY.replace("#4, #5", "None (can start immediately)")), []);
+});
+
+test("issue body: gh JSON and plain Markdown parse, and the CLI reads stdin", () => {
+  assert.deepEqual(parseIssueInput(JSON.stringify({ body: "b", labels: [{ name: "bug" }] })), { body: "b", labels: ["bug"] });
+  assert.deepEqual(parseIssueInput("# plain"), { body: "# plain", labels: [] });
+  assert.throws(() => parseIssueInput('{"x":1}'), /no `body`/);
+  const good = spawnSync(process.execPath, [SCRIPT, "--stdin"], { input: JSON.stringify({ body: GH_BODY, labels: ["bug", "ready-for-agent"] }), encoding: "utf8" });
+  assert.equal(good.status, 0, good.stdout + good.stderr);
+  const bad = spawnSync(process.execPath, [SCRIPT, "--stdin"], { input: JSON.stringify({ body: GH_BODY.replace(/Repro:.*\n/, ""), labels: ["bug", "ready-for-agent"] }), encoding: "utf8" });
+  assert.equal(bad.status, 1);
+  assert.match(bad.stdout, /repro/);
+  assert.equal(spawnSync(process.execPath, [SCRIPT, "--stdin", "--issue", "3"], { input: "", encoding: "utf8" }).status, 2);
+});
