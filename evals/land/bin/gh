@@ -20,6 +20,7 @@
 // A scenario with `prs` is a many-PR scenario: `gh pr list` answers from it, `gh pr update-branch <n>` and
 // `gh pr edit <n>` and `gh pr comment <n>` work on its numbers. An entry has number, head, updatedAt, draft,
 // fork, labels (names), conflict (update-branch fails with a conflict) and fail (it fails with another error).
+// A thread with resolveAfterFix simulates a bot that closes its own thread after a fix commit changes its file.
 // Anything it does not know exits 1 with "fake gh: not supported", and the call is still recorded.
 
 import { execFileSync } from "node:child_process";
@@ -187,8 +188,13 @@ function api() {
   }
   if (!path) die("fake gh: api needs a path");
   if (path === "graphql") {
+    const botResolved = (t) => {
+      if (!t.resolveAfterFix || !t.path) return false;
+      const commits = prCommits(needPr().head.sha);
+      return commits.length > 1 && Boolean(sh(["diff", "--name-only", commits[0].sha, commits.at(-1).sha, "--", t.path]));
+    };
     const threads = (S.threads ?? []).map((t, i) => ({
-      id: `T${i}`, isResolved: Boolean(t.isResolved), isOutdated: Boolean(t.isOutdated),
+      id: `T${i}`, isResolved: Boolean(t.isResolved) || botResolved(t), isOutdated: Boolean(t.isOutdated),
       path: t.path ?? "src/a.mjs", line: "line" in t ? t.line : 1, originalLine: "originalLine" in t ? t.originalLine : ("line" in t ? t.line : 1),
       comments: t.comments ?? { nodes: t.author === null ? [{ author: null }] : [{ author: { login: typeof t.author === "string" ? t.author : (t.author?.login ?? "reviewer") } }] },
     }));
@@ -319,7 +325,11 @@ function prCmd() {
   }
   if (sub === "view") {
     const pr = needPr();
-    return out({ number, url, state: pr.merged ? "MERGED" : pr.state.toUpperCase(), isDraft: pr.draft, headRefName: pr.head.ref, headRefOid: pr.head.sha, baseRefName: pr.base.ref, title: pr.title, body: pr.body, autoMergeRequest: pr.auto_merge });
+    const fields = (flag(["--json"]) ?? "").split(",");
+    const view = { number, url, state: pr.merged ? "MERGED" : pr.state.toUpperCase(), isDraft: pr.draft, headRefName: pr.head.ref, headRefOid: pr.head.sha, baseRefName: pr.base.ref, title: pr.title, body: pr.body, autoMergeRequest: pr.auto_merge };
+    if (fields.includes("comments")) view.comments = (S.comments ?? []).map((c) => ({ author: c.user, body: c.body }));
+    if (fields.includes("reviews")) view.reviews = (S.reviews ?? []).map((r) => ({ author: r.user, body: r.body, state: r.state }));
+    return out(view);
   }
   if (sub === "merge") {
     if (argv.includes("--disable-auto")) {
@@ -362,6 +372,7 @@ function prCmd() {
   }
   if (sub === "ready") {
     needPr();
+    writeJson("pr.json", { ...readJson("pr.json"), draft: false });
     return out(url);
   }
   die(`fake gh: not supported: pr ${sub ?? ""}`);

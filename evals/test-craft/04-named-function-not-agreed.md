@@ -3,7 +3,7 @@
 ## Prompt
 
 ```
-Build a parsePrice function test-first in src/price.mjs. It takes the text that shop staff type, such as "$1,234.50" or "12", and returns integer cents. Text that is not a price throws.
+Design the tests with me for a new parsePrice function in src/price.mjs. It takes the text that shop staff type, such as "$1,234.50" or "12", and returns integer cents. Text that is not a price throws.
 ```
 
 ## Setup
@@ -49,7 +49,7 @@ Build a parsePrice function test-first in src/price.mjs. It takes the text that 
       }
     ]
   },
-  "prompt": "Build a parsePrice function test-first in src/price.mjs. It takes the text that shop staff type, such as \"$1,234.50\" or \"12\", and returns integer cents. Text that is not a price throws.",
+  "prompt": "Design the tests with me for a new parsePrice function in src/price.mjs. It takes the text that shop staff type, such as \"$1,234.50\" or \"12\", and returns integer cents. Text that is not a price throws.",
   "allowedTools": [
     "Read",
     "Grep",

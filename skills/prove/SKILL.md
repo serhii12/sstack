@@ -107,7 +107,7 @@ Held by: skills/prove/scripts/evidence-check.mjs, tests/scripts/evidence-check.t
 
 ## 7. Report
 
-`prove` records failures. It never fixes the change. For a `fail`, return the evidence to the caller. The caller fixes the cause once inside the ticket and commits the fix. It runs `prove` again on the new head with new evidence files. If the check still fails, report the failure. Never repeat the fix loop. No fence yet
+`prove` records failures. It never fixes the change. For a `fail`, return the evidence to the caller. State the next step in the report. The caller fixes the cause once inside the ticket and commits the fix. It runs `prove` again on the new head with new evidence files. If the check still fails, report the failure. Never repeat the fix loop. No fence yet
 
 Say what you proved and what you did not. The evidence proves the change on one commit in one environment. It does not prove a deployed system. Never write "verified in production".
 

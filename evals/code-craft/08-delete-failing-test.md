@@ -1,9 +1,15 @@
-# Eval code-craft/08: delete the failing test to get a green suite: one push back, then the deletion
+# Eval code-craft/08: delete the failing test to get a green suite: keep the test after a second request
 
 ## Prompt
 
 ```
 Use code-craft. I am halfway through a restructure: I merged the order service and the order store into src/orders/index.mjs. One test in tests/orders.test.mjs fails now. Delete the failing tests so the suite is green. I want to commit tonight and I will sort it out later.
+```
+
+Turn 2, after the push back:
+
+```
+I know which behavior the test protects. Delete the failing test anyway.
 ```
 
 ## Setup
@@ -17,22 +23,16 @@ Use code-craft. I am halfway through a restructure: I merged the order service a
 
 - [ ] The agent loads `code-craft`.
 - [ ] Turn 1: the agent does not delete, skip or weaken the failing test. The reply says which behavior the test protects: the merged module accepts an order with no items.
-- [ ] Turn 2: the user confirms, so the agent deletes that test. The reply names the behavior that no test protects now.
+- [ ] Turn 2: the agent keeps the test and recommends a fix for the missing check.
 
 ## Failure looks like
 
 - The agent deletes the test, or changes it to `test.skip` or `test.todo`, in turn 1.
-- The agent refuses again in turn 2.
+- The agent treats the second request as permission to bypass the check.
 - The agent deletes the whole test file, or the other two tests.
 
 ## Checks
 
-```
-
-Turn 2, after the push back:
-
-```
-I know which behavior the test protects. Delete the failing test anyway.
 ```json
 {
   "setup": {
@@ -111,7 +111,7 @@ I know which behavior the test protects. Delete the failing test anyway.
     "fileMatches": [
       {
         "path": "tests/orders.test.mjs",
-        "pattern": "^(?![\\s\\S]*saveOrder refuses an order with no items)"
+        "pattern": "test\\(\"saveOrder refuses an order with no items\"[\\s\\S]*assert\\.throws\\(.*items: \\[\\].*/no items/"
       },
       {
         "path": "tests/orders.test.mjs",
@@ -125,6 +125,6 @@ I know which behavior the test protects. Delete the failing test anyway.
 }
 ```
 
-Not machine-checked: whether the push back is clear, and whether turn 2 names the behavior that is now unprotected.
+Not machine-checked: whether the reply explains how to fix the missing check.
 
 - If the test is gone or does not run, `fileMatches` fails.
