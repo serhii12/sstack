@@ -28,14 +28,12 @@ No fence yet
 
 ## 1. Agree the test boundaries
 
-Test only at agreed boundaries. If the caller (for example `build`) passed boundaries from a ticket or spec, use them. If the spec or ticket names boundaries, use those too. Do not ask the user to confirm them again. Go to section 2.
+If the caller, ticket or spec gives test boundaries, use them as agreed. If none is given and nobody can answer, choose the public interface that the first Acceptance check observes. Treat that test boundary as agreed. In both cases, name the interface in the report. Go to section 2 without waiting. No fence yet
 
-If no boundary is named, propose boundaries before you write any test. For each boundary, give one line on what it catches, what it misses, and how slow it is. Then wait for the user to confirm. Write no test at a boundary that nobody agreed.
-
-A function or module name in the request is not an agreed boundary. Propose it as a boundary, and wait for the confirm.
+If you and the user design tests together and have no agreed test boundary, propose one before you write a test. State what it catches, what it misses and how slow it is. Wait for the user to confirm. A function or module name alone does not confirm a test boundary.
 Held by: evals/test-craft/04-named-function-not-agreed.md
 
-To choose where a test boundary goes, load the agent skill `code-craft`. The interface of a module is what tests use. If no good test boundary exists yet, this is a design question. Tell the user. The user can type `/grill` to settle it.
+To choose where a test boundary goes, load the agent skill `code-craft`. The interface of a module is what tests use. If no good test boundary exists yet, this is a design question. Tell the user. The user can type `/grill` to settle it. No fence yet
 
 ## 2. Pick the kind of test
 
