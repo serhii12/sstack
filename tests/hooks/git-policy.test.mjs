@@ -698,6 +698,16 @@ describe("git-policy: forge CLI merge gate and prototype protection", () => {
     assert.equal(check("glab mr --repo acme/app merge 4").rule, "merge-gate");
   });
 
+  it("blocks every form of gh pr merge except a bare --disable-auto (the allow list holds Bash(gh pr merge:*))", () => {
+    for (const cmd of [
+      "gh pr merge", "gh pr merge 12", "gh pr merge 12 --merge", "gh pr merge 12 --rebase", "gh pr merge 12 -d",
+      "gh pr merge 12 --delete-branch", "gh pr merge 12 --match-head-commit abc", "gh pr merge 12 --auto --disable-auto",
+      "gh pr merge 12 --disable-auto --admin", "gh pr merge 12 --disable-auto --squash", "gh pr merge --disable-auto --rebase 12",
+      "gh pr -R acme/app merge 12 --disable-auto --merge", "bash -c 'gh pr merge 12 --admin'", "env gh pr merge 12",
+    ]) assert.equal(check(cmd).rule, "merge-gate", cmd);
+    assert.equal(check("gh pr merge 12 --disable-auto").allow, true);
+  });
+
   it("blocks the other names of the same actions", () => {
     assert.equal(check("glab mr accept 4").rule, "merge-gate");
     assert.equal(check("gh pr new --head prototype/pricing --title x").rule, "prototype-merge");

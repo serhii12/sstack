@@ -1,7 +1,7 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -240,4 +240,139 @@ test("splitCommand and parseArgs", () => {
   assert.deepEqual(parseArgs([]).argv, ["claude", "-p", "{prompt}"]);
   assert.deepEqual(parseArgs(["--agent", "codex"]).argv, ["codex", "exec", "{prompt}"]);
   assert.throws(() => splitCommand("a 'b"));
+});
+
+// ---- failure marker, timeout, retry, lock, summary
+
+const runWith = (w, agentCmd, args = [], env = {}) => {
+  const r = spawnSync(process.execPath, [SCRIPT, "--dir", w.queue, "--agent-cmd", agentCmd, ...args], { cwd: w.root, encoding: "utf8", env: { ...GIT_ENV, ...env } });
+  return { code: r.status, out: r.stdout, err: r.stderr };
+};
+
+test("summary.json lists ticket, exit, duration and log for each run", () => {
+  const w = world();
+  ticket(w, "01-slugify.md", TICKET("open"));
+  const r = run(w);
+  assert.equal(r.code, 0, r.out + r.err);
+  const sum = JSON.parse(readFileSync(join(w.queue, "summary.json"), "utf8"));
+  assert.equal(sum.length, 1);
+  assert.equal(sum[0].exit, 0);
+  assert.equal(sum[0].key, "slugify");
+  assert.equal(typeof sum[0].duration_s, "number");
+  assert.match(sum[0].log, /slugify\.log$/);
+});
+
+test("a failed local run writes a blocked line under ## Comments, keeps Status open, and the next pass skips the ticket", () => {
+  const w = world();
+  const t = ticket(w, "01-slugify.md", TICKET("open"));
+  const r = runWith(w, "node -e process.exit(7) {prompt}");
+  assert.equal(r.code, 1);
+  const text = readFileSync(t, "utf8");
+  assert.match(text, /Status: open/);
+  assert.match(text, /## Comments\nagent-blocked: The agent run failed \(exit 7\)/);
+  const second = run(w);
+  assert.equal(second.code, 0, second.out);
+  assert.match(second.out, /0 ready, 0 started/);
+  assert.equal(JSON.parse(readFileSync(join(w.queue, "summary.json"), "utf8"))[0].exit, 7);
+});
+
+test("a failed GitHub run adds agent-blocked, removes the ready label and comments", () => {
+  const w = world("github");
+  const bin = join(w.base, "bin");
+  mkdirSync(bin);
+  const gh = join(bin, "gh");
+  writeFileSync(gh, `#!/bin/sh
+echo "$@" >> "${w.base}/gh.log"
+case "$1" in
+  issue) [ "$2" = list ] && echo '[{"number":4,"title":"a"}]' ;;
+  api) echo 0 ;;
+esac
+exit 0
+`);
+  chmodSync(gh, 0o755);
+  const r = runWith(w, "node -e process.exit(3) {prompt}", [], { PATH: `${bin}:${process.env.PATH}` });
+  assert.equal(r.code, 1, r.out + r.err);
+  const log = readFileSync(join(w.base, "gh.log"), "utf8");
+  assert.match(log, /issue comment 4 --body The agent run failed \(exit 3\)/);
+  assert.match(log, /issue edit 4 --add-label agent-blocked --remove-label ready-for-agent/);
+});
+
+test("--timeout kills the whole process tree and exits 1 with exit 124 in the summary", () => {
+  const w = world();
+  ticket(w, "01-slugify.md", TICKET("open"));
+  const pidFile = join(w.base, "grandchild.pid");
+  const agent = join(w.base, "slow.mjs");
+  writeFileSync(agent, `import { spawn } from "node:child_process";
+import { writeFileSync } from "node:fs";
+const g = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], { stdio: "ignore" });
+writeFileSync(${JSON.stringify(pidFile)}, String(g.pid));
+setTimeout(() => {}, 60000);
+`);
+  const t0 = Date.now();
+  const r = runWith(w, `node ${agent} {prompt}`, ["--timeout", "0.02"]);
+  assert.ok(Date.now() - t0 < 20000, "the run was not killed");
+  assert.equal(r.code, 1);
+  assert.match(r.out, /exit 124 \(timeout after 0\.02 minute/);
+  assert.equal(JSON.parse(readFileSync(join(w.queue, "summary.json"), "utf8"))[0].timed_out, true);
+  const pid = Number(readFileSync(pidFile, "utf8"));
+  let alive = true;
+  for (let i = 0; i < 30 && alive; i++) {
+    try { process.kill(pid, 0); spawnSync("sleep", ["0.1"]); } catch { alive = false; }
+  }
+  assert.equal(alive, false, "the grandchild is still alive");
+});
+
+test("--retries 1 starts a failed run once more when no branch was pushed, and never more than once", () => {
+  const w = world();
+  ticket(w, "01-slugify.md", TICKET("open"));
+  const count = join(w.base, "count");
+  const agent = join(w.base, "fail.mjs");
+  writeFileSync(agent, `import { appendFileSync } from "node:fs";
+appendFileSync(${JSON.stringify(count)}, "x");
+process.exit(5);
+`);
+  const r = runWith(w, `node ${agent} {prompt}`, ["--retries", "1"]);
+  assert.equal(r.code, 1);
+  assert.equal(readFileSync(count, "utf8"), "xx");
+  assert.equal(JSON.parse(readFileSync(join(w.queue, "summary.json"), "utf8"))[0].attempts, 2);
+});
+
+test("--retries 1 does not retry an exit after a branch was pushed", () => {
+  const w = world();
+  ticket(w, "01-slugify.md", TICKET("open"));
+  const count = join(w.base, "count");
+  const agent = join(w.base, "pushfail.mjs");
+  writeFileSync(agent, `import { appendFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+appendFileSync(${JSON.stringify(count)}, "x");
+const run = (...a) => spawnSync("git", a, { stdio: "ignore" });
+run("switch", "-c", "agent/slugify-1a");
+run("-c", "user.name=t", "-c", "user.email=t@t", "commit", "--allow-empty", "-m", "w");
+run("push", "origin", "agent/slugify-1a");
+process.exit(5);
+`);
+  const r = runWith(w, `node ${agent} {prompt}`, ["--retries", "1"]);
+  assert.equal(r.code, 1);
+  assert.equal(readFileSync(count, "utf8"), "x");
+});
+
+test("a second pass stops at the lock, and a stale lock is taken", () => {
+  const w = world();
+  ticket(w, "01-slugify.md", TICKET("open"));
+  const lock = join(w.root, ".git", "sstack-queue.lock");
+  writeFileSync(lock, "{}");
+  const held = run(w);
+  assert.equal(held.code, 4, held.out + held.err);
+  assert.match(held.out, /another pass holds the lock/);
+  assert.equal(records(w).length, 0);
+  const old = new Date(Date.now() - 13 * 3600000);
+  utimesSync(lock, old, old);
+  const stale = run(w);
+  assert.equal(stale.code, 0, stale.out);
+  assert.equal(records(w).length, 1);
+  assert.equal(existsSync(lock), false, "the pass must remove its lock");
+});
+
+test("--timeout, --retries and --lock-hours reject bad values", () => {
+  for (const a of [["--timeout", "0"], ["--timeout", "abc"], ["--retries", "2"], ["--lock-hours", "0"]]) assert.throws(() => parseArgs(a), /needs/);
 });

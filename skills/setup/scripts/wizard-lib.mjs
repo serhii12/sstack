@@ -626,6 +626,25 @@ function originCheck(tgt, report) {
   else report("WARN", "stack on origin", `${ref} lacks ${missing.join(", ")}`, `merge the setup branch into ${branch}. /build makes each task branch from it`);
 }
 
+/** Read only: does the default branch have protection or a ruleset? WARN when it has none, or when gh cannot tell. */
+function protectionCheck(tgt, report) {
+  const branch = defaultBranch(tgt);
+  const slug = repoSlug(originUrl(tgt));
+  if (!slug) return;
+  const name = "branch protection";
+  const prot = tool("gh", ["api", `repos/${slug}/branches/${branch}/protection`], { cwd: tgt });
+  if (prot.status === 0) return report("PASS", name, `${branch} has protection rules`);
+  const rules = tool("gh", ["api", `repos/${slug}/rules/branches/${branch}`], { cwd: tgt });
+  if (rules.status === 0) {
+    let list = [];
+    try { list = JSON.parse(rules.stdout || "[]"); } catch { /* treat as none */ }
+    if (Array.isArray(list) && list.length > 0) return report("PASS", name, `${branch} has ${list.length} ruleset rule(s)`);
+  }
+  const text = `${prot.stderr ?? ""}${prot.stdout ?? ""}`;
+  if (/not protected/i.test(text)) return report("WARN", name, `${branch} has no protection and no ruleset. The git guard checks only the agent, so any push or merge by a person, or by an unguarded tool, goes through`, `in the settings of the repo, require pull requests and the CI checks on ${branch}`);
+  report("WARN", name, `cannot read the protection of ${branch} (${prot.error ? "gh is not installed" : (text.split("\n")[0] || "gh failed")})`, `check the settings of the repo by hand: ${branch} needs a rule that requires pull requests and CI checks`);
+}
+
 /** Run every check. Returns { ok, results }. ok is false when any check has the status FAIL. */
 export function doctor(target, { log = console.log } = {}) {
   const tgt = resolve(target);
@@ -649,6 +668,7 @@ export function doctor(target, { log = console.log } = {}) {
     const r = tool("gh", ["auth", "status"], { cwd: tgt });
     if (r.status === 0) report("PASS", "gh login", "gh is logged in");
     else report("WARN", "gh login", r.error ? "gh is not installed" : "gh is not logged in", "run: gh auth login");
+    if (r.status === 0) protectionCheck(tgt, report);
   }
   if (existsSync(join(tgt, ".codex", "hooks.json"))) report("INFO", "Codex", "Codex runs the guard only after you trust this project and the hook \"sstack git guard\" in /hooks. Doctor cannot see that", "");
   const fails = results.filter((r) => r.status === "FAIL").length;

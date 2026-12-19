@@ -484,3 +484,39 @@ test("guard: blocks init and every other run of the installer, lets doctor throu
   }
   for (const c of ["node .agents/skills/setup/scripts/init.mjs doctor", "npx github:serhii12/sstack doctor"]) assert.equal(guard(c).status, 0, c);
 });
+
+// ---- doctor: branch protection (read only, via gh api)
+
+function protectionBin(script) {
+  const dir = mkdtempSync(join(tmpdir(), "init-bin-"));
+  const log = join(dir, "calls.log");
+  writeFileSync(join(dir, "gh"), `#!/bin/sh\necho "$@" >> "${log}"\n${script}\n`);
+  chmodSync(join(dir, "gh"), 0o755);
+  return { dir, calls: () => (existsSync(log) ? readFileSync(log, "utf8") : "") };
+}
+
+test("doctor: WARN when the default branch has no protection and no ruleset, and it only reads", () => {
+  const dir = installed();
+  const bin = protectionBin(`case "$2" in *protection) echo "gh: Branch not protected (HTTP 404)" >&2; exit 1 ;; *rules/branches*) echo '[]'; exit 0 ;; esac\nexit 0`);
+  try {
+    const r = run(dir, ["doctor"], { bin });
+    assert.equal(r.status, 0, r.out);
+    assert.match(r.out, /WARN {2}branch protection: main has no protection and no ruleset/);
+    assert.match(bin.calls(), /api repos\/acme\/widgets\/branches\/main\/protection/);
+    assert.doesNotMatch(bin.calls(), /-X|--method|-f |-F /);
+  } finally {
+    cleanup(dir, bin);
+  }
+});
+
+test("doctor: PASS when the branch is protected, or a ruleset covers it", () => {
+  const dir = installed();
+  const prot = protectionBin(`exit 0`);
+  const rules = protectionBin(`case "$2" in *protection) echo "Branch not protected" >&2; exit 1 ;; *rules/branches*) echo '[{"type":"pull_request"}]'; exit 0 ;; esac\nexit 0`);
+  try {
+    assert.match(run(dir, ["doctor"], { bin: prot }).out, /PASS {2}branch protection: main has protection rules/);
+    assert.match(run(dir, ["doctor"], { bin: rules }).out, /PASS {2}branch protection: main has 1 ruleset rule/);
+  } finally {
+    cleanup(dir, prot, rules);
+  }
+});

@@ -12,6 +12,22 @@
 # waits for CI and merges a low or medium risk through the merge gate. A high risk stays open for a
 # person. The runner is thrown away after the run. All state goes to git and to the issue.
 #
+# Retry: a failed or cancelled run adds the label `agent-blocked`, removes `ready-for-agent` and
+# comments on the issue with the run link and the branch. To try again, a person adds the label
+# `agent-rebuild`. That runs `/build <n> rebuild`. A person can also start the workflow by hand
+# (Actions tab, "Run workflow") and give the issue number.
+#
+# Repo variables (Settings, Secrets and variables, Actions, Variables):
+#   AGENT_ALLOWED_COMMANDS  REQUIRED. The test and lint commands of your project, one allow rule on
+#                           each line, for example `Bash(npm test:*)`. The run fails at once when it
+#                           is empty, because the agent cannot run your checks without it.
+#   AGENT_MAX_TURNS         turn cap for one run (default 200).
+#   AGENT_MAX_BUDGET_USD    cost cap in USD for one run (default 20).
+#   FACTORY_PAUSED          set to `true` to stop all new runs. A run that is already going continues.
+#   FACTORY_SERIAL          set to `true` to run one agent at a time for the whole repo. Without it,
+#                           one run for each issue can go at the same time. A third run of the same
+#                           group waits, and a newer waiting run replaces an older waiting run.
+#
 # Secrets:
 #   FACTORY_PAT              a fine-grained token on this repo: Contents, Pull requests, Issues and
 #                            Actions read/write. A push with the built-in GITHUB_TOKEN starts no CI
@@ -30,9 +46,18 @@ name: agent-build
 on:
   issues:
     types: [labeled]
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: Issue number to build
+        required: true
+      rebuild:
+        description: Build again on a new branch (the old commits stay behind)
+        type: boolean
+        default: false
 
 concurrency:
-  group: agent-build-${{ github.event.issue.number }}
+  group: agent-build-${{ vars.FACTORY_SERIAL == 'true' && 'all' || github.event.issue.number || inputs.issue }}
   cancel-in-progress: false
 
 permissions:
@@ -40,19 +65,67 @@ permissions:
 
 jobs:
   build:
-    # Every other label stops here.
-    if: github.event.label.name == 'ready-for-agent'
+    # Every other label stops here. FACTORY_PAUSED stops every new run.
+    if: >-
+      vars.FACTORY_PAUSED != 'true' && (
+      github.event_name == 'workflow_dispatch' ||
+      github.event.label.name == 'ready-for-agent' ||
+      github.event.label.name == 'agent-rebuild')
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    env:
+      GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+      ISSUE: ${{ github.event.issue.number || inputs.issue }}
+      OUT: ${{ runner.temp }}/factory-out
     steps:
+      - name: Check the settings
+        env:
+          ALLOWED: ${{ vars.AGENT_ALLOWED_COMMANDS }}
+          PAT: ${{ secrets.FACTORY_PAT }}
+          MAX_TURNS: ${{ vars.AGENT_MAX_TURNS || '200' }}
+          MAX_BUDGET: ${{ vars.AGENT_MAX_BUDGET_USD || '20' }}
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          [[ "$ISSUE" =~ ^[0-9]+$ ]] || fail "The issue number is not a number. Fix: run the workflow from an issue label, or give a number."
+          [ -n "$PAT" ] || fail "The secret FACTORY_PAT is empty. Fix: add it in the settings of the repo (see the header of this workflow)."
+          [ -n "$(printf '%s' "$ALLOWED" | tr -d '[:space:]')" ] || fail "The repo variable AGENT_ALLOWED_COMMANDS is empty. Fix: add the test and lint commands of your project, one rule on each line, for example Bash(npm test:*)."
+          [[ "$MAX_TURNS" =~ ^[1-9][0-9]*$ ]] || fail "AGENT_MAX_TURNS is not a whole number."
+          [[ "$MAX_BUDGET" =~ ^[0-9]+(\.[0-9]+)?$ ]] || fail "AGENT_MAX_BUDGET_USD is not a number."
+
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
           token: ${{ secrets.FACTORY_PAT }}
 
+      # The hash is of the body at the moment of the label (from the event). A run by hand has no event body.
+      - name: Check that the issue did not change after the label
+        if: github.event_name == 'issues'
+        env:
+          BODY_AT_LABEL: ${{ github.event.issue.body }}
+        run: |
+          now=$(gh issue view "$ISSUE" --json body --jq .body)
+          a=$(printf '%s' "$BODY_AT_LABEL" | tr -d '\r' | sha256sum | cut -d' ' -f1)
+          b=$(printf '%s' "$now" | tr -d '\r' | sha256sum | cut -d' ' -f1)
+          if [ "$a" != "$b" ]; then
+            echo "::error::Issue #$ISSUE changed after the label (body hash $a at label time, $b now). Fix: read the new text, then add the label again."
+            exit 1
+          fi
+
+      - name: Clear the retry labels
+        run: |
+          gh issue edit "$ISSUE" --remove-label agent-rebuild --remove-label agent-blocked || true
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+
+      - name: Install the dependencies of the project
+        run: |
+          if [ -f bun.lock ] || [ -f bun.lockb ]; then npm install --global bun && bun install --frozen-lockfile
+          elif [ -f pnpm-lock.yaml ]; then npm install --global pnpm && pnpm install --frozen-lockfile
+          elif [ -f yarn.lock ]; then corepack enable && yarn install --frozen-lockfile
+          elif [ -f package-lock.json ] || [ -f npm-shrinkwrap.json ]; then npm ci
+          else echo "No lockfile for node. Skipping the install. Add a step here for other languages."; fi
 
       - name: Turn on the git hooks of the stack
         run: |
@@ -64,19 +137,93 @@ jobs:
         run: npm install --global @anthropic-ai/claude-code
 
       - name: Build the ticket
+        id: agent
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
-          ISSUE: ${{ github.event.issue.number }}
-        # The issue number is an integer from GitHub. The title and body never reach the shell.
+          ALLOWED: ${{ vars.AGENT_ALLOWED_COMMANDS }}
+          MAX_TURNS: ${{ vars.AGENT_MAX_TURNS || '200' }}
+          MAX_BUDGET: ${{ vars.AGENT_MAX_BUDGET_USD || '20' }}
+          REBUILD: ${{ (github.event.label.name == 'agent-rebuild' || inputs.rebuild) && 'rebuild' || '' }}
+        # The issue number is an integer (checked above). The title and body never reach the shell.
         # Each allow rule is one quoted argument, so no shell splits or expands it.
+        # The rules of your project come from the repo variable AGENT_ALLOWED_COMMANDS.
         run: |
+          mkdir -p "$OUT"
           tools=(
             "Skill" "Agent" "Read" "Write" "Edit" "Glob" "Grep"
             "Bash(git:*)" "Bash(node .claude/skills/*)" "Bash(node .agents/skills/*)" "Bash(./.stack/check)"
-            "Bash(gh --version)" "Bash(gh auth status)" "Bash(gh repo view:*)" "Bash(gh issue view:*)" "Bash(gh issue list:*)"
+            "Bash(gh --version)" "Bash(gh auth status)" "Bash(gh repo view:*)"
+            "Bash(gh issue view:*)" "Bash(gh issue list:*)" "Bash(gh issue create:*)" "Bash(gh issue edit:*)" "Bash(gh issue comment:*)" "Bash(gh issue close:*)"
+            "Bash(gh label list:*)" "Bash(gh label create:*)"
             "Bash(gh pr list:*)" "Bash(gh pr view:*)" "Bash(gh pr diff:*)" "Bash(gh pr create:*)" "Bash(gh pr checks:*)"
+            "Bash(gh pr edit:*)" "Bash(gh pr comment:*)" "Bash(gh pr close:*)" "Bash(gh pr merge:*)"
             "Bash(gh run view:*)" "Bash(gh run rerun:*)"
-            # Add the test and lint commands of your project here, for example "Bash(npm test:*)".
           )
-          claude -p "/build $ISSUE" --allowedTools "${tools[@]}"
+          while IFS= read -r rule; do
+            rule="${rule%$'\r'}"
+            [ -n "${rule//[[:space:]]/}" ] && tools+=("$rule")
+          done <<< "$ALLOWED"
+          set +e
+          claude -p "/build $ISSUE $REBUILD" --output-format json \
+            --max-turns "$MAX_TURNS" --max-budget-usd "$MAX_BUDGET" \
+            --allowedTools "${tools[@]}" > "$OUT/result.json" 2> "$OUT/agent-stderr.log"
+          code=$?
+          set -e
+          echo "exit=$code" >> "$GITHUB_OUTPUT"
+          if [ "$code" -ne 0 ]; then echo "::error::The agent exited with code $code."; exit "$code"; fi
+          # Hitting a cap (turns or budget) is also a stop that needs a person.
+          if ! jq -e '.is_error == false' "$OUT/result.json" > /dev/null; then
+            echo "::error::The agent stopped with an error or a cap: $(jq -r '.subtype // "unknown"' "$OUT/result.json" 2>/dev/null)."
+            exit 1
+          fi
+
+      # Every outcome: the final report of the agent goes to the step summary and to the issue.
+      - name: Post the report
+        if: always() && steps.agent.conclusion != 'skipped'
+        run: |
+          mkdir -p "$OUT"
+          if jq -e . "$OUT/result.json" > /dev/null 2>&1; then
+            cost=$(jq -r '.total_cost_usd // "unknown"' "$OUT/result.json")
+            turns=$(jq -r '.num_turns // "unknown"' "$OUT/result.json")
+            kind=$(jq -r '.subtype // "unknown"' "$OUT/result.json")
+            jq -r '.result // "(the agent wrote no final report)"' "$OUT/result.json" | head -c 60000 > "$OUT/report.txt"
+          else
+            cost=unknown; turns=unknown; kind="no result (exit ${{ steps.agent.outputs.exit }})"
+            echo "(the agent wrote no result)" > "$OUT/report.txt"
+          fi
+          {
+            echo "### agent-build issue #$ISSUE"
+            echo "- result: $kind"
+            echo "- cost (USD): $cost"
+            echo "- turns: $turns"
+            echo
+            cat "$OUT/report.txt"
+          } | tee -a "$GITHUB_STEP_SUMMARY" > "$OUT/comment.md"
+          printf '\n[Run log](%s/%s/actions/runs/%s)\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" >> "$OUT/comment.md"
+          gh issue comment "$ISSUE" --body-file "$OUT/comment.md" || echo "::warning::Could not post the report to the issue."
+
+      # A run that failed or was cancelled leaves a pushed branch and no pull request. Make it visible and retryable.
+      - name: Mark the issue as blocked
+        if: failure() || cancelled()
+        run: |
+          branches=$(git ls-remote --heads origin "agent/issue-$ISSUE*" | sed 's|.*refs/heads/||' | paste -sd, - || true)
+          printf 'The agent run did not finish. [Run log](%s/%s/actions/runs/%s)\n\nBranch: %s\n\nA person reads the log, then adds the label `agent-rebuild` to try again.\n' \
+            "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "${branches:-none pushed}" > "$RUNNER_TEMP/blocked.md"
+          gh label create agent-blocked --color B60205 --description "The agent run failed or stopped" 2>/dev/null || true
+          gh label create agent-rebuild --color 0E8A16 --description "Run the agent again on a new branch" 2>/dev/null || true
+          gh issue comment "$ISSUE" --body-file "$RUNNER_TEMP/blocked.md" || true
+          gh issue edit "$ISSUE" --add-label agent-blocked --remove-label ready-for-agent || true
+
+      - name: Collect the task folder and the logs
+        if: always()
+        run: |
+          mkdir -p "$OUT/task"
+          dir="$(git rev-parse --git-common-dir)/sstack"
+          if [ -d "$dir" ]; then cp -R "$dir/." "$OUT/task/"; fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: agent-build-${{ env.ISSUE }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/factory-out
+          if-no-files-found: ignore
