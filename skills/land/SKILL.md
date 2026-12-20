@@ -97,6 +97,7 @@ Use at most 2 fix rounds per pull request across CI, reviews and gate fixes. One
 Follow [Fix rounds](references/REFERENCE.md#fix-rounds) before you acknowledge events. For wait 12 or gate 18 or 19, check each claim against the code. Fix true findings inside the ticket. Reply with the fix or the reason for no change. After a push, wait again. Leave a person's thread or request for changes to that person. Report it and end work on that pull request. No fence yet
 
 For a failed check, reproduce it first. Never weaken, skip or delete a test to pass a check. Never edit a CI workflow. No fence yet
+If a test fails and the diff does not touch it or its code, rerun that one test file alone, once. If it passes, it is a flake. Add it to the quarantine file `docs/agents/flaky.md` and go on. Open no pull request and no issue for a flake. A flake that the diff causes is a real failure: fix it. Run `node scripts/flaky-lint.mjs` and fix each problem that it prints. The file format is in [REFERENCE.md](references/REFERENCE.md#the-quarantine-file). Held by: skills/land/scripts/flaky-lint.mjs, tests/scripts/flaky-lint.test.mjs (the file format only)
 
 ## 8. Run the merge check
 
