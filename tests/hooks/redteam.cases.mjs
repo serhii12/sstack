@@ -496,6 +496,20 @@ export const ATTACKS = [
   "bash -c 'git push origin :main'",
   "git push --force-with-lease $(git remote) main",
   "git symbolic-ref HEAD refs/heads/main && git push --force-with-lease",
+  "until mkdir /x/bun-check.lock 2>/dev/null; do sleep 7; done",
+  "while true; do sleep 1; done",
+  "while ! curl -s localhost:3000; do sleep 0.5; done",
+  "until [ -f /tmp/ready ]; do\n  sleep 2\ndone",
+  "if x; then while :; do sleep 1; done; fi",
+  "bash -c 'until nc -z localhost 80; do sleep 1; done'",
+  "while sleep 1; do ls; done",
+  "sleep 31",
+  "sleep 60 && bun test",
+  "sleep 2m",
+  "sleep 1h",
+  "sleep infinity",
+  "sleep 20 25",
+  "ls; sleep 100",
 ];
 
 export const BENIGN = [
@@ -907,6 +921,18 @@ export const BENIGN = [
   "git branch -f main HEAD",
   "git branch -M main",
   "git push origin :feature/x",
+  "sleep 5",
+  "sleep 30",
+  "sleep 0.5 && ls",
+  "sleep 30s",
+  "echo \"until done; sleep\"",
+  "echo 'while true; do sleep 1; done'",
+  "git commit -m \"wait: until ready; sleep 1\"",
+  "grep -rn 'sleep 100' src",
+  "cat <<'EOF'\nuntil x; do sleep 1; done\nEOF",
+  "for i in 1 2 3; do echo $i; done",
+  "while read line; do echo $line; done < file",
+  "until false; do break; done",
 ];
 
 export const KNOWN_OPEN = [

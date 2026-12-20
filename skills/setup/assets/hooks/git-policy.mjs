@@ -71,6 +71,9 @@
 //     (`node .agents/skills/setup/scripts/init.mjs doctor`, `npx github:owner/sstack doctor`). `doctor` writes nothing.
 //     Not seen: a `cd` to a variable before `node init.mjs`, a copy of init.mjs under another name, and `npx skills add`.
 //     The other skill scripts stay allowed (`node .agents/skills/<name>/scripts/<x>.mjs`).
+//   - Waits. A `while` or `until` loop with `sleep` in its body is blocked, and so is one `sleep` of more than 30 seconds.
+//     Not seen: a loop of another kind (`for`, `repeat`), a sleep through a program the policy does not know (`python3 -c 'time.sleep(60)'`,
+//     `perl -e 'sleep 60'`), a sleep time from a variable (`sleep $N`), a loop whose sleep is in a script file, and a loop that polls with no sleep.
 //   - People and scripts outside Claude Code and Codex. Branch protection on the host is the real fence.
 
 import path from "node:path";
@@ -190,6 +193,16 @@ const V = {
     reason:
       "This command runs the installer of the stack (init.mjs of the setup skill, or the sstack package). The installer writes the guard and the git hook, so only a person runs it.",
     fix: "Ask the user to run the command in a terminal.",
+  },
+  sleepLoop: {
+    rule: "sleep-loop",
+    reason: "This command is a while or until loop that calls sleep. A hand-written wait loop can run for hours and starves other agents that wait for the same thing.",
+    fix: "Use node .agents/skills/build/scripts/wait-for.mjs (lock acquire, port or file), or the background wait of your agent tool. Never write your own polling loop.",
+  },
+  longSleep: {
+    rule: "long-sleep",
+    reason: "This command sleeps for more than 30 seconds. A long sleep blocks the session and hides what it waits for.",
+    fix: "Use node .agents/skills/build/scripts/wait-for.mjs (lock acquire, port or file), or the background wait of your agent tool. Keep a plain sleep at 30 seconds or less.",
   },
   prototypeMerge: {
     rule: "prototype-merge",
@@ -1723,6 +1736,39 @@ const pipedScripts = (segments) => {
  * @param {{ ctx: object, dirs: string[], branch: string | null }} state
  * @param {number} depth
  */
+// Shell keywords that can come before `while` or `until` on the same line.
+const LOOP_LEAD = new Set(["!", "{", "do", "elif", "else", "if", "then", "time", "until", "while"]);
+const SLEEP_UNIT = { s: 1, m: 60, h: 3600, d: 86400 };
+
+/** The seconds that the arguments of `sleep` ask for. GNU sleep adds the words. A word that is not a plain number counts 0. */
+const sleepSeconds = (args) =>
+  args
+    .filter((arg) => !arg.startsWith("-") || /^-?inf/iu.test(arg))
+    .reduce((total, arg) => {
+      if (/^\+?(?:inf|infinity)$/iu.test(arg)) return Infinity;
+      const match = /^(\d+\.?\d*|\.\d+)([smhd]?)$/u.exec(arg);
+      return match === null ? total : total + Number(match[1]) * SLEEP_UNIT[match[2] || "s"];
+    }, 0);
+
+/** A while or until loop that calls sleep, or one sleep of more than 30 seconds. Reads the words that run as commands. */
+const waitVerdict = (segments) => {
+  let loop = false;
+  const sleeps = [];
+  for (const segment of segments) {
+    const plain = segment.filter((token) => !token.operator);
+    let lead = 0;
+    while (lead < plain.length && LOOP_LEAD.has(plain[lead]?.text ?? "")) {
+      if (/^(?:while|until)$/u.test(plain[lead]?.text ?? "")) loop = true;
+      lead += 1;
+    }
+    const { words } = splitPrefix(plain);
+    const [program, ...args] = words.map((token) => token.text);
+    if (program !== undefined && programName(program) === "sleep") sleeps.push(sleepSeconds(args));
+  }
+  if (loop && sleeps.length > 0) return V.sleepLoop;
+  return sleeps.some((seconds) => seconds > 30) ? V.longSleep : null;
+};
+
 const scan = (command, state, depth) => {
   if (depth > MAX_DEPTH) return V.unparseable;
   if (typeof command !== "string" || command.trim() === "") return depth === 0 ? V.noCommand : null;
@@ -1763,7 +1809,7 @@ const scan = (command, state, depth) => {
     if (found !== null) return found;
   }
 
-  return null;
+  return waitVerdict(segments);
 };
 
 /**
