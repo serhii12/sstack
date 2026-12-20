@@ -1,6 +1,6 @@
 # land reference
 
-Contents: Fix rounds. Exit codes of land-check.mjs. Exit codes of land-wait.mjs. Exit codes of land-evidence.mjs. States of a land run. The risk config. Without gh. GitHub rules that a person must switch on. What the scripts cannot see.
+Contents: Fix rounds. Exit codes of land-check.mjs. Exit codes of land-wait.mjs. Exit codes of land-evidence.mjs. States of a land run. The risk config. Without gh. The quarantine file. GitHub rules that a person must switch on. What the scripts cannot see.
 
 If a script exits with a code that `SKILL.md` does not name, read this file. If you set up a repo, or if `gh` does not work, read it too.
 
@@ -135,6 +135,24 @@ If `gh` is missing, or the host is not GitHub, stop after the push. Print these 
 6. After the merge, close the ticket. In a local ticket file, add the line `Merged in <merge sha>.` under `## Comments`, then set `Status: closed`. After a squash merge, `build` needs that line to start a ticket that this one blocks. For a tracker ticket, close the issue.
 
 This version does not support GitLab. Other hosts are not supported either.
+
+## The quarantine file
+
+The file `docs/agents/flaky.md` lists the flaky tests. A missing file is clean. Write one entry for each test, as a table row or a list item. Separate the five fields with `|`, in this order:
+
+```
+| Test | Added | Owner | Exit | Reason |
+| --- | --- | --- | --- | --- |
+| tests/a.test.mjs | 2026-12-01 | @kim | 2026-12-20 | times out on a slow disk |
+```
+
+- Test: a path that exists, relative to the project root. Each path appears once.
+- Added: the date of the entry, as `yyyy-mm-dd`.
+- Owner: the person who fixes the test or removes the entry.
+- Exit: a `yyyy-mm-dd` date, at most 30 days after the added date. After this date, the lint fails. Fix the test and remove the entry. Do not extend the date.
+- Reason: one line.
+
+Run `node scripts/flaky-lint.mjs [--file <path>] [--root <dir>] [--today <yyyy-mm-dd>]`. Exit 0 is clean, 1 means problems, 2 is a usage error. Each line reads `path:line  rule  message. Fix: ...`. The rules are `field`, `path`, `date`, `window`, `expired` and `duplicate`.
 
 ## GitHub rules that a person must switch on
 

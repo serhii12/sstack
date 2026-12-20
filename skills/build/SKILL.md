@@ -64,12 +64,12 @@ Then read `../code-craft/references/RULES.md`. If the ticket touches a file that
 
 - Give `test-craft` the boundaries that the Acceptance checks of the ticket or the spec name. Then it does not wait for the user. No fence yet
 - If neither names a boundary, pick the public interface that the first Acceptance check observes. Name it under "Boundary chosen by build". If the ticket has no public interface to test at, that is a design question: stop and report it. No fence yet
-- Before you write the code, run the test. Watch it fail for the reason that the ticket describes. Keep the failing output for the report. No fence yet
-- Work one slice at a time: one failing test, then its code, then the next test.
+- Before you write the code, run the test. Watch it fail for the reason that the ticket describes. Keep the failing output for the report. Work one slice at a time: one failing test, then its code, then the next test. No fence yet
 
 ## 4. Write the code
 
 - Limit the changes to the ticket. Run typechecking regularly. Run the test files that you touch. Do not run the full suite here. Step 7 runs it once, and CI runs it again. No fence yet
+- If a test fails and the diff does not touch it or the code that it covers, rerun that one test file alone, once. If it passes, add it to the quarantine file `docs/agents/flaky.md` and go on. Open no pull request and no issue for a flake. A flake that the diff causes is a real failure: fix it. The format is in `../land/references/REFERENCE.md`, section "The quarantine file". Then run `node ../land/scripts/flaky-lint.mjs` with the project root as the working folder. Held by: skills/land/scripts/flaky-lint.mjs, tests/scripts/flaky-lint.test.mjs (the file format only)
 - If you see a shallow module or a missing module boundary outside the ticket, do not change it. Write it in the report under `Design notes:`. No fence yet
 - A checkout of its own does not isolate dev-server ports or shared databases. Before you trust what a port serves, make sure that your process answers on it (`lsof -i :<port>`). Do not run schema experiments against a shared database. No fence yet
 - Resolve lockfile conflicts by regenerating the lockfile with the package manager. Never merge it by hand. No fence yet
