@@ -210,10 +210,11 @@ export function parseReview(text) {
     byId.delete(id);
     byId.set(id, { id, status: statuses[0] ?? "", severity: severity === "unknown" && before && severities.length === 0 ? before.severity : severity, open: !closed });
   }
-  // The last `Checked:` line of a follow-up holds the verdict of the reviewer. A finding that it calls
-  // open stays open, also when the builder set its status to fixed.
+  // A `Checked:` line of a follow-up holds the verdict of the reviewer. A finding that any such line
+  // calls open stays open, also when the builder set its status to fixed, and also when another line
+  // calls it fixed. So two verdicts for one id fail closed.
   const checkedLines = text.match(/^[ \t]*checked:.*$/gim) ?? [];
-  const reopened = new Set([...(checkedLines.at(-1) ?? "").matchAll(/\b([SP]\d+)\s+open\b/gi)].map((m) => m[1].toUpperCase()));
+  const reopened = new Set(checkedLines.flatMap((line) => [...line.matchAll(/\b([SP]\d+)\s+open\b/gi)].map((m) => m[1].toUpperCase())));
   for (const f of byId.values()) if (reopened.has(/^([SP]\d+)\b/i.exec(f.id)?.[1]?.toUpperCase())) f.open = true;
   const saysNone = /^no findings\.?[ \t]*$/im.test(text);
   const last = ranges[ranges.length - 1];

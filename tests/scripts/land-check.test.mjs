@@ -890,6 +890,13 @@ test("parseReview: a finding that the follow-up calls open stays open, also when
   assert.equal(r.findings.find((f) => f.id.startsWith("S2")).open, false);
 });
 
+test("parseReview: a finding with any open verdict stays open, also when a later Checked line calls it fixed", () => {
+  const text = "Range: main (merge base 1111111) to 2222222\nMode: parallel subagents\n## Standards\n### S1: x\nStatus: fixed\nSeverity: high\n## Follow-up\nRange: 2222222 (merge base 2222222) to 3333333\nChecked: S1 open\nChecked: S1 fixed\nNo findings.\n";
+  assert.equal(parseReview(text).findings.find((f) => f.id.startsWith("S1")).open, true);
+  assert.equal(parseReview(text.replace("Checked: S1 open\nChecked: S1 fixed", "Checked: S1 open, S1 fixed")).findings[0].open, true);
+  assert.equal(parseReview(text.replace("Checked: S1 open\n", "")).findings[0].open, false);
+});
+
 test("applyRoundCap and decide: at the cap, a state that asks for a new review needs a person", () => {
   for (const state of ["not-ancestor", "no-result"]) {
     assert.equal(applyRoundCap({ state, ranges: 2 }, 2).state, "round-cap", state);

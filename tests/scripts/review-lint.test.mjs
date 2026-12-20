@@ -231,3 +231,11 @@ test("checkReview and the merge gate read the same Range lines: a Range line in 
     assert.equal(gateScan.toString(), lintScan.toString());
   });
 });
+
+test("checkReview: follow-up-checked: a follow-up gives one verdict for each id", () => {
+  withTemp((root) => {
+    const rules = (text) => checkReview(text, root).problems.map((p) => p.rule);
+    assert.deepEqual(rules(GOOD_REVIEW.replace("Checked: S1 fixed", "Checked: S1 open\nChecked: S1 fixed")), ["follow-up-checked"], "two Checked lines for S1");
+    assert.deepEqual(rules(GOOD_REVIEW.replace("Checked: S1 fixed", "Checked: S1 open, S1 fixed")), ["follow-up-checked"], "two verdicts for S1 on one line");
+  });
+});

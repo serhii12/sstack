@@ -22,7 +22,7 @@
 //   inputs      each path on the header `Inputs: <path>@<sha256 prefix>, ...` line still has that hash,
 //               so the ticket, the spec and the standards did not change between rounds. A follow-up
 //               has no `Inputs:` line of its own. `inputs <path>...` prints the line to copy
-//   follow-up-checked  each `## Follow-up` block has a `Checked:` line with a verdict (`fixed` or `open`)
+//   follow-up-checked  each `## Follow-up` block has a `Checked:` line with one verdict (`fixed` or `open`)
 //               for each high and medium finding of round 1, also one that the builder set to fixed
 //   follow-up-new  a finding in a `## Follow-up` block has `Caused by: <sha>`, a commit of that follow-up
 //               range in the git repo at `--root`: the fix commit that made
@@ -356,12 +356,16 @@ export function checkReview(text, rootDir = ".", { maxRounds = DEFAULT_MAX_ROUND
   // builder set to fixed. The status of the builder alone does not close it.
   for (const h of followUps) {
     const nextH2 = h2s.find((x) => x.n > h.n)?.n ?? Infinity;
-    const checked = prose.find((l) => l.n > h.n && l.n < nextH2 && /^Checked:/.test(l.t));
+    const checkedLines = prose.filter((l) => l.n > h.n && l.n < nextH2 && /^Checked:/.test(l.t));
+    const checked = checkedLines[0];
     const verdicts = new Map();
-    for (const item of (checked?.t.replace(/^Checked:\s*/, "") ?? "").split(/,\s*/)) {
-      const m = /^([SP]\d+)\s+(fixed|open)$/.exec(item.trim());
-      if (m) verdicts.set(m[1], m[2]);
-      else if (item.trim()) add(checked.n, "follow-up-checked", `\`${item.trim().slice(0, 40)}\` is not \`<id> fixed\` or \`<id> open\``, "write `Checked: S1 fixed, P2 open`.");
+    for (const line of checkedLines) {
+      for (const item of line.t.replace(/^Checked:\s*/, "").split(/,\s*/)) {
+        const m = /^([SP]\d+)\s+(fixed|open)$/.exec(item.trim());
+        if (m && verdicts.has(m[1])) add(line.n, "follow-up-checked", `the follow-up gives a second verdict for ${m[1]}`, `keep one verdict for ${m[1]}. The merge gate keeps a finding open when any verdict calls it open.`);
+        else if (m) verdicts.set(m[1], m[2]);
+        else if (item.trim()) add(line.n, "follow-up-checked", `\`${item.trim().slice(0, 40)}\` is not \`<id> fixed\` or \`<id> open\``, "write `Checked: S1 fixed, P2 open`.");
+      }
     }
     const missing = round1Blocking.filter((id) => !verdicts.has(id));
     if (missing.length) add(checked?.n ?? h.n, "follow-up-checked", `the follow-up gives no verdict for ${missing.join(", ")}`, "check each high and medium finding of round 1 in the fix commits, also one that is set to fixed. Write `Checked: <id> fixed` or `Checked: <id> open` for each one.");
