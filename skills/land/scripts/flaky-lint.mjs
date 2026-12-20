@@ -132,6 +132,9 @@ export function checkFlaky(text, { root = ".", today = todayString() } = {}) {
       if (exitN < addN) add(e.line, "window", `exit date \`${exit}\` is before the added date \`${added}\``, "set an exit date after the added date.");
       else if (exitN - addN > MAX_DAYS) add(e.line, "window", `exit date \`${exit}\` is ${exitN - addN} days after the added date \`${added}\`, over the ${MAX_DAYS} day limit`, `set an exit date at most ${MAX_DAYS} days after the added date.`);
     }
+    if (addN !== null && todayN !== null && addN > todayN) {
+      add(e.line, "date", `added date \`${added}\` is after today`, "write the date when the test went into the quarantine. A date in the future would keep the entry past its window.");
+    }
     if (exitN !== null && todayN !== null && exitN < todayN) {
       add(e.line, "expired", `exit date \`${exit}\` has passed`, "fix the test and remove the entry, or hand the test to a person. Do not extend the date.");
     }

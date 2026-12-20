@@ -72,7 +72,7 @@ test("window: exit over 30 days or before added fails, exactly 30 passes", () =>
   try {
     assert.deepEqual(rules(TABLE("| tests/a.test.mjs | 2026-12-01 | @kim | 2026-12-31 | r |"), root, "2026-12-01"), []);
     assert.deepEqual(rules(TABLE("| tests/a.test.mjs | 2026-12-01 | @kim | 2027-01-01 | r |"), root, "2026-12-01"), ["window"]);
-    assert.deepEqual(rules(TABLE("| tests/a.test.mjs | 2026-12-05 | @kim | 2026-12-04 | r |"), root, "2026-12-01"), ["window"]);
+    assert.deepEqual(rules(TABLE("| tests/a.test.mjs | 2026-12-05 | @kim | 2026-12-04 | r |"), root, "2026-12-05"), ["window"]);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
@@ -81,6 +81,14 @@ test("expired: exit date before today fails, today passes", () => {
   try {
     assert.deepEqual(rules(TABLE("| tests/a.test.mjs | 2026-11-20 | @kim | 2026-12-09 | r |"), root), ["expired"]);
     assert.deepEqual(rules(TABLE("| tests/a.test.mjs | 2026-11-20 | @kim | 2026-12-10 | r |"), root), []);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("date: an added date after today fails, so a far date cannot keep an entry forever", () => {
+  const root = project();
+  try {
+    assert.deepEqual(rules(TABLE("| tests/a.test.mjs | 2099-01-01 | @kim | 2099-01-20 | r |"), root), ["date"]);
+    assert.deepEqual(rules(TABLE("| tests/a.test.mjs | 2026-12-10 | @kim | 2026-12-20 | r |"), root), [], "added today passes");
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
