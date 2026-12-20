@@ -1163,7 +1163,12 @@ test("L11: a gap in the chain is stale (exit 20), also when the last range ends 
   assert.equal(r.state, "gap", JSON.stringify(r));
   const v = gate({ review: { text: chainText([[M, A], [B, HEAD]]) } });
   assert.equal(v.exitCode, 20);
-  assert.match(v.failures[0].message, /the review ranges do not make one chain: a range ends at "aaaaaaaaaaaa" and the next one starts at "b0b0b0b0b0b0"\. Fix: run one follow-up review/);
+  // Two ranges reach the default cap of 2: the gate stops, but it keeps the reason of the gap.
+  assert.match(v.failures[0].message, /used 2 of 2 rounds and is still "gap" \(the review ranges do not make one chain: a range ends at "aaaaaaaaaaaa" and the next one starts at "b0b0b0b0b0b0"\)\. Hitting the cap/);
+  // Under a higher cap, the gate asks for one follow-up review.
+  const s3 = stateWith({ review: { text: chainText([[M, A], [B, HEAD]]) }, config: { maxReviewRounds: 3 } });
+  const v3 = decide(s3, { review: reviewEvidence(s3.review.text, s3.pr.head.sha, simulatedGit(s3.review), { prCommits: s3.pr.commits }) });
+  assert.match(v3.failures[0].message, /the review ranges do not make one chain: a range ends at "aaaaaaaaaaaa" and the next one starts at "b0b0b0b0b0b0"\. Fix: run one follow-up review/);
   // Ranges in the wrong order, the same range two times, and a range that runs back are gaps too.
   assert.equal(chainState(chainText([[A, HEAD], [M, A]])).state, "gap");
   assert.equal(chainState(chainText([[M, HEAD], [M, HEAD]])).state, "gap");
