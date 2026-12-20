@@ -902,6 +902,22 @@ test("strict-head: a code change after the evidence fails and names the changed 
   });
 });
 
+test("strict-head: a change of whitespace inside a string after the evidence changes the patch", () => {
+  withProject((p) => {
+    git(p.repo, "switch", "-q", "-c", "feature");
+    writeFileSync(join(p.repo, "log.js"), 'console.log("ab");\n');
+    git(p.repo, "add", "-A");
+    git(p.repo, "commit", "-q", "-m", "feature");
+    const idx = structuredClone(p.index);
+    idx.commit = git(p.repo, "rev-parse", "HEAD");
+    p.write(idx);
+    writeFileSync(join(p.repo, "log.js"), 'console.log("a b");\n');
+    git(p.repo, "add", "-A");
+    git(p.repo, "commit", "-q", "-m", "space in a string");
+    assertProblem(run(p, ["--strict-head"]), "commit", "the patch changed");
+  });
+});
+
 test("strict-head: --base names the default branch", () => {
   withProject((p) => {
     featureProject(p);

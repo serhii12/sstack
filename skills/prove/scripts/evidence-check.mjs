@@ -23,7 +23,7 @@
 //   - At level `red-then-green` every `pass` has a `before` file and an `after` file.
 //   - The index names a commit, and that commit is HEAD or an ancestor of HEAD.
 //     `--strict-head` requires no uncommitted change, and requires HEAD or the same patch.
-//     The same patch: `git patch-id --stable` of merge-base(base, commit)..commit equals the one of
+//     The same patch: `git patch-id --verbatim` (stable order, whitespace kept) of merge-base(base, commit)..commit equals the one of
 //     merge-base(base, HEAD)..HEAD. A clean merge of the default branch or a rebase keeps the
 //     proof. A changed patch fails, and the message lists the files that changed since the
 //     index commit, without the files that came from the base. Fail closed when git cannot tell.
@@ -188,7 +188,8 @@ function baseOf(root, rev, wanted) {
 function patchId(root, from, to) {
   const d = git(root, ["diff", "--no-renames", "--binary", from, to]);
   if (d.status !== 0 || d.out === "") return null;
-  const p = git(root, ["patch-id", "--stable"], d.out);
+  // --verbatim keeps whitespace: a change inside a string or of indent is a new patch.
+  const p = git(root, ["patch-id", "--verbatim"], d.out);
   const id = p.status === 0 ? p.out.trim().split(/\s+/)[0] : "";
   return id || null;
 }
