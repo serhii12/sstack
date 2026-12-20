@@ -18,18 +18,33 @@
 //               `--max-rounds` (default 2, the default `maxReviewRounds` of the merge gate)
 //   follow-up-low  a `## Follow-up` block adds no finding of severity `low`. A low finding never
 //               starts a round. The reviewer puts it in the report, not in the file
+//   inputs      each path on the header `Inputs: <path>@<sha256 prefix>, ...` line still has that hash,
+//               so the ticket, the spec and the standards did not change between rounds. A follow-up
+//               has no `Inputs:` line of its own. `inputs <path>...` prints the line to copy
 //   follow-up-new  a finding in a `## Follow-up` block has `Caused by: <sha>`: the fix commit that made
 //               the break. A follow-up checks only the open findings, and finds nothing else new
 //
 // Usage (from project root):
 //   node scripts/review-lint.mjs [--root <dir>] [--max-rounds <n>] <review.md>
+//   node scripts/review-lint.mjs inputs <path>...   print the `Inputs:` line for the frozen files
 // Exit 0 clean, 1 problems found, 2 usage or read error.
 
+import { createHash } from "node:crypto";
 import { readFileSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const USAGE = "Usage: node scripts/review-lint.mjs [--root <dir>] [--max-rounds <n>] <review.md>";
+const USAGE = "Usage: node scripts/review-lint.mjs [--root <dir>] [--max-rounds <n>] <review.md> | inputs <path>...";
+
+/** The first 12 hex digits of the sha256 of a file. */
+export function fileHash(path) {
+  return createHash("sha256").update(readFileSync(path)).digest("hex").slice(0, 12);
+}
+
+/** The `Inputs:` line for the frozen files of a review: the ticket, the spec and the standards. */
+export function inputsLine(paths, rootDir = ".") {
+  return `Inputs: ${paths.map((p) => `${p}@${fileHash(resolve(rootDir, p))}`).join(", ")}`;
+}
 /** The default cap of review rounds. It matches the default `maxReviewRounds` of the merge gate. */
 export const DEFAULT_MAX_ROUNDS = 2;
 export const MODES = ["parallel subagents", "same context (weaker)"];
@@ -137,6 +152,28 @@ export function checkReview(text, rootDir = ".", { maxRounds = DEFAULT_MAX_ROUND
     }
   }
 
+  // Frozen inputs: the bar of the review cannot move between rounds.
+  const inputsHead = header.find((l) => /^Inputs:/i.test(l.t.trim()));
+  if (inputsHead) {
+    const items = inputsHead.t.trim().replace(/^Inputs:\s*/i, "").split(/,\s*/).filter(Boolean);
+    if (items.length === 0) add(inputsHead.n, "inputs", "`Inputs:` line is empty", "write `node scripts/review-lint.mjs inputs <ticket> <spec> <standards>` and copy its line.");
+    for (const item of items) {
+      const m = /^(\S+)@([0-9a-f]{12})$/.exec(item.trim());
+      if (!m) {
+        add(inputsHead.n, "inputs", `\`${item.trim()}\` is not \`<path>@<12 hex digits>\``, "copy the line that `node scripts/review-lint.mjs inputs <path>...` prints.");
+        continue;
+      }
+      let now = null;
+      try {
+        now = fileHash(resolve(root, m[1]));
+      } catch {
+        add(inputsHead.n, "inputs", `frozen input \`${m[1]}\` cannot be read`, "restore the file. The review judges against the inputs of round 1.");
+        continue;
+      }
+      if (now !== m[2]) add(inputsHead.n, "inputs", `frozen input \`${m[1]}\` changed after round 1 (${m[2]} is now ${now})`, "restore the file as it was in round 1. The bar of a review cannot move between rounds. A person can start a new review on the new inputs.");
+    }
+  }
+
   // Required Standards and Spec sections (before any Follow-up).
   const followUpIdx = h2s.findIndex((h) => /^Follow-up\b/i.test(h.name));
   const initialH2s = followUpIdx === -1 ? h2s : h2s.slice(0, followUpIdx);
@@ -150,6 +187,8 @@ export function checkReview(text, rootDir = ".", { maxRounds = DEFAULT_MAX_ROUND
   for (const h of h2s.filter((x) => /^Follow-up\b/i.test(x.name))) {
     const nextH2 = h2s.find((x) => x.n > h.n)?.n ?? Infinity;
     const block = prose.filter((l) => l.n > h.n && l.n < nextH2);
+    const ownInputs = block.find((l) => /^Inputs:/i.test(l.t.trim()));
+    if (ownInputs) add(ownInputs.n, "inputs", "a `## Follow-up` block has its own `Inputs:` line", "remove it. A follow-up judges against the inputs of round 1.");
     const rLine = block.find((l) => /^Range:/i.test(l.t.trim()));
     if (!rLine) {
       add(h.n, "range", "`## Follow-up` has no `Range:` line", "add `Range: <prev sha> (merge base <prev sha>) to <head sha>`.");
@@ -292,6 +331,20 @@ export function formatProblem(file, p) {
 }
 
 export function main(argv, out = console.log, err = console.error) {
+  if (argv[0] === "inputs") {
+    const paths = argv.slice(1);
+    if (paths.length === 0) {
+      err(`review-lint: inputs needs one or more paths. Fix: pass the ticket, the spec and the standards file.\n${USAGE}`);
+      return 2;
+    }
+    try {
+      out(inputsLine(paths));
+    } catch (e) {
+      err(`review-lint: cannot read a frozen input (${e.message}). Fix: check the paths and run again.\n${USAGE}`);
+      return 2;
+    }
+    return 0;
+  }
   let file;
   let root = ".";
   let maxRounds = DEFAULT_MAX_ROUNDS;

@@ -65,6 +65,8 @@ No fence yet
 
 ## 5. Write the findings file
 
+In round 1, freeze the bar of the review. Run `node scripts/review-lint.mjs inputs <ticket> <spec> <standards file>` and copy its line into the header. A follow-up judges against the same files. If one of them changes, the file check fails. Held by: skills/peer-review/scripts/review-lint.mjs, tests/scripts/review-lint.test.mjs
+
 Write the review file in the task folder. If you skipped Spec, write `Spec: no spec available` in the header. Keep `No findings.` under `## Spec` for the file check. If there are no findings, keep the file. Then the gate can see that a review happened. Use this exact shape:
 
 ```
@@ -72,6 +74,7 @@ Write the review file in the task folder. If you skipped Spec, write `Spec: no s
 Range: <base ref> (merge base <sha>) to <head sha>, plus the working tree
 Mode: parallel subagents | same context (weaker)
 Spec: <path> | no spec available
+Inputs: <path>@<hash>, <path>@<hash>
 Allowed: <file:line> <reason>
 
 ## Standards

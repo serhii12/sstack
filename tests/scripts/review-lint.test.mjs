@@ -149,3 +149,21 @@ test("main: --max-rounds takes 1 to 10 only", () => {
   assert.equal(main(["--max-rounds", "0", "x.md"], () => {}, (m) => errs.push(m)), 2);
   assert.match(errs[0], /1 to 10/);
 });
+
+test("checkReview: inputs: the frozen files keep their hash between rounds", async () => {
+  const { inputsLine } = await import("../../skills/peer-review/scripts/review-lint.mjs");
+  withTemp((root) => {
+    writeFileSync(join(root, "ticket.md"), "# 01: Upload\n");
+    const line = inputsLine(["ticket.md", "spec.md"], root);
+    assert.match(line, /^Inputs: ticket\.md@[0-9a-f]{12}, spec\.md@[0-9a-f]{12}$/);
+    const withInputs = GOOD_REVIEW.replace("Mode: parallel subagents", `${line}\nMode: parallel subagents`);
+    assert.deepEqual(checkReview(withInputs, root).problems, []);
+    writeFileSync(join(root, "ticket.md"), "# 01: Upload, and also export\n");
+    const moved = checkReview(withInputs, root).problems;
+    assert.deepEqual(moved.map((p) => p.rule), ["inputs"]);
+    assert.match(moved[0].message, /ticket\.md` changed after round 1/);
+    const own = withInputs.replace("## Follow-up\n", `## Follow-up\n${line}\n`);
+    assert.ok(checkReview(own, root).problems.some((p) => /own `Inputs:`/.test(p.message)));
+    assert.deepEqual(checkReview(GOOD_REVIEW.replace("Mode:", "Inputs: ticket.md@xyz\nMode:"), root).problems.map((p) => p.rule), ["inputs"]);
+  });
+});
