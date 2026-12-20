@@ -420,8 +420,16 @@ function capDetail(rv) {
 /** The review mode with one subagent. It is valid only for a change of low risk. */
 export const LOW_RISK_MODE = "one subagent (low risk)";
 
-/** The review states that would ask for one more round. At the cap they become `round-cap`. */
-const NEEDS_ROUND = new Set(["stale", "open-findings", "gap", "partial", "not-ancestor", "no-result"]);
+/**
+ * True when the fix of a review state asks for one more review round. At the cap such a state becomes
+ * `round-cap`. A state that is not in REVIEW_STATES blocks as `unknown`, so its fix is a new review too.
+ * Only `fresh`, `round-cap` and `unknown-commit` (a fetch repairs it) need no new round.
+ */
+function needsRound(state) {
+  if (["fresh", "round-cap", "unknown-commit"].includes(state)) return false;
+  const row = Object.hasOwn(REVIEW_STATES, state) ? REVIEW_STATES[state] : REVIEW_STATES.unknown;
+  return row.fix === REVIEW_AGAIN || ["gap", "partial", "open-findings"].includes(state);
+}
 
 /**
  * Apply the cap of review rounds. A review with more ranges than the cap blocks. A review at the cap
@@ -430,7 +438,7 @@ const NEEDS_ROUND = new Set(["stale", "open-findings", "gap", "partial", "not-an
 export function applyRoundCap(review, maxRounds = DEFAULT_MAX_REVIEW_ROUNDS) {
   if (!review || !Number.isInteger(review.ranges)) return review;
   if (review.ranges > maxRounds) return { ...review, state: "round-cap", maxRounds, capped: review.state === "fresh" ? null : review.state };
-  if (review.ranges >= maxRounds && NEEDS_ROUND.has(review.state)) return { ...review, state: "round-cap", maxRounds, capped: review.state };
+  if (review.ranges >= maxRounds && needsRound(review.state)) return { ...review, state: "round-cap", maxRounds, capped: review.state };
   return review;
 }
 

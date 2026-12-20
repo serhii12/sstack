@@ -897,6 +897,19 @@ test("parseReview: a finding with any open verdict stays open, also when a later
   assert.equal(parseReview(text.replace("Checked: S1 open\n", "")).findings[0].open, false);
 });
 
+test("applyRoundCap: at the cap, every state whose fix is a new review becomes round-cap", () => {
+  const again = Object.entries(REVIEW_STATES).filter(([, row]) => /load peer-review on the head commit|follow-up review|new review file|take one round/.test(row.fix ?? "") && !/git fetch/.test(row.fix)).map(([state]) => state);
+  for (const state of ["missing", "too-large", "no-range", "unknown", "no-result", "not-ancestor", "stale", "gap", "partial", "open-findings"]) assert.ok(again.includes(state), state);
+  for (const state of [...again, "a-state-that-no-row-names"]) {
+    assert.equal(applyRoundCap({ state, ranges: 2 }, 2).state, "round-cap", state);
+    assert.equal(applyRoundCap({ state, ranges: 2 }, 2).capped, state, state);
+    assert.equal(applyRoundCap({ state, ranges: 1 }, 2).state, state, `${state} under the cap`);
+    assert.equal(applyRoundCap({ state }, 2).state, state, `${state} with no count of ranges`);
+  }
+  assert.equal(applyRoundCap({ state: "missing", ranges: "2" }, 2).state, "missing", "only an integer count caps");
+  assert.equal(applyRoundCap({ state: "fresh", ranges: 2 }, 2).state, "fresh");
+});
+
 test("applyRoundCap and decide: at the cap, a state that asks for a new review needs a person", () => {
   for (const state of ["not-ancestor", "no-result"]) {
     assert.equal(applyRoundCap({ state, ranges: 2 }, 2).state, "round-cap", state);
