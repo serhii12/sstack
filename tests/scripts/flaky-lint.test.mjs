@@ -72,7 +72,8 @@ test("window: exit over 30 days or before added fails, exactly 30 passes", () =>
   try {
     assert.deepEqual(rules(TABLE("| tests/a.test.mjs | 2026-12-01 | @kim | 2026-12-31 | r |"), root, "2026-12-01"), []);
     assert.deepEqual(rules(TABLE("| tests/a.test.mjs | 2026-12-01 | @kim | 2027-01-01 | r |"), root, "2026-12-01"), ["window"]);
-    assert.deepEqual(rules(TABLE("| tests/a.test.mjs | 2026-12-05 | @kim | 2026-12-04 | r |"), root, "2026-12-05"), ["window"]);
+    // An exit before the added date is also expired on the added day.
+    assert.deepEqual(rules(TABLE("| tests/a.test.mjs | 2026-12-05 | @kim | 2026-12-04 | r |"), root, "2026-12-05"), ["expired", "window"]);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
