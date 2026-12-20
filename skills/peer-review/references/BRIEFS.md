@@ -45,6 +45,7 @@ Add these after the block:
 
 ```
 Question: does this change do what the spec or ticket says, and are the agreed test boundaries covered?
+Also report each thing that the diff adds and the spec or ticket does not ask for: a new screen element, option, file, export or behavior. Unrequested work is a finding, `medium` when a user sees it.
 Spec: <path to the spec, or its pasted text>
 Agreed test boundaries: <the places the spec or ticket says tests belong, or "none agreed">
 Report:

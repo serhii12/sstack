@@ -54,7 +54,7 @@ test("checkReview: valid review with follow-up chain passes", () => {
     assert.deepEqual(r.problems, []);
     assert.equal(r.findings, 1);
     assert.equal(r.ranges, 2);
-    assert.deepEqual(MODES, ["parallel subagents", "same context (weaker)"]);
+    assert.deepEqual(MODES, ["parallel subagents", "one subagent (low risk)", "same context (weaker)"]);
     assert.deepEqual(SEVERITIES, ["high", "medium", "low"]);
   });
 });

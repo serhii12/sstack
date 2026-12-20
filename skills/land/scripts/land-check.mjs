@@ -377,6 +377,9 @@ export const REVIEW_STATES = {
   unknown: { blocks: true, what: () => "the review state is not known", fix: REVIEW_AGAIN },
 };
 
+/** The review mode with one subagent. It is valid only for a change of low risk. */
+export const LOW_RISK_MODE = "one subagent (low risk)";
+
 /** The review states that would ask for one more round. At the cap they become `round-cap`. */
 const NEEDS_ROUND = new Set(["stale", "open-findings", "gap", "partial"]);
 
@@ -618,6 +621,8 @@ export function decide(state, { review = { state: "missing" }, branch = null, ac
   const files = Array.isArray(state.files) ? state.files : [];
   const incomplete = !Number.isInteger(pr.changed_files) || pr.changed_files > files.length || files.some((f) => typeof f?.filename !== "string");
   const risk = computeRisk(prPaths(files), config, { incomplete });
+  // A review with one subagent is for a low risk only. The files decide the risk, not the agent.
+  if (rv.mode === LOW_RISK_MODE && risk.level !== "low") fail(EXIT.reviewStale, `the review ran in the mode ${quoteName(LOW_RISK_MODE)}, but the risk of the change is ${risk.level} (rule ${risk.rule})`, "load peer-review again with two subagents, and let it write a new review file");
   const approvals = humanApprovals(state, config);
   // The word of the user in the session. It counts only for a high risk with no approval on GitHub.
   const word = visibleWord(ownerWord);

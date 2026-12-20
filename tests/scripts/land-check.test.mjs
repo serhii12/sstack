@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   EXIT, WORD_CAP, decide, gather, humanApprovals, isHeadless, latestDecisive, localGit, main, mergeNow, parseReview, preflight, prPaths,
-  REVIEW_STATES, applyRoundCap, gateState, reviewEvidence, simulatedGit, visibleWord,
+  LOW_RISK_MODE, REVIEW_STATES, applyRoundCap, gateState, reviewEvidence, simulatedGit, visibleWord,
 } from "../../skills/land/scripts/land-check.mjs";
 import { FetchError, THREADS_QUERY, ghFetcher, readConfig } from "../../skills/land/scripts/land-lib.mjs";
 import { HEAD, OLD, baseState, gatherMap, mapFetcher, messageLines, stateWith, threadsAnswer } from "./fixtures/land/helpers.mjs";
@@ -854,4 +854,14 @@ test("decide: the config maxReviewRounds sets the cap", () => {
   assert.equal(decide(stateWith({ config: { maxReviewRounds: 3 } }), { review: rv }).review.state, "stale");
   assert.deepEqual(readConfig({ maxReviewRounds: 0 }).errors, ["maxReviewRounds is not a whole number from 1 to 10"]);
   assert.equal(readConfig(null).config.maxReviewRounds, 2);
+});
+
+test("decide: the low-risk review mode passes only on a low-risk change", () => {
+  const rv = { state: "fresh", ranges: 1, mode: LOW_RISK_MODE, blocking: [], openLow: [] };
+  const lowFails = decide(stateWith({}), { review: rv }).failures.filter((f) => /low risk/.test(f.message));
+  assert.deepEqual(lowFails, [], "docs/** is low in the fixture config");
+  const src = stateWith({ files: [{ filename: "src/app.mjs", status: "modified" }] });
+  const v = decide(src, { review: rv });
+  assert.ok(v.failures.some((f) => f.code === EXIT.reviewStale && /risk of the change is medium/.test(f.message)));
+  assert.ok(!decide(src, { review: { ...rv, mode: "parallel subagents" } }).failures.some((f) => /low risk/.test(f.message)));
 });

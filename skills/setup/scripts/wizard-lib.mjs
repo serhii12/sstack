@@ -662,6 +662,23 @@ function protectionCheck(tgt, report) {
 }
 
 /** Run every check. Returns { ok, results }. ok is false when any check has the status FAIL. */
+/** The line limit of one steering file. A steering file is a router to other files, not a manual. */
+export const STEERING_MAX_LINES = 150;
+
+/**
+ * Warn when a steering file (AGENTS.md, CLAUDE.md) is long. Each line loads into every session of every
+ * agent, so a long file costs tokens on each turn. Rules belong in checks, and detail in linked files.
+ */
+export function steeringCheck(tgt, report) {
+  for (const name of ["AGENTS.md", "CLAUDE.md"]) {
+    const text = read(join(tgt, name));
+    if (text === null) continue;
+    const lines = text.split(/\r?\n/).length;
+    if (lines > STEERING_MAX_LINES) report("WARN", "steering size", `${name} has ${lines} lines, more than ${STEERING_MAX_LINES}`, "move rules into checks and detail into linked files. Keep the file a list of pointers");
+    else report("PASS", "steering size", `${name} has ${lines} lines`);
+  }
+}
+
 export function doctor(target, { log = console.log } = {}) {
   const tgt = resolve(target);
   const results = [];
@@ -680,6 +697,7 @@ export function doctor(target, { log = console.log } = {}) {
   if (tracker === null) report("FAIL", "tracker", "docs/agents/tracker.md is missing", "run init, or type /setup");
   else report("PASS", "tracker", `docs/agents/tracker.md says ${tracker.match(/^Tracker: (.+)$/m)?.[1] ?? "unknown"}`);
   originCheck(tgt, report);
+  steeringCheck(tgt, report);
   if (tracker && /^Tracker: github$/m.test(tracker)) {
     const r = tool("gh", ["auth", "status"], { cwd: tgt });
     if (r.status === 0) report("PASS", "gh login", "gh is logged in");

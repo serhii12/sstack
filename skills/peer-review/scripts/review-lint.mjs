@@ -47,7 +47,7 @@ export function inputsLine(paths, rootDir = ".") {
 }
 /** The default cap of review rounds. It matches the default `maxReviewRounds` of the merge gate. */
 export const DEFAULT_MAX_ROUNDS = 2;
-export const MODES = ["parallel subagents", "same context (weaker)"];
+export const MODES = ["parallel subagents", "one subagent (low risk)", "same context (weaker)"];
 export const SEVERITIES = ["high", "medium", "low"];
 export const STATUSES = ["open", "fixed", "won't fix: <reason>"];
 

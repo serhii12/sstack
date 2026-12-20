@@ -59,6 +59,8 @@ The tests of the queue runner hold the drain loop, the lock, the in-work check a
 
 For each failed run, read the end of its log or its build report. If the cause is outside the ticket and you can fix it from the session, fix it. Examples are a flaky tool, a missing install of the dependencies, or a stale lock. Then try that ticket one more time, never more. In way B, first remove the blocked mark of the ticket (docs/factory.md says where it is). Else leave the ticket blocked, and keep the reason for the report. In way A, mark it blocked as the queue runner does. On GitHub, add the label `agent-blocked`. In a local ticket, add an `agent-blocked:` line under `## Comments`. No fence yet
 
+A ticket that stops at the cap of review rounds, or with a finding that failed twice, gets one takeover. Start a fresh agent with the ticket, the review file, the failed findings and the report of the agent before it. Tell it that it can throw away the branch and start again from the base. Its work gets a new review file and a new count of rounds. If the takeover also stops, the ticket goes to the user. Never give a ticket a second takeover. No fence yet
+
 ## 6. Handle the open pull requests
 
 A headless agent cannot use the word of the user, and a subagent stops at the hand-off. So a high-risk pull request stays open. For each open pull request from an `agent/*` branch of this run, run the merge check of step 8 of `land` with no `--merge`. Run it in the worktree of its ticket, with `node ../land/scripts/land-check.mjs`. Do not copy the rules of `land`. Follow them. No fence yet

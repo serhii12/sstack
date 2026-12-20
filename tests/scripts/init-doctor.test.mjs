@@ -8,7 +8,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, wr
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { checkScript, ciChecks, createPrompter, detectChecks, detectTracker, fillAgents, labelNames, protectionCommand, repoSlug } from "../../scripts/wizard-lib.mjs";
+import { STEERING_MAX_LINES, checkScript, ciChecks, createPrompter, detectChecks, detectTracker, fillAgents, labelNames, protectionCommand, repoSlug, steeringCheck } from "../../scripts/wizard-lib.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const INSTALL = join(ROOT, "scripts", "install.mjs");
@@ -559,5 +559,21 @@ test("doctor: PASS when the branch is protected, or a ruleset covers it", () => 
     assert.match(run(dir, ["doctor"], { bin: rules }).out, /PASS {2}branch protection: main has 1 ruleset rule/);
   } finally {
     cleanup(dir, prot, rules);
+  }
+});
+
+test("steeringCheck: a long AGENTS.md or CLAUDE.md gives a warning, a short one passes", () => {
+  const dir = mkdtempSync(join(tmpdir(), "steering-"));
+  try {
+    writeFileSync(join(dir, "AGENTS.md"), "x\n".repeat(STEERING_MAX_LINES + 5));
+    writeFileSync(join(dir, "CLAUDE.md"), "See AGENTS.md\n");
+    const seen = [];
+    steeringCheck(dir, (status, name, detail) => seen.push([status, name, detail]));
+    assert.equal(seen.length, 2);
+    assert.equal(seen[0][0], "WARN");
+    assert.match(seen[0][2], /AGENTS\.md has \d+ lines/);
+    assert.equal(seen[1][0], "PASS");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });
