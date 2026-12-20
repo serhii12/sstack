@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -132,4 +132,31 @@ test("cli: runs as a script and uses --file", () => {
     assert.equal(r.status, 0);
     assert.match(r.stdout, /1 entry\(ies\), 0 problem\(s\)/);
   } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("cli: with no --root, the root is the project root, also when the run starts in the skill folder", () => {
+  const root = project({ "tests/a.test.mjs": "x", "docs/agents/flaky.md": TABLE(GOOD) });
+  try {
+    const git = spawnSync("git", ["init", "-q", root], { encoding: "utf8" });
+    assert.equal(git.status, 0, git.stderr);
+    const skill = join(root, ".agents", "skills", "land");
+    mkdirSync(join(skill, "scripts"), { recursive: true });
+    copyFileSync(SCRIPT, join(skill, "scripts", "flaky-lint.mjs"));
+    for (const cwd of [skill, join(root, "tests"), root]) {
+      const script = cwd === skill ? "scripts/flaky-lint.mjs" : join(skill, "scripts", "flaky-lint.mjs");
+      const r = spawnSync("node", [script, "--today", "2027-02-01"], { cwd, encoding: "utf8" });
+      assert.equal(r.status, 1, `${cwd}: ${r.stdout}${r.stderr}`);
+      assert.match(r.stdout, /expired/);
+    }
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("land SKILL.md runs flaky-lint with --root . from the project root", () => {
+  const text = readFileSync(join(HERE, "..", "..", "skills", "land", "SKILL.md"), "utf8");
+  const runs = [...text.matchAll(/`node scripts\/flaky-lint\.mjs[^`]*`[^.]*/g)];
+  assert.ok(runs.length > 0);
+  for (const [run] of runs) {
+    assert.match(run, /--root \./, run);
+    assert.match(run, /project root/, run);
+  }
 });

@@ -15,8 +15,11 @@
 //
 // Usage (from project root):
 //   node scripts/flaky-lint.mjs [--root <dir>] [--file <path>] [--today <yyyy-mm-dd>]
+// With no `--root`, the root is the top folder of the git repo of the working folder, or the working
+// folder outside a git repo. So a run from the skill folder still reads the file of the project.
 // A missing file is clean. Exit 0 clean, 1 problems found, 2 usage or read error.
 
+import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -169,9 +172,16 @@ export function formatProblem(file, p) {
   return `${file}:${p.line}  ${p.rule}  ${p.message}. Fix: ${p.fix}`;
 }
 
+/** The top folder of the git repo of `cwd`, or `cwd` when git gives none. */
+export function projectRoot(cwd = ".") {
+  const r = spawnSync("git", ["-C", cwd, "rev-parse", "--show-toplevel"], { encoding: "utf8" });
+  const top = r.status === 0 ? r.stdout.trim() : "";
+  return top || cwd;
+}
+
 export function main(argv, out = console.log, err = console.error) {
   let file = DEFAULT_FILE;
-  let root = ".";
+  let root = null;
   let today = todayString();
   const need = (name, v, what) => {
     if (!v) {
@@ -206,7 +216,7 @@ export function main(argv, out = console.log, err = console.error) {
   }
   let r;
   try {
-    r = lint(file, { root, today });
+    r = lint(file, { root: root ?? projectRoot(), today });
   } catch (e) {
     err(`flaky-lint: ${e.message}. Fix: check the path and run again.\n${USAGE}`);
     return 2;
