@@ -918,6 +918,26 @@ test("strict-head: a change of whitespace inside a string after the evidence cha
   });
 });
 
+test("report: uses the patch check: a clean merge or a rebase keeps the table, a later fix refuses it", () => {
+  const report = (p) => spawnSync("node", [SCRIPT, "report", p.task], { cwd: p.repo, encoding: "utf8", env: GIT_ENV });
+  withProject((p) => {
+    featureProject(p);
+    git(p.repo, "merge", "-q", "--no-edit", "main");
+    assert.equal(report(p).status, 0, "a clean merge of main");
+    writeFileSync(join(p.repo, "fix.txt"), "a fix\n");
+    git(p.repo, "add", "-A");
+    git(p.repo, "commit", "-q", "-m", "fix");
+    const r = report(p);
+    assert.equal(r.status, 1, "a fix after the proof is an ancestor with another patch");
+    assert.match(r.stderr, /the patch changed/);
+  });
+  withProject((p) => {
+    featureProject(p);
+    git(p.repo, "rebase", "-q", "main");
+    assert.equal(report(p).status, 0, "a rebase with the same patch");
+  });
+});
+
 test("strict-head: --base names the default branch", () => {
   withProject((p) => {
     featureProject(p);

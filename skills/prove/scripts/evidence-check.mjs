@@ -816,7 +816,8 @@ export function main(argv, out = process.stdout, err = process.stderr) {
       hashCommand(o, out);
       return 0;
     }
-    const r = check({ repo: o.repo, task: o.task, ticket: o.ticket, strictHead: o.strictHead, base: o.base, requireFresh: o.requireFresh });
+    // The table of a pull request uses the patch check of --strict-head: an older commit with another patch is stale.
+    const r = check({ repo: o.repo, task: o.task, ticket: o.ticket, strictHead: o.strictHead || o.cmd === "report", base: o.base, requireFresh: o.requireFresh });
     if (o.cmd === "report") {
       // A table for a pull request must not show `pass` for evidence that the check refuses.
       if (r.problems.length > 0) {
