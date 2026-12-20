@@ -4,7 +4,7 @@
 
 All work goes through implementation and review. The implementing agent faces the most context pressure (exploring, writing, debugging). The reviewing agent receives only a diff and has room to apply judgment standards.
 
-Put mechanical rules in checks. Put judgment rules in reviewer standards (`CODING_STANDARDS.md`, or the repo's standards file). If it grows past 1,000 lines, split it with pointers.
+Put mechanical rules in checks. Put judgment rules in reviewer standards (`CODING_STANDARDS.md`, or the repo's standards file). If the standards file grows past 1,000 lines, split it with pointers.
 
 ## The enforcement list
 

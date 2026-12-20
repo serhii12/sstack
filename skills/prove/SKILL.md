@@ -18,9 +18,9 @@ description: Gathers proof that a change works and marks each acceptance check p
 - For a visual change, capture one viewport. Capture a phone width and a desktop width only when the ticket names a responsive layout. No fence yet
 - Never upload evidence to a host outside the repo. No fence yet
 - Evidence files stay in `evidence/` of the task folder, in the git common dir. Print the task folder with `node scripts/artifacts-dir.mjs <task>`. Git never tracks it. Never commit evidence to the ticket branch. No fence yet
-- Everyone who can read the repo can see the evidence. So use test data. If a check needs real client data on the screen, such as names, emails or tokens, mark it `untested`. No fence yet
+- Everyone who can read the repo can see the evidence. Use test data. If a check needs real client data on the screen, such as names, emails or tokens, mark it `untested`. No fence yet
 - Run proof once, at the frozen head, after the review loop ends. Start no new work on the ticket after proof. Held by: skills/prove/scripts/evidence-check.mjs, tests/scripts/evidence-check.test.mjs
-- After proof, a clean merge of the default branch or a rebase keeps the proof when the patch is the same (`git patch-id --verbatim` against the default branch, so a change of whitespace counts). A fix commit changes the patch. Capture again only the checks whose files changed. Held by: skills/prove/scripts/evidence-check.mjs, tests/scripts/evidence-check.test.mjs
+- After proof, if the patch stays the same, a clean merge of the default branch or a rebase keeps the proof. Compare with `git patch-id --verbatim` against the default branch, so a whitespace change counts. A fix commit changes the patch. Capture again only the checks whose files changed. Held by: skills/prove/scripts/evidence-check.mjs, tests/scripts/evidence-check.test.mjs
 - Never edit an evidence file after you index it. Held by: skills/prove/scripts/evidence-check.mjs
 - Add no dependency to the project. No fence yet
 - If the project has no browser test tool, `scripts/run-playwright.mjs` installs Playwright outside the project. Say in the report what it installed and where. Held by: skills/prove/scripts/run-playwright.mjs, tests/scripts/run-playwright.test.mjs
@@ -30,13 +30,13 @@ description: Gathers proof that a change works and marks each acceptance check p
 ## 1. Read the task
 
 1. Find the task name. It is the name of the task folder that `node scripts/artifacts-dir.mjs <task>` prints. If you have none, use the branch name after its last `/`. Examples: `user-auth-0816a` from `agent/user-auth-0816a`, and `worktree-user-auth` from `worktree-user-auth`. `build` and `land` use the same name.
-2. Read the `## Acceptance checks` list of the ticket. Is the ticket file outside the checkout that holds the change? Then save the ticket text to the ticket file in the task folder first. A tracker issue has no file. A local ticket of `build` is under `.scratch/`, so another checkout of the repo does not have it.
+2. Read the `## Acceptance checks` list of the ticket. If the ticket file is outside the checkout of the change, first save the ticket text. Save it to the ticket file in the task folder. A tracker issue has no file. A local ticket of `build` is under `.scratch/`, so another checkout of the repo does not have it.
 3. Take the evidence level from the `Evidence level:` line of the ticket. If the ticket has none, take it from the handoff note of `/start`, at `$TMPDIR/sstack/start-<short-task-name>.md`. If there is no note, pick it from the table in step 2 and say which you picked.
 4. On GitHub and GitLab, a triage brief is a comment. If it holds the checks, add it below the body in the ticket file in the task folder. `scripts/evidence-check.mjs` reads its `### Acceptance checks` list. If no ticket has Acceptance checks, take the checks from the request of the user. Write them as `## Acceptance checks` in the ticket file in the task folder. Say in the report that the checks came from the request. No fence yet
 
 ## 2. Plan one piece of evidence for each check
 
-Write one line for each check before you capture anything. Size the evidence to the change.
+Write one line for each check before you capture anything. Match the evidence to the change.
 
 | Level | The evidence for a check |
 | --- | --- |
@@ -70,12 +70,12 @@ Read [CAPTURE.md](references/CAPTURE.md) for the commands. The rules are these:
 
 - Use the test tool that the project already has: Playwright, Cypress, Puppeteer or Storybook. Look in the dependency list and the config files of the project.
 - If the project has none, look for a browser that is already installed. It can take screenshots with its own flags. It cannot record video, click or switch to dark.
-- If there is no browser, or a check needs video, clicks or dark, run the capture with `scripts/run-playwright.mjs`. It installs Playwright in a temp folder outside the project. Do not wait for a yes. If the install fails, mark the visual checks `untested` with the reason.
-- Capture one viewport. If the ticket names a responsive layout, capture a phone width (375 px) and a desktop width (1280 px). Capture light and dark when the app has both.
+- If there is no browser, or a check needs video, clicks or dark, run the capture with `scripts/run-playwright.mjs`. It installs Playwright in a temp folder outside the project. Do not ask first. If the install fails, mark the visual checks `untested` with the reason.
+- Capture one viewport. If the ticket names a responsive layout, capture a phone width (375 px) and a desktop width (1280 px). If the app has a light theme and a dark theme, capture both.
 - When the change alters something that existed, capture a `before` and an `after` of the same view.
 - When the behavior is a sequence, take one screenshot for each step. Record a video too if the tool can. The video is for people. The reviewer reads the screenshots.
 
-The script holds the widths of a visual `pass` (a written `viewport_waiver` lifts them) and the file types, not the choice of tool or the sizes you pick. Held by: skills/prove/scripts/evidence-check.mjs
+The script holds the widths of a visual `pass` (a written `viewport_waiver` removes them) and the file types, not the choice of tool or the sizes you pick. Held by: skills/prove/scripts/evidence-check.mjs
 
 ## 5. Look at what you captured
 
@@ -113,7 +113,7 @@ Held by: skills/prove/scripts/evidence-check.mjs, tests/scripts/evidence-check.t
 
 ## 7. Report
 
-`prove` records failures. It never fixes the change. For a `fail`, return the evidence to the caller. State the next step in the report. The caller fixes the cause once inside the ticket and commits the fix. It runs `prove` again on the new head. It captures again only the checks whose files changed, and keeps the other evidence. If the check still fails, report the failure. Never repeat the fix loop. No fence yet
+`prove` records failures. It never fixes the change. For a `fail`, return the evidence to the caller. State the next step in the report. The caller fixes the cause once inside the ticket and commits the fix. Then the caller runs `prove` again on the new head. `prove` captures again only the checks whose files changed and keeps the other evidence. If the check still fails, report the failure. Never repeat the fix loop. No fence yet
 
 Say what you proved and what you did not. The evidence proves the change on one commit in one environment. It does not prove a deployed system. Never write "verified in production".
 
@@ -129,7 +129,7 @@ Not proven: <check or case>: <why> (or "None")
 Evidence: <absolute path of the evidence folder> (local, not in the ticket branch)
 ```
 
-Write the absolute path, so that a runner can find the evidence. A sandbox or a container can close after the run. Then the runner must copy the task folder out before it closes. Say so in the report. Else the land skill finds no evidence. No fence yet
+Write the absolute path, so that a runner can find the evidence. A sandbox or a container can close after the run. Before it closes, the runner must copy the task folder to another location. Say so in the report. If the runner does not, the land skill finds no evidence. No fence yet
 
 The pull request shows the screenshots and the video. The land skill pushes the media that the index names to the branch `evidence/<task>` of the same repo. It links them in the pull request body. Print the table with `node scripts/evidence-check.mjs report <task>`. It prints no table while the evidence has a problem.
 No fence yet

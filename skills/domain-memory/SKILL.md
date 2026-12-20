@@ -14,9 +14,9 @@ This skill keeps two kinds of project memory current while you talk with the use
 
 If you only read `GLOSSARY.md` and use its words, you do not need this skill. When you are about to change the words or record a decision, load it.
 
-Before you write a decision record, apply the three tests in [Decision record rules](#decision-record-rules). If one test fails, do not offer a record. If the user asks for one, push back once, then write it if the user asks again.
+Before you write a decision record, apply the three tests in [Decision record rules](#decision-record-rules). If one test fails, do not offer a record. If the user asks for one, push back once. If the user asks again, write it.
 
-## Where the files live
+## Where the files are
 
 Most repos have one glossary and one decision folder:
 
@@ -49,7 +49,7 @@ When the user uses a vague or overloaded word, propose one precise term. "You sa
 
 ### Use concrete scenarios
 
-When the talk is about how concepts relate, invent specific scenarios that probe the edge cases. Ask the user to say exactly where one concept ends and the next concept begins.
+When the talk is about how concepts relate, invent specific scenarios that test the edge cases. Ask the user to say exactly where one concept ends and the next concept begins.
 
 ### Compare with the code
 
@@ -57,15 +57,15 @@ When the user says how something works, compare it with the code. If the code do
 
 ### Update GLOSSARY.md at once
 
-When a term is settled, write it to `GLOSSARY.md` right away. Do not collect terms for the end. Use the format in [GLOSSARY-FORMAT.md](references/GLOSSARY-FORMAT.md). In your next message, show the user each change in one line, so that the user can correct it.
+When a term is settled, write it to `GLOSSARY.md` immediately. Do not collect terms for the end. Use the format in [GLOSSARY-FORMAT.md](references/GLOSSARY-FORMAT.md). In your next message, show the user each change in one line, so that the user can correct the change.
 No fence yet
 
-`GLOSSARY.md` holds no code detail: no file names, function names, types, tables, settings or implementation choices. It holds only terms and definitions. If an entry needs more than two sentences, the extra text belongs somewhere else. Run `node scripts/glossary-lint.mjs` to check format, cross-references and `_Avoid_` clashes.
+`GLOSSARY.md` holds no code detail: no file names, function names, types, tables, settings or implementation choices. It holds only terms and definitions. If an entry needs more than two sentences, the extra text does not belong in the glossary. Run `node scripts/glossary-lint.mjs` to check format, cross-references and `_Avoid_` clashes.
 Held by: skills/domain-memory/scripts/glossary-lint.mjs
 
 ### Offer a decision record only when it passes the three tests
 
-When a decision comes up, apply the three tests in [Decision record rules](#decision-record-rules). If all three pass, offer a record. Most grills produce no records.
+When a decision occurs, apply the three tests in [Decision record rules](#decision-record-rules). If all three pass, offer a record. Most grills produce no records.
 
 ## Decision record rules
 
@@ -78,7 +78,7 @@ Before you write a record, check that all three of these are true:
 3. A real trade-off. There were real alternatives, and you picked one for specific reasons.
 
 If one test fails, write no record. Tell the user which test failed.
-If the user asks for a record that fails a test, push back once. Name the test that fails. Write no file in that reply. If the user asks again or confirms, write the record. Invent no trade-off to make it pass.
+If the user asks for a record that fails a test, push back once. Name the test that fails. Write no file in that reply. If the user asks again or confirms, write the record. Invent no trade-off to make the record pass.
 If all three tests pass, write the record after the user agrees. A request from the user for the record is agreement.
 No fence yet
 

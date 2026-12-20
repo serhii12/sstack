@@ -12,10 +12,10 @@ Examples for [SKILL.md](../SKILL.md). The examples are TypeScript with a Jest-st
 
 ## Good tests
 
-**Through the real interface.** Test through public interfaces, not mocks of internal parts.
+Test through the real interface. Use public interfaces, not mocks of internal parts.
 
 ```typescript
-// GOOD: tests observable behaviour
+// GOOD: tests observable behavior
 test("user can checkout with valid cart", async () => {
   const cart = createCart();
   cart.add(product);
@@ -34,7 +34,7 @@ A good test:
 
 ## Bad tests
 
-**Tied to the layout.** Coupled to the internal structure.
+A test tied to the layout depends on the internal structure.
 
 ```typescript
 // BAD: tests implementation details
@@ -70,7 +70,7 @@ test("createUser makes user retrievable", async () => {
 });
 ```
 
-**Tautological.** The expected value restates the code, so the test passes by construction.
+A tautological test has an expected value that restates the code, so it passes by construction.
 
 ```typescript
 // BAD: expected value is worked out the way the code works it out
@@ -108,7 +108,7 @@ When a case fails, print the seed and the failing input. Then you can replay the
 
 Mock only at system boundaries:
 
-- external APIs (payment, email and so on)
+- external APIs (for example, payment and email)
 - databases, sometimes. A test database is better.
 - time and randomness
 - the file system, sometimes
@@ -121,7 +121,7 @@ Do not mock:
 
 ### Design for mocks at the boundary
 
-**1. Pass dependencies in.** Pass external dependencies in. Do not create them inside.
+1. Pass external dependencies in. Do not create them inside.
 
 ```typescript
 // Easy to mock
@@ -136,7 +136,7 @@ function processPayment(order) {
 }
 ```
 
-**2. One function per external operation.** Use this in place of one generic fetcher with conditional logic.
+2. Write one function for each external operation. Do not write one generic fetcher with conditional logic.
 
 ```typescript
 // GOOD: each function can be mocked on its own

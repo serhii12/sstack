@@ -11,10 +11,10 @@ Friction is a problem in the repo or its tools that costs agents time. Examples 
 
 File an issue only when all four of these are true:
 
-1. **It lasts.** It will still be true after this session ends.
-2. **It recurs.** It hit more than once, or it will hit the next agent on the same path.
-3. **You can reproduce it.** You can write the steps that show it.
-4. **It has an owner.** You can name the person, team, package or file owner who can fix it.
+1. It lasts. It will still be true after this session ends.
+2. It recurs. It happened more than once, or it will affect the next agent on the same path.
+3. You can reproduce it. You can write the steps that show it.
+4. It has an owner. You can name the person, team, package or file owner who can fix it.
 
 If any item is false, do not file the issue. Mention it in your report to the user instead. No fence yet
 
@@ -22,26 +22,26 @@ When you decide alone, the bar holds. If the user asks you to file a problem bel
 
 Keep secrets and private data out of every issue: API keys, passwords, tokens, personal names and emails, private URLs. No fence yet
 
-If a fix is obvious, low-risk and in scope of the current change, make the fix and mention it in your report. File what is left over.
+If a fix is obvious, low-risk and in scope of the current change, make the fix. Mention it in your report. File the problems that remain.
 
 ## Where it goes
 
-Read `docs/agents/tracker.md`, which `setup` writes. It says where issues live and how to search, create, comment on and label them. Follow it.
+Read `docs/agents/tracker.md`, which `setup` writes. That file says where the issues are stored and how to search, create and label them, and how to add comments to them. Follow that file.
 
 If that file does not exist, or says there is no tracker, use a local file: `.scratch/friction/NN-title.md`. `NN` is the next free two-digit number in that folder. `title` is a few words in lowercase-with-hyphens.
 
 ## Steps
 
-1. **Search first.** Search the open issues with the `friction` label, or the files in `.scratch/friction/`, for the same problem. Also search the issue titles for the key words, because the label can be missing. If you find a match, comment with what this session adds. Examples are a new way to reproduce it, or a new cost. Then stop. Do not file a duplicate. No fence yet
-2. **Write the issue.** If the project has a friction form (an issue template), use it. Otherwise use the format below. Each issue states what happened and what you wanted. It states how to reproduce the problem and the cost. It lists what you already looked at and the relevant files.
-3. **Label it.** Add `friction` and one priority. If a human must choose, for example between two fixes, or if the fix changes a rule, add `needs-decision`. If `docs/agents/triage-labels.md` maps the label names, use those names.
-4. **Report.** Tell the user what you filed, commented on or left unfiled, with a link or path for each.
+1. Search first. Search the open issues with the `friction` label, or the files in `.scratch/friction/`, for the same problem. Also search the issue titles for the keywords, because the label can be missing. If you find a match, add a comment with what this session adds. Examples are a new way to reproduce it, or a new cost. Then stop. Do not file a duplicate. No fence yet
+2. Write the issue. If the project has a friction form (an issue template), use it. Otherwise use the format below. Each issue states what happened and what you wanted. It states how to reproduce the problem and the cost. It lists what you already looked at and the relevant files.
+3. Label it. Add `friction` and one priority. If a human must choose, for example between two fixes, or if the fix changes a rule, add `needs-decision`. If `docs/agents/triage-labels.md` maps the label names, use those names.
+4. Report. Tell the user what you filed, commented on or left unfiled, with a link or path for each.
 
 ## Troubleshooting
 
 | Problem | Fix |
 | --- | --- |
-| A label does not exist on the tracker. | File without it. Tell the user, and give the command that creates the label. If the user says yes, run it. |
+| A label does not exist on the tracker. | File without it. Tell the user. Give the command that creates the label. If the user says yes, run it. |
 | The `friction` label does not exist. | Start the title with `Friction: `, so later searches find the issue. |
 | `.scratch/` is gitignored. | Tell the user that the file stays on this machine. |
 
@@ -50,13 +50,13 @@ If that file does not exist, or says there is no tracker, use a local file: `.sc
 | Label | Meaning |
 | --- | --- |
 | `P0` | Blocks work now. No workaround. |
-| `P1` | Costs real time on most runs. A workaround exists. |
+| `P1` | Costs much time on most runs. A workaround exists. |
 | `P2` | Costs time on some runs. |
 | `P3` | Minor. If you work nearby, fix it. |
 
 ## Format
 
-This form is flexible. If the project has no friction form, use it. For a local file, put `Status:` and `Labels:` under the title. To close a local file, set `Status: closed`.
+If the project has no friction form, use this format. You can omit a section that does not apply. For a local file, put `Status:` and `Labels:` under the title. To close a local file, set `Status: closed`.
 
 ```markdown
 # <what is wrong, and where>

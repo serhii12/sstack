@@ -15,7 +15,7 @@ A test proves one behavior. Name that behavior before you write the test. Then p
 - If a test breaks when you rearrange the code and the behavior stays the same, reject the test.
 No fence yet
 
-If `GLOSSARY.md` exists, read it. Then the test names use the words of the project. If `docs/adr/` exists, read the decision records for the area that you touch, and follow them.
+If `GLOSSARY.md` exists, read it. Use its words in the test names. If `docs/adr/` exists, read the decision records for the area that you touch, and follow them.
 No fence yet
 
 ## Terms
@@ -33,23 +33,23 @@ If the caller, ticket or spec gives test boundaries, use them as agreed. If none
 If you and the user design tests together and have no agreed test boundary, propose one before you write a test. State what it catches, what it misses and how slow it is. Wait for the user to confirm. A function or module name alone does not confirm a test boundary.
 Held by: evals/test-craft/04-named-function-not-agreed.md
 
-To choose where a test boundary goes, load the agent skill `code-craft`. The interface of a module is what tests use. If no good test boundary exists yet, look at the choice. If it is two-way and inside the ticket, pick the public interface that the first Acceptance check observes, and report the choice. If it is one-way or changes the design of a module, tell the user. The user can type `/grill` to settle it. No fence yet
+To choose where a test boundary goes, load the agent skill `code-craft`. The interface of a module is what tests use. If no good test boundary exists yet, classify the choice as two-way or one-way. If it is two-way and inside the ticket, pick the public interface that the first Acceptance check observes, and report the choice. If it is one-way or changes the design of a module, tell the user. The user can type `/grill` to settle it. No fence yet
 
 ## 2. Pick the kind of test
 
 | What the test proves | Kind of test |
 | --- | --- |
-| A rule that holds for many inputs | **Property test.** Generate inputs. State the rule without calling the code under test to get the answer. If the project has a property-testing library, use it. If not, use a table of worked examples. |
-| Anything with history: sessions, retries, lifecycles | **Model test.** Generate sequences of commands. Run each command on the real system and on a small model of it. Compare the results after each step. |
+| A rule that holds for many inputs | Property test. Generate inputs. State the rule. Do not call the code under test to get the answer. If the project has a property-testing library, use it. If not, use a table of worked examples. |
+| Anything with history: sessions, retries, lifecycles | Model test. Generate sequences of commands. Run each command on the real system and on a small model of it. Compare the results after each step. |
 | UI behavior | Drive the UI as the user does (click, type, wait). Check what the screen shows (roles, text, data attributes). Do not check internal state fields. |
-| One interface between parts, such as a service over the real filesystem | **One example test** at that boundary. |
-| A bug fix | **A regression test** at the boundary where the bug happens. If the suite already covers the behavior, skip the test. |
+| One interface between parts, such as a service over the real filesystem | Write one example test at that test boundary. |
+| A bug fix | Write a regression test at the test boundary where the bug occurs. If the suite already covers the behavior, skip the test. |
 | Config, wiring or glue with no independent answer to check against | Usually no unit test, because the test restates the code. Run the real thing and keep the output as proof. |
 
 These rules apply to every kind of test:
 
 - Take expected values from outside the code. Use a literal that you worked out, a worked example, or the spec.
-- Test a race as a plain test. Let the late event arrive after the state moves on. Then make sure that nothing broke.
+- Test a race as a plain test. Let the late event arrive after the state changes. Then make sure that nothing fails.
 - Mock only at system boundaries. These are external APIs, time, randomness, and sometimes the database or filesystem. Do not mock your own modules.
 - Do not write a browser test first for a feature that does not exist yet. Browser tests are slow, so the red-green loop loses its value. Add browser tests after the behavior works.
 
@@ -59,12 +59,12 @@ No fence yet
 ## 3. Red first, one slice at a time
 
 1. Write one test for one behavior.
-2. Run the test. Watch it fail and read the failure. The test must fail on the right symptom, which is the check for the missing behavior. A typo, a missing import or a crash in setup gives the wrong red. In that case, fix the test and run it again.
+2. Run the test. Watch it fail and read the failure. The test must fail on the right symptom, which is the check for the missing behavior. A typo, a missing import or a crash in setup gives the wrong red. In that case, fix the test. Then run it again.
 3. Write only enough code to make the test pass. Add nothing for the next test.
 4. Run the test and watch it pass. Run the nearby tests too.
 5. Go to the next behavior.
 
-Work in vertical slices. A slice is one test, then its code, then the next test. Do not write all the tests first. Tests that you write in bulk check imagined behavior. They also lock in a test layout before you know the code. For a bug fix, the first failing test is the shrunk case from the diagnosis.
+Work in vertical slices. A slice is one test, then its code, then the next test. Do not write all the tests first. Tests that you write in bulk check imagined behavior. They also force a test layout before you know the code. For a bug fix, the first failing test is the shrunk case from the diagnosis.
 
 Never delete or weaken a test to make the suite pass. If a test fails, fix the code. If you think that the test is wrong, report it.
 
@@ -78,7 +78,7 @@ Prove each new check once with a planted bug:
 1. Run the check on clean code. It must pass.
 2. Break the behavior that the check protects. Flip a condition, delete a line, or add the pattern that a lint rule bans. Make the break with one edit of the file. Write no helper script and no copy of the file.
 3. Run the check. It must fail, with a message about that behavior.
-4. Restore the code with the reverse edit. Make a diff against the clean version. The diff must show that no part of the break is left. If the clean code is committed, `git diff --exit-code -- <file>` must print nothing.
+4. Restore the code with the reverse edit. Make a diff against the clean version. The diff must show that no part of the break remains. If the clean code is committed, `git diff --exit-code -- <file>` must print nothing.
 5. Run the check again. It must pass.
 
 Report all three runs. If the check does not fail in step 3, the check does not work. Fix the check before you continue. Do not rewrite an expected result to match broken code.

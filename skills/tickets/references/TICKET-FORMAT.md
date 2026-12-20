@@ -1,6 +1,6 @@
 # Ticket format
 
-The templates for [SKILL.md](../SKILL.md). The tickets are the same on every tracker. Only the way that blockers and the spec link are written changes.
+The templates for [SKILL.md](../SKILL.md). The tickets are the same on every tracker. Only the blocker and spec link formats change.
 
 ## Local file
 
@@ -21,7 +21,7 @@ Repro: <bug tickets only: a failing command, or an observation that the user con
 
 ## What to build
 
-The end-to-end behavior that this ticket makes work, from the user's side. Describe what the user can do or see when the ticket is done. Leave out layer-by-layer steps.
+The end-to-end behavior that this ticket makes work, from the user's side. Describe what the user can do or see when the ticket is done. Do not write layer-by-layer steps.
 
 ## Acceptance checks
 
@@ -66,5 +66,5 @@ The end-to-end behavior that this ticket makes work, from the user's side.
 - `Pointers:` saves the implementer a second search. Name the spec, the decision records, a prototype branch or the comment that holds the explore result. Name no source file path.
 - To lint a GitHub ticket before `/build`, run `gh issue view <n> --json body,labels | node scripts/tickets-lint.mjs --stdin`, or `node scripts/tickets-lint.mjs --issue <n>`. It checks the acceptance checks, the `Blocked by:` line (`None (can start immediately)` or `#<n>` entries), `Repro:` for a bug, `Door:` and `Blast radius:`. Held by: skills/tickets/scripts/tickets-lint.mjs
 - Add the label of the `ready-for-agent` role to the issue. The body holds no label.
-- If the ticket is a sub-issue of the spec, leave out the `Part of` line.
-- If the blockers are native links, leave out the `Blocked by` line. If there are no blockers and no native links, write `Blocked by: None (can start immediately)`.
+- If the ticket is a sub-issue of the spec, omit the `Part of` line.
+- If the blockers are native links, omit the `Blocked by` line. If there are no blockers and no native links, write `Blocked by: None (can start immediately)`.

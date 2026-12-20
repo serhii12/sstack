@@ -16,7 +16,7 @@ Contents: Folder layout. The index. Fields.
     reviews/                saved replies of the image reviewer
 ```
 
-Every file that the index names must be inside `evidence/`. A path with `..`, an absolute path or a link that leaves the folder is refused. The `evidence/` folder and `index.json` must be real parts of the project, not links to a folder outside it.
+Every file that the index names must be inside `evidence/`. The script refuses a path with `..`, an absolute path or a link that leaves the folder. The `evidence/` folder and `index.json` must be real parts of the project, not links to a folder outside it.
 
 ## The index
 
@@ -71,7 +71,7 @@ An entry:
 - `check`: the text of the acceptance check, word for word. White space does not matter. The checkbox does not count.
 - `status`: `pass`, `fail` or `untested`.
 - `reason`: required for `untested` and `fail`. One line.
-- `negative`: optional. One line that names a failing input and what refused it, for example `empty email: the form test failed with exit 1`. Leave it out when the check has no negative proof.
+- `negative`: optional. One line that names a failing input and what refused it, for example `empty email: the form test failed with exit 1`. If the check has no negative proof, leave it out.
 - `evidence`: a list of files. Required and not empty for `pass` and `fail`.
 - `review`: required for a visual `pass`. A check is visual when any file is an image or video, or when `"visual": true`.
 - `viewport_waiver`: a reason that lets a visual `pass` go without both widths, for example `terminal output`.
@@ -92,4 +92,4 @@ A `review`:
 - `images`: every image of the entry. Video is not listed.
 - `reply`: the saved reply, as `{ path, sha256 }`. It must hold a `Check:` block with a `Verdict:` line for this check. The block must name each image.
 
-Run `node scripts/evidence-check.mjs check <task>` to check all schema, path, hash, media, viewport, phase and review rules. Held by: skills/prove/scripts/evidence-check.mjs
+Run `node scripts/evidence-check.mjs check <task>` to check the schema, path, hash, media, viewport, phase and review rules. Held by: skills/prove/scripts/evidence-check.mjs

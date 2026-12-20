@@ -14,7 +14,7 @@ Run `glab repo view`. If it does not show the Repo line above, stop and ask the 
 ## Actions
 
 - Create an issue: write the body to a temporary file outside the repo. Then run `glab issue create --title "<title>" --description "$(cat <file>)"`. It prints the URL of the new issue.
-- Read an issue: `glab issue view <n> --comments`. Add `-F json` for output a script can read.
+- Read an issue: `glab issue view <n> --comments`. Add `-F json` for output that a script can read.
 - List open issues: `glab issue list -O json`. Add `--label "<label>"` to filter.
 - Comment: `glab issue note <n> --message "<text>"`. GitLab calls comments "notes".
 - Add a label: `glab issue update <n> --label "<label>"`. Remove a label with `--unlabel "<label>"`. If the label does not exist, create it first with `glab label create --name "<label>"`. `docs/agents/triage-labels.md` names the labels of the triage roles.

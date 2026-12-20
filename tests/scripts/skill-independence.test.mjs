@@ -6,6 +6,8 @@
 //   2. No file of a skill names its own scripts as `.agents/skills/<a>/scripts/`, or names `.claude/skills/`.
 //      A skill names its own files from the skill root, for example `scripts/x.mjs`.
 //   3. Each script loads from a copy of its skill folder alone, under `.agents/skills/<a>/` of an empty folder.
+//      The import runs in a child process. A script that exits on import (no main guard) fails the rule.
+//      Under bun, all test files share one process, so such a script ends the whole run with no summary (issue #35).
 // Each failure names the file and gives a fix.
 
 import { test } from "node:test";
@@ -132,7 +134,34 @@ function lonely(name) {
   return { project, dest };
 }
 
-test("rule 3: each script loads from a copy of its skill folder alone", async () => {
+const LOADED = "skill-independence: loaded";
+
+/** Import one script in a child process. Returns a problem line, or null if the import returns and the process stays alive. */
+export function loadProblem(abs, cwd, shown) {
+  const loader = join(mkdtempSync(join(tmpdir(), "skill-loader-")), "load.mjs");
+  writeFileSync(loader, `await import(${JSON.stringify(pathToFileURL(abs).href)});\nprocess.stdout.write(${JSON.stringify(LOADED)});\n`);
+  try {
+    const r = spawnSync(process.execPath, [loader], { cwd, encoding: "utf8", env: { ...process.env, SSTACK_MAX_FILE_TOKENS: "" } });
+    if (r.stdout.includes(LOADED)) return null;
+    return `${shown} does not load cleanly when imported (exit ${r.status}). Fix: keep each file that it imports inside the skill folder, and run its main code only behind an isMain() guard. Never call process.exit at import time.\nstderr: ${r.stderr.trim()}`;
+  } finally {
+    rmSync(dirname(loader), { recursive: true, force: true });
+  }
+}
+
+test("rule 3 finds a script that exits when imported", () => {
+  const dir = mkdtempSync(join(tmpdir(), "skill-exit-"));
+  try {
+    writeFileSync(join(dir, "exits.mjs"), "process.exit(0);\n");
+    writeFileSync(join(dir, "guarded.mjs"), "export const x = 1;\n");
+    assert.match(loadProblem(join(dir, "exits.mjs"), dir, "exits.mjs") ?? "", /does not load cleanly/);
+    assert.equal(loadProblem(join(dir, "guarded.mjs"), dir, "guarded.mjs"), null);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("rule 3: each script loads from a copy of its skill folder alone", () => {
   const withScripts = skillNames().filter((n) => existsSync(join(SKILLS, n, "scripts")));
   assert.ok(withScripts.length > 0, "expected at least one skill with a scripts/ folder");
   for (const name of withScripts) {
@@ -142,8 +171,9 @@ test("rule 3: each script loads from a copy of its skill folder alone", async ()
       for (const file of scripts) {
         const shown = `skills/${name}/scripts/${file}`;
         const abs = join(dest, "scripts", file);
-        // The import proves that every module that the script needs is in the copy.
-        await assert.doesNotReject(import(pathToFileURL(abs).href), `${shown} does not load from .agents/skills/${name}/ alone. Fix: keep each file that it imports inside skills/${name}/.`);
+        // The import proves that every module that the script needs is in the copy, and that the script does not exit on import.
+        const problem = loadProblem(abs, project, shown);
+        assert.equal(problem, null, problem ?? "");
         if (GENERATED.has(shown) || !/Usage:/.test(readFileSync(abs, "utf8"))) continue;
         const r = spawnSync(process.execPath, [`.agents/skills/${name}/scripts/${file}`, "--help"], { cwd: project, encoding: "utf8" });
         assert.equal(r.error, undefined, `${shown} failed to start: ${r.error?.message}`);

@@ -1,6 +1,6 @@
 # Scan brief
 
-Paste this brief into one fresh subagent. Replace each item in angle brackets. Give the subagent this brief and nothing else. Do not add your own view of the code. A scan that has not seen your view can find what your view hid.
+Paste this brief into one fresh subagent. Replace each item in angle brackets. Give the subagent this brief and nothing else. Do not add your own view of the code. A scan that does not see your view can find what your view hides.
 
 ```
 You scan code and report. You only read.
@@ -23,14 +23,14 @@ Decision records: <path of docs/adr/, or "none">. Read the records that touch th
 1. Find candidates. Read the code in the scope. Note each place where the code is hard to follow or hard to change. These signs help. Do not use them as a fixed list.
 - One idea is spread over many small modules, so a reader jumps between files to follow it.
 - A module is shallow: its interface is nearly as large as its implementation.
-- Pure functions are pulled out only for tests, while the bugs live in the callers.
+- Pure functions exist only for tests, while the bugs are in the callers.
 - A module reaches past the interface of another module.
 - Code has no test, or it is hard to test through its interface.
 - The code breaks a rule in RULES.md, or in TYPESCRIPT.md for a TypeScript file.
 
 2. Filter. For each module that you suspect is shallow, apply the deletion test. Imagine that you delete it.
-- If the complexity comes back in many callers, the module does real work. Drop it from the list.
-- If the complexity goes away, the module is a pass-through. Keep it as a candidate.
+- If the complexity reappears in many callers, the module does real work. Drop it from the list.
+- If the complexity disappears, the module is a pass-through. Keep it as a candidate.
 For a non-structural rule break from RULES.md or TYPESCRIPT.md, skip the deletion test. Merge rule breaks of one kind in one module into one candidate. Keep every candidate that passes the filter.
 
 3. Rank each candidate.
@@ -38,7 +38,7 @@ For a non-structural rule break from RULES.md or TYPESCRIPT.md, skip the deletio
 - Worth a look: the problem is real, and the gain depends on the next work.
 - Speculative: the signs are weak.
 
-4. Reply in this shape, and add nothing else.
+4. Reply in this format. Add nothing else.
 
 Candidates: <a number, 0 or more>
 For each candidate:
@@ -55,7 +55,7 @@ If you found no candidate, say why in one or two sentences. "No change recommend
 
 ## When subagents are not available
 
-If your tool has no subagents, or the start of the subagent fails, use this section. In every other case, start the subagent, also in a new session.
+If your tool has no subagents, or the start of the subagent fails, use this section. In every other case, start the subagent. This includes a new session.
 
 A scan needs a fresh context. With no subagent, only a new session gives one.
 

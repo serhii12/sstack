@@ -14,12 +14,12 @@ Contents:
 ## 1. Types
 
 - If you do not know the type of a value, use `unknown`. Do not use `any`. Narrow `unknown` with a check before you use it.
-- Do not use an `as` cast that skips a check. Two casts are fine: `as const`, and the one constructor function of a branded type.
+- Do not use an `as` cast that skips a check. Two casts are allowed: `as const`, and the one constructor function of a branded type.
 - To narrow an array, use a type predicate in `.filter()`.
-- Model the states of a thing as a union with a tag field. Each `switch` over the union gets a `never` check in its `default` branch.
-- If the compiler proves each `switch` over a union complete, a repeated `switch` is fine.
+- Model the states of a value as a union with a tag field. Each `switch` over the union gets a `never` check in its `default` branch.
+- If the compiler proves each `switch` over a union complete, a repeated `switch` is allowed.
 - If a caller can swap two IDs of the same base type, give each ID a branded type.
-- Turn on `noUncheckedIndexedAccess`. Then an index access can be `undefined`, and the code must check it.
+- Enable `noUncheckedIndexedAccess`. Then an index access can be `undefined`, and the code must check it.
 - Let the compiler infer local types. Write the return type of each exported function.
 - To check a value against a type and keep its literal types, use `satisfies`.
 - If a plain type can say it, do not use a mapped, conditional or template literal type, or `infer`.
@@ -90,7 +90,7 @@ No fence yet
 ## 5. Modules
 
 - A module declares its entry files. Code outside the module imports only those files.
-- A barrel file that names each export is fine. Do not use `export *` for a whole folder.
+- A barrel file that names each export is allowed. Do not use `export *` for a whole folder.
 - Tests import a module through its entry files.
 - No import cycles.
 
@@ -98,7 +98,7 @@ No fence yet
 
 ## 6. Tools that hold these rules
 
-The project check command can hold the rules below. This stack installs none of these tools. Each name was checked against the public docs of the tool on 25 Nov 2026. One row also names `@eslint-community/eslint-plugin-eslint-comments`, which is an ESLint plugin.
+The project check command can hold the rules below. This stack installs none of these tools. We checked each name against the public docs of the tool on 25 Nov 2026. One row also names `@eslint-community/eslint-plugin-eslint-comments`, which is an ESLint plugin.
 
 | Rule | Tool | Rule or option name |
 | --- | --- | --- |

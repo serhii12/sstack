@@ -2,7 +2,9 @@
 
 The template for [SKILL.md](../SKILL.md). The `##` sections and their order are those of the spec template in Matt Pocock's `to-spec`. The `###` sections hold the essentials and the notes that our flow needs.
 
-Fill every section from the agreed plan. Write each section once. If the user said so, write "None" in a section. If the plan is silent on a section that is not essential, write "None" there too. If the plan is silent on an essential section, write "Not agreed. See Open questions." there. Add an open question for it. Write nothing else in that section. In "Testing Decisions", the "Prior art" line can stay. Invent no content. An open question is a missing essential, an item that the plan lists as still open, or a gap that the agent found. Mark a gap that the agent found with `(found by the agent)`.
+Fill every section from the agreed plan. Write each section once. If the user said so, write "None" in a section. If the plan is silent on a section that is not essential, write "None" there too. If the plan is silent on an essential section, write "Not agreed. See Open questions." there. Add an open question for it. Write nothing else in that section.
+
+In "Testing Decisions", keep the "Prior art" line. Invent no content. An open question is a missing essential, an item that the plan lists as still open, or a gap that the agent found. Mark a gap that the agent found with `(found by the agent)`.
 
 ```markdown
 # Spec: <feature>
@@ -37,13 +39,13 @@ The people or systems that will use this. Use the words of the glossary.
 
 ## Implementation Decisions
 
-The implementation decisions the user agreed. These are modules to build or change, their interfaces, schema changes, API contracts, and technical choices. Write no source file paths and no code.
+The implementation decisions that the user agreed. These are modules to build or change, their interfaces, schema changes, API contracts, and technical choices. Write no source file paths and no code.
 
 - <decision>
 
 ## Testing Decisions
 
-The test boundaries that the user accepted in step 5 of SKILL.md. A test boundary is a public interface where a test can watch the behavior without reaching inside. Prefer a boundary that already exists. Prefer the highest boundary that works. Use as few boundaries as possible. One is ideal. A good test checks what a user can observe. A good test never checks how the code works inside.
+The test boundaries that the user accepted in step 10 of SKILL.md. A test boundary is a public interface where a test can watch the behavior without reaching inside. Prefer a boundary that already exists. Prefer the highest boundary that works. Use as few boundaries as possible. One is ideal. A good test checks what a user can observe. A good test never checks how the code works inside.
 
 - <boundary>: <what a test there checks>. <existing | new>
 
@@ -73,7 +75,7 @@ Prior art: <existing tests in the code that look like these, or "None found">
 
 - Every line comes from the plan. Each statement traces to something the user said or confirmed, or to a file you read. A statement that the user never made is a defect. Matt Pocock's docs put it this way: "You remember making every decision in it. It invented nothing to fill a section."
 - Write short user stories. A story says who wants what and why. Write one story for each kind of user and each main goal in the plan. If the user gave no reason, leave out "so that". Do not pad the list. Matt's `to-spec` asked for an "extremely extensive" list, and users report that it adds stories nobody asked for. For a refactor or a change to an interface, skip the stories. Write "None" and use the decisions instead.
-- Write each behavior as a numbered "When ..." line. Write one line for each behavior the user will see, including the edge cases that were discussed. A story says who and why. A behavior line says exactly what happens. Do not repeat one in the other.
-- Write no source file paths and no code. They go stale fast. One exception: a prototype can produce a snippet that states a decision more exactly than prose. Examples are a state machine, a reducer, a schema or a type shape. Put the snippet inside its decision and say that it came from a prototype. Keep only the parts that carry the decision.
+- Write each behavior as a numbered "When ..." line. Write one line for each behavior the user will see, including the edge cases that were discussed. A story says who and why. A behavior line says exactly what happens. Do not put the same fact in both.
+- Write no source file paths and no code. They become wrong when the code changes. One exception: a prototype can produce a snippet that states a decision more exactly than prose. Examples are a state machine, a reducer, a schema or a type shape. Put the snippet inside its decision and say that it came from a prototype. Keep only the parts that carry the decision.
 - Link what you used. List each glossary term and each decision record that the spec relies on. In a local spec at `.scratch/<feature>/spec.md`, use relative links such as `../../GLOSSARY.md` and `../../docs/adr/0003-title.md`. In a GitHub or GitLab issue, write the repo path in a code span. Relative links do not resolve in an issue body.
 - Use the words of the project. Use the terms in `GLOSSARY.md`. Use no product-management boilerplate.

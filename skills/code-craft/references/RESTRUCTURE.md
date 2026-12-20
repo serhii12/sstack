@@ -6,10 +6,10 @@ If a task moves code between modules, merges shallow modules into one deeper mod
 
 Before you merge modules, sort their dependencies into four categories. The category tells you how tests reach the new module through its interface.
 
-1. In-process. Pure computation, state in memory, no I/O. Merge the modules and test through the new interface. Add no adapter.
+1. In-process. The dependency is pure computation or state in memory, with no I/O. Merge the modules and test through the new interface. Add no adapter.
 2. Local stand-in. The dependency has a local stand-in for tests, such as an in-memory database or an in-memory file system. Run the tests with the stand-in. The module boundary stays inside the module, and the interface gets no port.
-3. Remote and owned. Your own service across a network. Define a port at the module boundary. The deep module owns the logic. Production uses a network adapter. Tests use an in-memory adapter.
-4. External and not owned. A third-party service. The deep module takes it as an injected port. Tests use a fake adapter.
+3. Remote and owned. The dependency is your own service across a network. Define a port at the module boundary. The deep module owns the logic. Production uses a network adapter. Tests use an in-memory adapter.
+4. External and not owned. The dependency is a third-party service. The deep module takes it as an injected port. Tests use a fake adapter.
 
 No fence yet
 
@@ -23,7 +23,7 @@ No fence yet
 
 ## Replace, do not layer
 
-When tests exist at the interface of the new module, the old tests of the shallow modules are waste. The goal is one set of tests, at the new interface. Do not add new tests on top of the old set and stop there.
+When tests exist at the interface of the new module, the old tests of the shallow modules are redundant. The goal is one set of tests, at the new interface. Do not add new tests on top of the old set and stop there.
 
 Do the work in this order:
 
@@ -33,14 +33,14 @@ Do the work in this order:
 4. Check that each behavior of an old test has a new test.
 5. If the ticket says so, delete the old tests of the shallow modules. Do it in a separate commit, after the new tests pass. If the ticket does not say so, keep the old tests and name them in your report.
 
-Never delete, skip or weaken a test only to make the suite pass. A test that fails in the middle of a restructure can show a behavior that the move lost. Find the cause before you change the test.
+Never delete, skip or weaken a test only to make the suite pass. A test that fails during a restructure can show a behavior that the move lost. Find the cause before you change the test.
 
 Tests assert what a caller can see through the interface. If a test must change when only the implementation changes, the test reaches past the interface.
 No fence yet
 
 ## A check for a restructure ticket
 
-A restructure changes no behavior, so a plain behavior test passes before and after the work. Each ticket still needs a check that fails before the work and passes after it. Three kinds work:
+A restructure changes no behavior, so a plain behavior test passes before and after the work. Each ticket still needs a check that fails before the work and passes after it. Use one of these three kinds:
 
 - A test at the new interface. It fails because the interface does not exist yet.
 - A dependency rule that fails today, such as "no import of `orders/price` from outside `orders/`".

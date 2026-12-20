@@ -4,7 +4,7 @@ Read this file in step 5 of `land`, before you write the title and the body.
 
 ## Title
 
-- Look at the titles of recent merged pull requests and the git log. Use the same style.
+- Read the titles of recent merged pull requests and the git log. Use the same style.
 - A title often becomes the commit message. Say what the change does for a user, in plain words.
 - Keep it short. If the repo puts no ticket number in its titles, put none in the title.
 

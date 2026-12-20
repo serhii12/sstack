@@ -1,13 +1,13 @@
 ---
 name: start
-description: Sorts a task by type, records its evidence level in a handoff note, and goes on to the next skill.
+description: Sorts a task by type, records its evidence level in a handoff note, and continues to the next skill.
 argument-hint: "[what you want done]"
 disable-model-invocation: true
 ---
 
 # Start
 
-`start` is a typed skill. It runs only when the user types `/start`. An agent skill is a skill that the agent can also load on its own. `start` sorts one task and writes a short handoff note. If the next step is an agent skill, it loads that skill and goes on in the same reply. If the next step is a typed skill, it names the command to type.
+`start` is a typed skill. It runs only when the user types `/start`. An agent skill is a skill that the agent can also load on its own. `start` sorts one task and writes a short handoff note. If the next step is an agent skill, it loads that skill and continues in the same reply. If the next step is a typed skill, it names the command to type.
 
 ## Important
 
@@ -19,7 +19,7 @@ disable-model-invocation: true
 
 Name only these commands. Their purposes are short labels. Before you describe what a skill does, read its `SKILL.md`. No fence yet
 
-The agent's own skill list does not show a typed skill. To see if a listed skill is installed, look for its folder beside the folder of this skill. Do not use the skill list of the agent tool for this check. No fence yet
+The agent's own skill list does not show a typed skill. To see if a listed skill is installed, find its folder beside the folder of this skill. Do not use the skill list of the agent tool for this check. No fence yet
 
 This block must list exactly the folders in `skills/`, each with the right type. Held by: scripts/skill-lint.mjs
 
@@ -53,32 +53,32 @@ land | agent | Push a finished ticket branch, open its pull request, wait for ch
 2. If the project has an `AGENTS.md`, read it. Its rules apply to every type below.
 3. Sort the task into one type from the table. If two types fit, pick the type that needs more proof (bug, then code change, then docs-only, then read-only). If another person filed the bug or the request on the tracker, sort it as a report from someone else. If you cannot tell which type fits, ask the user one question. If the user wants a pull request for a change that is not made yet, sort by the change itself.
 4. Take the evidence level from the same row.
-5. Write the handoff note (format below). Fill every field. Write `none` in a field that has no value.
+5. Write the handoff note (format below). Complete every field. Write `none` in a field that has no value.
 6. Reply to the user with five items. These are the type, the evidence level, one line on why, the note path, and the next step. Write the skill or the command in a code span. Then list the steps that follow as "not built yet" where they are not built.
-7. If the next step is an agent skill (`grill`, `diagnose`, `prototype`, `peer-review`, `land`), load it and go on in the same reply. Do not ask the user to type it. Else name the command that the user types next.
+7. If the next step is an agent skill (`grill`, `diagnose`, `prototype`, `peer-review`, `land`), load it and continue in the same reply. Do not ask the user to type it. Otherwise, name the command that the user types next.
 8. Name the between-phases option that fits now. Going from `start` to the next step is usually Continue. If the option is not clear, use the tree in [PHASE-BOUNDARIES.md](references/PHASE-BOUNDARIES.md).
 
 ## Task types
 
 | Type | How to tell | Evidence level | Next step today | Not built yet |
 | --- | --- | --- | --- | --- |
-| Read-only question | Explain, review, or investigate. Nothing changes in the repo. | `cite` | None. Ask the question in this session. For a survey of the shape of the code, the user can type `/improve-codebase`. | |
-| Docs-only change | Edits only to docs, comments or text files. | `content` | If the change is unclear, load `grill`. Otherwise the user edits by hand on a new branch. Then the agent loads `peer-review` and `land`. | |
-| Code change | Changes behavior, config or dependencies. | `behavior` | Load `grill`. After the confirm, `grill` goes on to the spec and the ticket breakdown. One "approve" publishes the tickets and builds them all. | |
+| Read-only question | The user asks to explain, review or investigate. Nothing changes in the repo. | `cite` | None. Ask the question in this session. For a survey of the shape of the code, the user can type `/improve-codebase`. | |
+| Docs-only change | The change edits only docs, comments or text files. | `content` | If the change is unclear, load `grill`. Otherwise the user edits by hand on a new branch. Then the agent loads `peer-review` and `land`. | |
+| Code change | The change alters behavior, configuration or dependencies. | `behavior` | Load `grill`. After the confirm, `grill` continues with the spec and the ticket breakdown. One "approve" publishes the tickets and builds them all. | |
 | Bug | Something works wrong today. | `red-then-green` | If the right behavior is unclear, load `grill`. Otherwise load `diagnose`. | |
 | Report from someone else | A bug report or a request that another person filed on the tracker. | `cite` | The user types `/triage`. After it, the user types `/build <issue>` for a `ready-for-agent` issue. For a design question, the agent loads `grill`. | |
-| Design question | A question about logic or a screen that talk cannot settle. Nothing ships. | `behavior` | Load `prototype`. After it, `grill` with the verdict. | |
+| Design question | A question about logic or a screen that discussion cannot settle. Nothing ships. | `behavior` | Load `prototype`. After it, `grill` with the verdict. | |
 | Ship request | The change is made. The user wants it delivered, as a pull request or a finished change in the repo. | `checks` | If the branch has no review file, load `peer-review`. Then load `land`. It opens the pull request and merges only through its merge gate. | `pr-body` |
 
 What each type needs:
 
 - Read-only: use no branch, commit or PR. If edits follow, the user types `/start` again for them.
-- Docs-only: use its own branch, like any change. Run content and link checks. Do not make up runtime proof. The diff must touch only doc files. No fence yet
+- Docs-only: use its own branch, like any change. Run content and link checks. Do not invent runtime proof. The diff must touch only doc files. No fence yet
 - Code change: use its own branch. Run the repo's checks. Show proof that the changed behavior works.
 - Bug: do everything that a code change needs. Before you fix anything, get a command that fails on this bug.
 - Report from someone else: use no branch. A triage change is a tracker write. The maintainer approves each change.
 - Design question: use a `prototype/<name>` branch and the folder `prototypes/<name>/`. Never merge the branch into `main`. The verdict goes to `grill`.
-- Ship request: sort a task as this type only when the user asks for one. A plan, a review or a throwaway experiment is not a ship request.
+- Ship request: if the user does not ask for delivery, do not use this type. A plan, a review or a throwaway experiment is not a ship request.
 
 If the user wants to weigh trade-offs, load `decide`.
 
@@ -87,7 +87,7 @@ If the user wants to weigh trade-offs, load `decide`.
 | Level | What counts as proof |
 | --- | --- |
 | `cite` | Each claim points to a file and line, an issue, or a commit. |
-| `content` | Links resolve. You ran the commands and examples in the docs, or marked them untested. |
+| `content` | Links resolve. You ran the commands and examples in the docs, or you marked them untested. |
 | `behavior` | A test or command shows the new behavior. Keep the output. |
 | `red-then-green` | The same command failed before the fix and passes after it. |
 | `checks` | The repo's checks and CI results on the head commit, as you saw them. |
@@ -96,9 +96,9 @@ At every level, `untested` is a valid result. Report it. Never report a pass tha
 
 ## Handoff note
 
-Save the note as a file in the OS temp folder, outside the repo, at `$TMPDIR/sstack/start-<short-task-name>.md`. Do not write it with a shell command. To find the folder, run `echo $TMPDIR` as a command of its own. If the output is empty, use `/tmp`. A note there travels to a new checkout or session. Nobody commits it by mistake.
+Save the note as a file in the OS temp folder, outside the repo, at `$TMPDIR/sstack/start-<short-task-name>.md`. Do not write it with a shell command. To find the folder, run `echo $TMPDIR` as a command of its own. If the output is empty, use `/tmp`. A note there stays out of the repo, so no one commits it by mistake.
 
-Use this template. It is strict: keep every field name.
+Use this template. Keep every field name.
 
 ```markdown
 # Handoff: <one-line task>

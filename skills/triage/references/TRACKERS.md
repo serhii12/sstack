@@ -1,6 +1,6 @@
 # Triage on each tracker
 
-How [SKILL.md](../SKILL.md) reads, labels, comments on, closes and checks an issue on each tracker. Read this file before the first change on a tracker. `docs/agents/tracker.md` names the tracker of the repo. The commands there win if they differ from this file.
+This file shows how [SKILL.md](../SKILL.md) reads, labels, comments on, closes and checks an issue on each tracker. Read this file before the first change on a tracker. `docs/agents/tracker.md` names the tracker of the repo. The commands there win if they differ from this file.
 
 Contents:
 
@@ -15,7 +15,7 @@ The roles are in SKILL.md: `bug`, `enhancement`, `needs-triage`, `needs-info`, `
 
 ## GitHub
 
-- List: `gh issue list --state open --json number,title,labels,createdAt --limit 100`. A list has no comments, so read each issue before you sum it up.
+- List: `gh issue list --state open --json number,title,labels,createdAt --limit 100`. A list has no comments, so read each issue before you summarize it.
 - Read: `gh issue view <n> --json number,title,body,labels,state,author,createdAt,comments`.
 - Change the state: `gh issue edit <n> --add-label <new> --remove-label <old>`. Add the category and the priority the same way.
 - Comment: write the comment to a file in the OS temp folder. Then run `gh issue comment <n> --body-file <file>`.
@@ -31,16 +31,16 @@ The roles are in SKILL.md: `bug`, `enhancement`, `needs-triage`, `needs-info`, `
 
 ## GitLab
 
-These `glab` commands were not run. The `setup` skill checks the flags of `glab` at setup time.
+We did not run these `glab` commands. The `setup` skill checks the flags of `glab` at setup time.
 
 - List: `glab issue list -O json`.
 - Read: `glab issue view <n> --comments`.
 - Change the state: `glab issue update <n> --label <new> --unlabel <old>`.
 - Comment: write the comment to a file in the OS temp folder. Then run `glab issue note <n> --message "$(cat <file>)"`.
 - Close a `wontfix` issue: post the Triage Decision first. Then run `glab issue close <n>`.
-- Check: `glab issue view <n> --comments -F json | node scripts/triage-check.mjs --json -`. The script reads `labels`, `state` and `notes`, but this output shape was not compared with a real `glab`. If the check exits 3, say that it did not run.
+- Check: `glab issue view <n> --comments -F json | node scripts/triage-check.mjs --json -`. The script reads `labels`, `state` and `notes`, but we did not compare this output shape with a real `glab`. If the check exits 3, say that it did not run.
 - Create a missing label: `glab label create --name "<name>"`.
-- Merge requests, only when `docs/agents/tracker.md` says `MRs as a request surface: yes`: use `glab mr view <n> --comments`, `glab mr diff <n>`, `glab mr update`, `glab mr note` and `glab mr close`. Never run `glab mr merge`. These commands were not run.
+- Merge requests, only when `docs/agents/tracker.md` says `MRs as a request surface: yes`: use `glab mr view <n> --comments`, `glab mr diff <n>`, `glab mr update`, `glab mr note` and `glab mr close`. Never run `glab mr merge`. We did not run these commands.
 
 ## Local files
 

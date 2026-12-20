@@ -17,9 +17,9 @@ Take the first row that applies.
 | Nothing above, but a browser binary is installed, and screenshots in light are enough | Section 6 (screenshots only) |
 | Nothing above, or a check needs video, clicks or dark | Section 2, run with `run-playwright.mjs` |
 
-Find the browser with `which chromium chromium-browser google-chrome google-chrome-stable`. On macOS, run `"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --version`. A browser folder in `~/.cache/ms-playwright` or `~/Library/Caches/ms-playwright` can be incomplete. Run it once to find out.
+Find the browser with `which chromium chromium-browser google-chrome google-chrome-stable`. On macOS, run `"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --version`. A browser folder in `~/.cache/ms-playwright` or `~/Library/Caches/ms-playwright` can be incomplete. Run it once to test it.
 
-To use Playwright when the project has none, do not ask. Write the capture script of section 2. Then run it from the project root:
+If the project has no Playwright, do not ask. Write the capture script of section 2. Then run it from the project root:
 
 ```bash
 node scripts/run-playwright.mjs "$(node scripts/artifacts-dir.mjs <task>)/evidence/capture.mjs"
@@ -60,7 +60,7 @@ try {
 }
 ```
 
-- Replace `TASK` and the URL. Keep the wait. A screenshot of a half-loaded page proves nothing.
+- Replace `<task folder>` and the URL. Keep the wait. A screenshot of a half-loaded page proves nothing.
 - Rename the video file after `context.close()`. Playwright gives it a random name. Name it `video/<flow>.webm`.
 - For a sequence, call `page.screenshot` after each step. Name the files `01-open.png`, `02-fill.png`, `03-submit.png`.
 - To capture one element, use `locator.screenshot`. Add `"element"` to its index entry.
@@ -89,7 +89,7 @@ try {
 
 ## 6. A browser that is already installed
 
-This path gives screenshots only. It needs no new dependency. It has no video, no clicks, no waiting for scripts and no color scheme switch. Tested with Chrome 158 on macOS. The dark flag `--blink-settings=preferredColorScheme=1` did not change the page, so do not use it. For a dark check, use Playwright, as section 1 says.
+This path gives screenshots only. It needs no new dependency. It has no video, no clicks, no waiting for scripts and no color scheme switch. We tested this path with Chrome 158 on macOS. The dark flag `--blink-settings=preferredColorScheme=1` did not change the page, so do not use it. For a dark check, use Playwright, as section 1 says.
 
 ```bash
 "<browser>" --headless=new --disable-gpu --hide-scrollbars --window-size=375,812 \
@@ -103,11 +103,11 @@ This path gives screenshots only. It needs no new dependency. It has no video, n
 
 ## 7. What a headless server needs
 
-- Node 20 or later and a browser. Playwright downloads Chromium with `npx playwright install chromium`.
-- On Linux, the system libraries of Chromium. `npx playwright install --with-deps chromium` installs them, and needs root.
-- Fonts. Without a font package, text shows as empty boxes. Install `fonts-liberation` and `fonts-noto-color-emoji` or the equivalent.
-- No display server, no Xvfb and no ffmpeg.
-- `ffmpeg` is needed only to cut key frames out of a video after the fact. Prefer step screenshots.
+- Install Node 20 or later. Playwright downloads Chromium with `npx playwright install chromium`.
+- On Linux, install the system libraries of Chromium. `npx playwright install --with-deps chromium` installs them and needs root.
+- Install fonts. Without a font package, text shows as empty boxes. Install `fonts-liberation` and `fonts-noto-color-emoji` or the equivalent.
+- The server needs no display server, no Xvfb and no ffmpeg.
+- Use `ffmpeg` only to cut key frames out of a video later. Prefer step screenshots.
 
 ## 8. Names and hygiene
 
@@ -122,4 +122,4 @@ This path gives screenshots only. It needs no new dependency. It has no video, n
 - CLI output: save the command, exit code and text to `output/<name>.txt`. That file is the evidence.
 - An image that the change makes: copy the image into `screenshots/` and have it reviewed.
 - A document such as a PDF: render pages to PNG with a tool that is installed, for example `pdftoppm -png -r 80 doc.pdf page`. Review the PNG files.
-- A video: extract key frames with `ffmpeg -ss <seconds> -i flow.webm -frames:v 1 frame-01.png` if ffmpeg exists. Name the frames in the index.
+- A video: if ffmpeg exists, extract key frames with `ffmpeg -ss <seconds> -i flow.webm -frames:v 1 frame-01.png`. Name the frames in the index.
