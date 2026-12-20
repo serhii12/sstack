@@ -4,6 +4,8 @@ Read this file from the section "One ticket or all tickets" of [SKILL.md](../SKI
 
 Run each `scripts/<file>` path of this skill with the project root as the working folder.
 
+Contents: Rules. 1. Check the start state. 2. Keep the merge word. 3. Show the plan. 4. Start the agents. 5. Handle a failed ticket. 6. Handle the open pull requests. 7. Caps. 8. Report. Build report: all tickets. Stop a run.
+
 ## Rules
 
 - Only a person marks a ticket ready. The approve of the breakdown in `spec` or `tickets` does it. This mode never adds the ready label and never writes `Status: open`. Held by: skills/build/scripts/build-queue.mjs (it starts only ready tickets)
