@@ -22,6 +22,8 @@
 //   inputs      each path on the header `Inputs: <path>@<sha256 prefix>, ...` line still has that hash,
 //               so the ticket, the spec and the standards did not change between rounds. A follow-up
 //               has no `Inputs:` line of its own. `inputs <path>...` prints the line to copy
+//   follow-up-checked  each `## Follow-up` block has a `Checked:` line with a verdict (`fixed` or `open`)
+//               for each high and medium finding of round 1, also one that the builder set to fixed
 //   follow-up-new  a finding in a `## Follow-up` block has `Caused by: <sha>`: the fix commit that made
 //               the break. A follow-up checks only the open findings, and finds nothing else new
 //
@@ -228,6 +230,7 @@ export function checkReview(text, rootDir = ".", { maxRounds = DEFAULT_MAX_ROUND
 
   // Validate findings inside each Standards, Spec, and Follow-up section.
   const seenIds = new Map();
+  const round1Blocking = [];
   let totalFindings = 0;
   for (let i = 0; i < h2s.length; i++) {
     const h = h2s[i];
@@ -268,6 +271,10 @@ export function checkReview(text, rootDir = ".", { maxRounds = DEFAULT_MAX_ROUND
         if (!caused || !/^Caused by:\s*`?[0-9a-f]{7,40}`?(\s|$)/i.test(caused.t.trim())) {
           add(fHead.n, "follow-up-new", `follow-up finding \`${id}\` has no \`Caused by: <sha>\` line`, "a follow-up checks only the open findings. Keep a new finding only when a fix commit made the break, and name that commit in `Caused by: <sha>`. Else remove it, and name it in the report.");
         }
+      }
+      if (!isFollowUp) {
+        const sevLine = sectionLines.find((x) => x.n > fHead.n && x.n < fEnd && /^Severity:/i.test(x.t.trim()));
+        if (sevLine && /^Severity:\s*(high|medium)\s*$/i.test(sevLine.t.trim())) round1Blocking.push(id);
       }
       if (seenIds.has(id)) {
         add(fHead.n, "finding-id", `duplicate finding id \`${id}\` (first on line ${seenIds.get(id)})`, "give every finding a unique number.");
@@ -313,6 +320,21 @@ export function checkReview(text, rootDir = ".", { maxRounds = DEFAULT_MAX_ROUND
         }
       }
     }
+  }
+
+  // A follow-up confirms or reopens each high and medium finding of round 1, also one that the
+  // builder set to fixed. The status of the builder alone does not close it.
+  for (const h of followUps) {
+    const nextH2 = h2s.find((x) => x.n > h.n)?.n ?? Infinity;
+    const checked = prose.find((l) => l.n > h.n && l.n < nextH2 && /^Checked:/.test(l.t));
+    const verdicts = new Map();
+    for (const item of (checked?.t.replace(/^Checked:\s*/, "") ?? "").split(/,\s*/)) {
+      const m = /^([SP]\d+)\s+(fixed|open)$/.exec(item.trim());
+      if (m) verdicts.set(m[1], m[2]);
+      else if (item.trim()) add(checked.n, "follow-up-checked", `\`${item.trim().slice(0, 40)}\` is not \`<id> fixed\` or \`<id> open\``, "write `Checked: S1 fixed, P2 open`.");
+    }
+    const missing = round1Blocking.filter((id) => !verdicts.has(id));
+    if (missing.length) add(checked?.n ?? h.n, "follow-up-checked", `the follow-up gives no verdict for ${missing.join(", ")}`, "check each high and medium finding of round 1 in the fix commits, also one that is set to fixed. Write `Checked: <id> fixed` or `Checked: <id> open` for each one.");
   }
 
   problems.sort((a, b) => a.line - b.line || a.rule.localeCompare(b.rule));

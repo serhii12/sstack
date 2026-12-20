@@ -882,3 +882,10 @@ test("decide: a parsed review with no valid Mode line blocks", () => {
   const ok = decide(stateWith({}), { review: { state: "fresh", ranges: 1, mode: "parallel subagents", blocking: [], openLow: [] } });
   assert.ok(!ok.failures.some((f) => /Mode line/.test(f.message)));
 });
+
+test("parseReview: a finding that the follow-up calls open stays open, also when its status says fixed", () => {
+  const text = "Range: main (merge base 1111111) to 2222222\nMode: parallel subagents\n## Standards\n### S1: x\nStatus: fixed\nSeverity: high\n### S2: y\nStatus: fixed\nSeverity: medium\n## Follow-up\nRange: 2222222 (merge base 2222222) to 3333333\nChecked: S1 open, S2 fixed\nNo findings.\n";
+  const r = parseReview(text);
+  assert.equal(r.findings.find((f) => f.id.startsWith("S1")).open, true);
+  assert.equal(r.findings.find((f) => f.id.startsWith("S2")).open, false);
+});

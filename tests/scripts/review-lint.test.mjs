@@ -43,6 +43,7 @@ const GOOD_REVIEW = [
   "",
   "## Follow-up",
   "Range: 2222222 (merge base 2222222) to 3333333",
+  "Checked: S1 fixed",
   "",
   "No findings.",
   "",
@@ -117,7 +118,7 @@ test("checkReview: Allowed lines in the header do not raise a problem", () => {
   });
 });
 
-const followUp = (from, to, body = "No findings.") => ["## Follow-up", `Range: ${from} (merge base ${from}) to ${to}`, "", body, ""].join("\n");
+const followUp = (from, to, body = "No findings.") => ["## Follow-up", `Range: ${from} (merge base ${from}) to ${to}`, "Checked: S1 fixed", "", body, ""].join("\n");
 
 test("checkReview: rounds: two rounds pass, a third round fails", () => {
   withTemp((root) => {
@@ -176,5 +177,16 @@ test("checkReview: Range and Mode lines need the exact form, one Mode line and o
     assert.ok(rules(GOOD_REVIEW.replace("Spec: spec.md", "Spec: spec.md\nMode: one subagent (low risk)")).includes("mode"), "two Mode lines");
     assert.ok(rules(GOOD_REVIEW.replace("## Spec\n", "## Spec\nRange: 2222222 (merge base 2222222) to 3333333\n")).includes("range"), "a Range line outside a round");
     assert.deepEqual(checkReview(GOOD_REVIEW, root).problems, []);
+  });
+});
+
+test("checkReview: follow-up-checked: a follow-up gives a verdict for each high and medium finding of round 1", () => {
+  withTemp((root) => {
+    const rules = (text) => checkReview(text, root).problems.map((p) => p.rule);
+    assert.deepEqual(rules(GOOD_REVIEW.replace("Checked: S1 fixed\n", "")), ["follow-up-checked"], "S1 is set to fixed, but the reviewer never confirmed it");
+    assert.deepEqual(rules(GOOD_REVIEW.replace("Checked: S1 fixed", "Checked: S1 maybe")), ["follow-up-checked", "follow-up-checked"]);
+    assert.deepEqual(rules(GOOD_REVIEW.replace("Checked: S1 fixed", "Checked: S1 open")), []);
+    // A low finding of round 1 needs no verdict.
+    assert.deepEqual(rules(GOOD_REVIEW.replace("Severity: medium", "Severity: low").replace("Checked: S1 fixed\n", "")), []);
   });
 });

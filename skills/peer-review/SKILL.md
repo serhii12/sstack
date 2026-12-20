@@ -102,7 +102,7 @@ Held by: skills/land/scripts/land-check.mjs
 Run `node scripts/review-lint.mjs "$(node scripts/artifacts-dir.mjs <task>)/review.md"` to check headings, ranges, statuses, severities and cited file paths.
 Held by: skills/peer-review/scripts/review-lint.mjs
 
-If the caller asks for a follow-up review of the commits after an earlier review, keep the earlier blocks of the review file. The base is the sha after `to` on the last `Range:` line. Append a `## Follow-up` block with its own `Range:` line and its findings. Number them on from the last `S` and `P` numbers.
+If the caller asks for a follow-up review of the commits after an earlier review, keep the earlier blocks of the review file. The base is the sha after `to` on the last `Range:` line. Append a `## Follow-up` block with its own `Range:` line, its `Checked:` line and its findings. Number them on from the last `S` and `P` numbers.
 Held by: skills/peer-review/scripts/review-lint.mjs
 
 A finding kind that repeats across tasks belongs in a lint rule or a test, not in review. `node ../improve-codebase/scripts/finding-repeats.mjs` lists the kinds that repeat. No fence yet
@@ -110,8 +110,8 @@ A finding kind that repeats across tasks belongs in a lint rule or a test, not i
 Do not run the review again and again until it is clean. A review file holds at most 2 rounds: the first review and one follow-up. A person can set another cap with `maxReviewRounds` in `.stack/risk.json` on the default branch. Pass the same number to `review-lint.mjs --max-rounds`. At the cap, stop. Report the open findings to the user. Hitting the cap is not approval.
 Held by: skills/peer-review/scripts/review-lint.mjs, skills/land/scripts/land-check.mjs, tests/scripts/review-lint.test.mjs, tests/scripts/land-check.test.mjs
 
-A follow-up starts one fresh subagent with both briefs, and it writes both blocks. It checks only if each open `high` and `medium` finding is fixed, in the fix commits. It raises a new finding only for a real break that a fix commit made, with a `Caused by: <sha>` line that names that commit. It adds no `low` finding. The subagent names anything else in its reply under `Deferred:`, and the caller puts that line in the build report.
-Held by: skills/peer-review/scripts/review-lint.mjs, tests/scripts/review-lint.test.mjs
+A follow-up starts one fresh subagent with both briefs, and it writes both blocks. It checks each `high` and `medium` finding of round 1 in the fix commits, also a finding that the caller set to `fixed`. It writes one `Checked:` line under the `Range:` line of the follow-up, with a verdict for each one: `Checked: S1 fixed, P2 open`. A finding that the line calls `open` stays open in the merge gate, whatever its status says. It raises a new finding only for a real break that a fix commit made, with a `Caused by: <sha>` line that names that commit. It adds no `low` finding. The subagent names anything else in its reply under `Deferred:`, and the caller puts that line in the build report.
+Held by: skills/peer-review/scripts/review-lint.mjs, skills/land/scripts/land-check.mjs, tests/scripts/review-lint.test.mjs, tests/scripts/land-check.test.mjs
 
 Do not fix a `low` finding in the review loop. A fix changes a file, so the review goes stale and one more round starts. Leave a low finding `open`, or set `won't fix: <reason>`. An open `low` finding does not block the merge.
 No fence yet
