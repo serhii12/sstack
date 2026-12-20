@@ -179,13 +179,18 @@ export function computeRisk(paths, config, { incomplete = false } = {}) {
 // ---------------------------------------------------------------------------
 
 export const MERGE_METHODS = ["squash", "merge", "rebase"];
-const CONFIG_KEYS = new Set(["levels", "requiredChecks", "allowNoChecks", "mergeMethod", "ignoreOutdatedThreads", "notHuman", "ownerWord"]);
+/** The default cap of review rounds (the first review plus each follow-up) for one pull request. */
+export const DEFAULT_MAX_REVIEW_ROUNDS = 3;
+const CONFIG_KEYS = new Set(["levels", "requiredChecks", "allowNoChecks", "mergeMethod", "ignoreOutdatedThreads", "notHuman", "ownerWord", "maxReviewRounds"]);
 
 const defaultConfig = () => ({
   levels: structuredClone(DEFAULT_LEVELS), requiredChecks: [], allowNoChecks: false, mergeMethod: "squash", ignoreOutdatedThreads: false, notHuman: [],
   // true: the word that the user types in the session approves a high risk (land-check.mjs --owner-word).
   // false: only an approval on GitHub by another person counts. A team with reviewers sets false.
   ownerWord: true,
+  // The number of review rounds for one pull request: the first review plus each follow-up. At the cap,
+  // the gate asks for a person in place of one more round. A person sets another number on the default branch.
+  maxReviewRounds: DEFAULT_MAX_REVIEW_ROUNDS,
 });
 
 /**
@@ -233,6 +238,10 @@ export function readConfig(raw) {
   if (raw.mergeMethod !== undefined) {
     if (MERGE_METHODS.includes(raw.mergeMethod)) config.mergeMethod = raw.mergeMethod;
     else errors.push(`mergeMethod ${quoteName(String(raw.mergeMethod))} is not squash, merge or rebase`);
+  }
+  if (raw.maxReviewRounds !== undefined) {
+    if (Number.isInteger(raw.maxReviewRounds) && raw.maxReviewRounds >= 1 && raw.maxReviewRounds <= 10) config.maxReviewRounds = raw.maxReviewRounds;
+    else errors.push("maxReviewRounds is not a whole number from 1 to 10");
   }
   if (raw.notHuman !== undefined) {
     if (Array.isArray(raw.notHuman) && raw.notHuman.every((s) => typeof s === "string")) config.notHuman = raw.notHuman;

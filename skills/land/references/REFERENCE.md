@@ -104,7 +104,7 @@ One run of the land skill is in one of these states. The exit codes move it.
 | open | The pull request exists. | waiting |
 | waiting | `land-wait.mjs` runs. | checks-green (0), fixing (10, 21), reviewing (12), waiting (16 or one retry for 11, 15), reported (13), stopped (14, 18, 19, 20) |
 | fixing | A check or review needs a fix, or the default branch must come into the task branch. | waiting, needs-person, stopped |
-| checks-green | `land-wait.mjs` exits 0. | merged (gate 0), reported (ready without merge), reviewing (gate 20), needs-person (gate 18, 19, 21, 23, 20 with open findings), waiting (gate 15, 16), fixing (gate 12, 17), stopped (gate 11, 28 and other stops) |
+| checks-green | `land-wait.mjs` exits 0. | merged (gate 0), reported (ready without merge), reviewing (gate 20), needs-person (gate 18, 19, 21, 23, 20 with open findings or `round-cap`), waiting (gate 15, 16), fixing (gate 12, 17), stopped (gate 11, 28 and other stops) |
 | reviewing | The agent checks a claim or `peer-review` checks commits or a hit. | fixing, waiting, checks-green, needs-person |
 | needs-person | The gate blocks the merge. Steps 7 and 8 handle the findings before a hand-off. | reviewing, fixing, checks-green, reported |
 | merged | The gate printed `MERGED`. The ticket closes here. | reported |
@@ -118,6 +118,8 @@ The scripts hold these tables: `GATE_STATES`, `REVIEW_STATES` and `MERGE_PHASES`
 A person writes `.stack/risk.json` on the default branch. The scripts read it from the default branch only. Run `node scripts/land-risk.mjs --default-config` to print the default config, and `--check-config <file>` to check edits.
 
 `node scripts/land-risk.mjs --default-config` prints the default levels. The default high list holds agent instruction files, files under `.github/`, and files that run code on a checkout or a commit. It also holds package manager config, data migrations, snapshots, and lint, type and test config. Dependency manifests and lockfiles are medium. Docs are low. A path that matches no glob is medium.
+
+`"maxReviewRounds"` is the cap of review rounds for one pull request: the first review plus each follow-up. The default is `3`. It is a whole number from 1 to 10. At the cap, gate 20 does not ask for one more round. It reports `round-cap`, and the gate state is `needs-person`. More `Range:` lines than the cap block too. Hitting the cap is not approval. A person merges by hand, narrows the ticket, or sets a higher number on the default branch.
 
 `"ownerWord"` says if the word of the user in the session approves a high risk. The default is `true`. Then `land-check.mjs --owner-word "<the words of the user>"` passes gate 21. The script cannot check the words. A team with reviewers sets `"ownerWord": false`. Then only an approval on GitHub by another person counts. The script refuses `--owner-word` when `CI`, `GITHUB_ACTIONS` or `SSTACK_HEADLESS` has a value that is not empty, because such a run has no person. The values `0` and `false` count too. The queue runner sets `SSTACK_HEADLESS`.
 

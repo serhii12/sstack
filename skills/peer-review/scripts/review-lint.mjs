@@ -14,16 +14,22 @@
 //               `medium`, `low`), Where (`<path>:<line>`), Finding, Cite, and Resolution when `fixed`
 //   where       the file in `Where:` is relative, stays inside `--root` and exists
 //   empty       a section with zero findings writes `No findings.`
+//   rounds      the file holds no more review rounds (the first review plus each `## Follow-up`) than
+//               `--max-rounds` (default 3, the default `maxReviewRounds` of the merge gate)
+//   follow-up-low  a `## Follow-up` block adds no finding of severity `low`. A low finding never
+//               starts a round. The reviewer puts it in the report, not in the file
 //
 // Usage (from project root):
-//   node scripts/review-lint.mjs [--root <dir>] <review.md>
+//   node scripts/review-lint.mjs [--root <dir>] [--max-rounds <n>] <review.md>
 // Exit 0 clean, 1 problems found, 2 usage or read error.
 
 import { readFileSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const USAGE = "Usage: node scripts/review-lint.mjs [--root <dir>] <review.md>";
+const USAGE = "Usage: node scripts/review-lint.mjs [--root <dir>] [--max-rounds <n>] <review.md>";
+/** The default cap of review rounds. It matches the default `maxReviewRounds` of the merge gate. */
+export const DEFAULT_MAX_ROUNDS = 3;
 export const MODES = ["parallel subagents", "same context (weaker)"];
 export const SEVERITIES = ["high", "medium", "low"];
 export const STATUSES = ["open", "fixed", "won't fix: <reason>"];
@@ -79,7 +85,7 @@ function validStatus(val) {
 }
 
 /** Check one review.md text. Returns { findings, ranges, problems }. */
-export function checkReview(text, rootDir = ".") {
+export function checkReview(text, rootDir = ".", { maxRounds = DEFAULT_MAX_ROUNDS } = {}) {
   const root = resolve(rootDir);
   const problems = [];
   const add = (line, rule, message, fix) => problems.push({ line, rule, message, fix });
@@ -161,6 +167,12 @@ export function checkReview(text, rootDir = ".") {
     ranges.push({ n: rLine.n, start, end });
   }
 
+  const followUps = h2s.filter((x) => /^Follow-up\b/i.test(x.name));
+  const rounds = 1 + followUps.length;
+  if (rounds > maxRounds) {
+    add(followUps[maxRounds - 1]?.n ?? followUps[followUps.length - 1].n, "rounds", `the file holds ${rounds} review rounds, more than the cap of ${maxRounds}`, "stop. Do not add another round. Report the open findings to a person. Hitting the cap is not approval.");
+  }
+
   // Validate findings inside each Standards, Spec, and Follow-up section.
   const seenIds = new Map();
   let totalFindings = 0;
@@ -193,6 +205,12 @@ export function checkReview(text, rootDir = ".") {
       const id = `${prefix}${hm[2]}`;
       if (axis && prefix !== axis) {
         add(fHead.n, "finding-id", `finding \`${id}\` is under \`## ${h.name}\` (expected \`${axis}<n>\`)`, `use \`${axis}<n>\` under \`## ${h.name}\`.`);
+      }
+      if (isFollowUp) {
+        const sevLine = sectionLines.find((x) => x.n > fHead.n && x.n < fEnd && /^Severity:/i.test(x.t.trim()));
+        if (sevLine && /^Severity:\s*low\s*$/i.test(sevLine.t.trim())) {
+          add(fHead.n, "follow-up-low", `follow-up finding \`${id}\` is of severity low`, "remove it from the file. A low finding never starts a round. Name it in the report under `Deferred lows:`.");
+        }
       }
       if (seenIds.has(id)) {
         add(fHead.n, "finding-id", `duplicate finding id \`${id}\` (first on line ${seenIds.get(id)})`, "give every finding a unique number.");
@@ -241,10 +259,10 @@ export function checkReview(text, rootDir = ".") {
   }
 
   problems.sort((a, b) => a.line - b.line || a.rule.localeCompare(b.rule));
-  return { findings: totalFindings, ranges: ranges.length, problems };
+  return { findings: totalFindings, ranges: ranges.length, rounds, problems };
 }
 
-export function lint(file, { root = "." } = {}) {
+export function lint(file, { root = ".", maxRounds = DEFAULT_MAX_ROUNDS } = {}) {
   const rootDir = resolve(root);
   let isDir = false;
   try {
@@ -260,7 +278,7 @@ export function lint(file, { root = "." } = {}) {
   } catch (e) {
     throw new ReviewLintError(`cannot read ${file}: ${e.message}`);
   }
-  return checkReview(text, rootDir);
+  return checkReview(text, rootDir, { maxRounds });
 }
 
 export function formatProblem(file, p) {
@@ -270,6 +288,7 @@ export function formatProblem(file, p) {
 export function main(argv, out = console.log, err = console.error) {
   let file;
   let root = ".";
+  let maxRounds = DEFAULT_MAX_ROUNDS;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "-h" || a === "--help") {
@@ -285,8 +304,17 @@ export function main(argv, out = console.log, err = console.error) {
       root = v;
       continue;
     }
+    if (a === "--max-rounds") {
+      const v = Number(argv[++i]);
+      if (!Number.isInteger(v) || v < 1 || v > 10) {
+        err(`review-lint: --max-rounds needs a whole number from 1 to 10. Fix: pass --max-rounds <n>, the maxReviewRounds of .stack/risk.json.\n${USAGE}`);
+        return 2;
+      }
+      maxRounds = v;
+      continue;
+    }
     if (a.startsWith("-")) {
-      err(`review-lint: unknown option ${a}. Fix: use only --root <dir>.\n${USAGE}`);
+      err(`review-lint: unknown option ${a}. Fix: use only --root <dir> and --max-rounds <n>.\n${USAGE}`);
       return 2;
     }
     if (file !== undefined) {
@@ -301,7 +329,7 @@ export function main(argv, out = console.log, err = console.error) {
   }
   let r;
   try {
-    r = lint(file, { root });
+    r = lint(file, { root, maxRounds });
   } catch (e) {
     err(`review-lint: ${e.message}. Fix: check the path and run again.\n${USAGE}`);
     return 2;

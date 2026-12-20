@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   EXIT, WORD_CAP, decide, gather, humanApprovals, isHeadless, latestDecisive, localGit, main, mergeNow, parseReview, preflight, prPaths,
-  REVIEW_STATES, reviewEvidence, simulatedGit, visibleWord,
+  REVIEW_STATES, applyRoundCap, gateState, reviewEvidence, simulatedGit, visibleWord,
 } from "../../skills/land/scripts/land-check.mjs";
 import { FetchError, THREADS_QUERY, ghFetcher, readConfig } from "../../skills/land/scripts/land-lib.mjs";
 import { HEAD, OLD, baseState, gatherMap, mapFetcher, messageLines, stateWith, threadsAnswer } from "./fixtures/land/helpers.mjs";
@@ -831,4 +831,24 @@ test("reviewEvidence with a state file: mergeTree drives the clean-merge rule", 
   assert.equal(reviewEvidence(text, HEAD, simulatedGit(sim), opts).state, "fresh");
   assert.equal(reviewEvidence(text, HEAD, simulatedGit({ ...sim, mergeTreeDiff: ["src/evil.mjs"] }), opts).state, "partial");
   assert.equal(reviewEvidence(text, HEAD, simulatedGit({ ...sim, mergeTree: undefined }), opts).state, "partial");
+});
+
+test("applyRoundCap: at the cap a review that needs a round asks for a person", () => {
+  const stale = { state: "stale", ranges: 3, changedAfter: ["a.mjs"] };
+  assert.equal(applyRoundCap(stale, 3).state, "round-cap");
+  assert.equal(applyRoundCap({ state: "open-findings", ranges: 3 }, 3).state, "round-cap");
+  assert.equal(applyRoundCap({ state: "fresh", ranges: 3 }, 3).state, "fresh", "a clean review at the cap passes");
+  assert.equal(applyRoundCap({ state: "stale", ranges: 2 }, 3).state, "stale", "below the cap the gate asks for one more round");
+  assert.equal(applyRoundCap({ state: "fresh", ranges: 4 }, 3).state, "round-cap", "more rounds than the cap block");
+  assert.equal(applyRoundCap({ state: "missing" }, 3).state, "missing");
+  assert.equal(gateState(EXIT.reviewStale, false, "round-cap"), "needs-person");
+  assert.match(REVIEW_STATES["round-cap"].what(applyRoundCap(stale, 3)), /3 of 3 rounds and is still "stale"/);
+});
+
+test("decide: the config maxReviewRounds sets the cap", () => {
+  const rv = { state: "stale", ranges: 3, reviewed: OLD, changedAfter: ["a.mjs"] };
+  assert.equal(decide(stateWith({}), { review: rv }).review.state, "round-cap");
+  assert.equal(decide(stateWith({ config: { maxReviewRounds: 5 } }), { review: rv }).review.state, "stale");
+  assert.deepEqual(readConfig({ maxReviewRounds: 0 }).errors, ["maxReviewRounds is not a whole number from 1 to 10"]);
+  assert.equal(readConfig(null).config.maxReviewRounds, 3);
 });
