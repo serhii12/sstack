@@ -114,3 +114,12 @@ test("missing folder and bad usage give exit 2", () => {
   assert.equal(run(["--min-tasks", "x"]).code, 2);
   assert.equal(run(["--bogus"]).code, 2);
 });
+
+test("keyOf: cites of one rule in other words share one key", async () => {
+  const { keyOf } = await import("../../skills/improve-codebase/scripts/finding-repeats.mjs");
+  const k = (cite) => keyOf({ cite, title: "x" }).key;
+  assert.equal(k("CLAUDE.md rule 11"), "claude md rule 11");
+  assert.equal(k("CLAUDE.md, rules for every change, 11; rules/code.md R18"), "claude md rule 11");
+  assert.equal(k("CLAUDE.md project rule 2"), "claude md project rule 2");
+  assert.equal(k("test-craft section 5"), "test-craft section 5".replace("-", " "));
+});

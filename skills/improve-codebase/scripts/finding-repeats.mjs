@@ -47,6 +47,10 @@ const words = (s) =>
 /** The group key of one finding, as { key, kind }. */
 export function keyOf(finding) {
   const cite = words(finding.cite.replace(CONTROL, " ")).replace(/\s+/g, " ");
+  // One rule is cited in many ways: "CLAUDE.md rule 11", "CLAUDE.md, rules for every change, 11".
+  // The first file and rule number name it. "project rule" is a separate list, so it keeps its word.
+  const anchor = /^(\S+ md)\b.*?\b(project rule|rules for every change|rule|section)\s+(\d+)\b/.exec(cite);
+  if (anchor) return { key: `${anchor[1]} ${anchor[2] === "project rule" ? "project rule" : "rule"} ${anchor[3]}`, kind: "cite" };
   if (!EMPTY_CITE.has(cite)) return { key: cite, kind: "cite" };
   const t = words(finding.title.replace(CONTROL, " "))
     .split(/\s+/)
