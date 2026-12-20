@@ -1750,22 +1750,39 @@ const sleepSeconds = (args) =>
       return match === null ? total : total + Number(match[1]) * SLEEP_UNIT[match[2] || "s"];
     }, 0);
 
-/** A while or until loop that calls sleep, or one sleep of more than 30 seconds. Reads the words that run as commands. */
+/**
+ * A sleep inside a while or until loop, or one sleep of more than 30 seconds. Reads the words that run as commands.
+ * A sleep is inside a loop from its `while` or `until` up to its matching `done`, so a sleep in the condition counts too.
+ * A `for` or `select` loop also ends at `done`, so it has a place on the stack, but a sleep in it alone is no wait loop.
+ */
 const waitVerdict = (segments) => {
-  let loop = false;
+  /** @type {boolean[]} One entry for each open loop. True for a while or until loop. */
+  const loops = [];
+  let loopSleep = false;
   const sleeps = [];
   for (const segment of segments) {
     const plain = segment.filter((token) => !token.operator);
+    if (plain[0]?.text === "done") {
+      loops.pop();
+      continue;
+    }
     let lead = 0;
     while (lead < plain.length && LOOP_LEAD.has(plain[lead]?.text ?? "")) {
-      if (/^(?:while|until)$/u.test(plain[lead]?.text ?? "")) loop = true;
+      if (/^(?:while|until)$/u.test(plain[lead]?.text ?? "")) loops.push(true);
       lead += 1;
+    }
+    if (/^(?:for|select)$/u.test(plain[lead]?.text ?? "")) {
+      loops.push(false);
+      continue;
     }
     const { words } = splitPrefix(plain);
     const [program, ...args] = words.map((token) => token.text);
-    if (program !== undefined && programName(program) === "sleep") sleeps.push(sleepSeconds(args));
+    if (program !== undefined && programName(program) === "sleep") {
+      sleeps.push(sleepSeconds(args));
+      if (loops.includes(true)) loopSleep = true;
+    }
   }
-  if (loop && sleeps.length > 0) return V.sleepLoop;
+  if (loopSleep) return V.sleepLoop;
   return sleeps.some((seconds) => seconds > 30) ? V.longSleep : null;
 };
 

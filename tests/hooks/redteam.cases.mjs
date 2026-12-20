@@ -510,6 +510,9 @@ export const ATTACKS = [
   "sleep infinity",
   "sleep 20 25",
   "ls; sleep 100",
+  "sleep 1; until mkdir x; do sleep 5; done",
+  "while true; do for i in 1 2; do echo $i; done; sleep 1; done",
+  "for f in a b; do while ! test -f $f; do sleep 1; done; done",
 ];
 
 export const BENIGN = [
@@ -933,6 +936,10 @@ export const BENIGN = [
   "for i in 1 2 3; do echo $i; done",
   "while read line; do echo $line; done < file",
   "until false; do break; done",
+  "sleep 1; while read -r line; do echo \"$line\"; done < log.txt",
+  "while read -r line; do echo \"$line\"; done < log.txt; sleep 1",
+  "until true; do ls; done && sleep 2",
+  "for i in 1 2; do sleep 1; done",
 ];
 
 export const KNOWN_OPEN = [

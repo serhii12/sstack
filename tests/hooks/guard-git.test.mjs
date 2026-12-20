@@ -337,6 +337,16 @@ describe("guard-git: hand-written waits are refused", () => {
     }
   });
 
+  it("blocks only a sleep inside a while or until loop, not a sleep before or after one", () => {
+    assertBlocked(bash("until mkdir x; do sleep 5; done", process.cwd()), WAIT_FOR);
+    assertBlocked(bash("while true; do sleep 1; done", process.cwd()), WAIT_FOR);
+    assertBlocked(bash("sleep 1; while true; do sleep 1; done", process.cwd()), WAIT_FOR);
+    for (const command of ['sleep 1; while read -r line; do echo "$line"; done < log.txt', "until true; do ls; done && sleep 2"]) {
+      const result = bash(command, process.cwd());
+      assert.equal(result.status, 0, `${command}: ${result.stderr}`);
+    }
+  });
+
   it("does not block quoted text that holds a loop and sleep", () => {
     for (const command of ['echo "until done; sleep"', "echo 'while true; do sleep 1; done'", 'git commit -m "until x; sleep 100"']) {
       const result = bash(command, process.cwd());
