@@ -19,6 +19,8 @@ description: Gathers proof that a change works and marks each acceptance check p
 - Never upload evidence to a host outside the repo. No fence yet
 - Evidence files stay in `evidence/` of the task folder, in the git common dir. Print the task folder with `node scripts/artifacts-dir.mjs <task>`. Git never tracks it. Never commit evidence to the ticket branch. No fence yet
 - Everyone who can read the repo can see the evidence. So use test data. If a check needs real client data on the screen, such as names, emails or tokens, mark it `untested`. No fence yet
+- Run proof once, at the frozen head, after the review loop ends. Start no new work on the ticket after proof. Held by: skills/prove/scripts/evidence-check.mjs, tests/scripts/evidence-check.test.mjs
+- After proof, a clean merge of the default branch or a rebase keeps the proof when the patch is the same (`git patch-id --stable` against the default branch). A fix commit changes the patch. Capture again only the checks whose files changed. Held by: skills/prove/scripts/evidence-check.mjs, tests/scripts/evidence-check.test.mjs
 - Never edit an evidence file after you index it. Held by: skills/prove/scripts/evidence-check.mjs
 - Add no dependency to the project. No fence yet
 - If the project has no browser test tool, `scripts/run-playwright.mjs` installs Playwright outside the project. Say in the report what it installed and where. Held by: skills/prove/scripts/run-playwright.mjs, tests/scripts/run-playwright.test.mjs
@@ -92,8 +94,12 @@ The script holds the rule that a visual `pass` needs a `matches` verdict and a s
 
 1. Write `evidence/index.json` in the task folder. The format is in [INDEX-FORMAT.md](references/INDEX-FORMAT.md).
 2. Fill the hashes: `node scripts/evidence-check.mjs fill-hashes <task> --repo <checkout> --write`
-3. Run `node scripts/evidence-check.mjs <task> --repo <checkout> --strict-head`
-   Run both commands from the project root. `--repo` names the checkout that holds the change. Leave it out when that checkout is the project root.
+3. Run `node scripts/evidence-check.mjs <task> --repo <checkout> --strict-head`.
+   If the index commit is not HEAD, `--strict-head` compares the patch of the two commits. A clean merge or a rebase has the same patch, so it passes.
+   If the script finds no default branch, add `--base <ref>`.
+   If the patch changed, the problem line lists the files that changed since the index commit. It leaves out the files that came from the base.
+   Capture again only the checks that those files touch. Then write the index on HEAD.
+   If git cannot compute the patch, the check fails.
 4. Read the exit code. The last line of the output also names it. Each problem line is `path  rule  what is wrong  Fix: ...`.
 
 | Exit | Meaning | What to do |
@@ -107,7 +113,7 @@ Held by: skills/prove/scripts/evidence-check.mjs, tests/scripts/evidence-check.t
 
 ## 7. Report
 
-`prove` records failures. It never fixes the change. For a `fail`, return the evidence to the caller. State the next step in the report. The caller fixes the cause once inside the ticket and commits the fix. It runs `prove` again on the new head with new evidence files. If the check still fails, report the failure. Never repeat the fix loop. No fence yet
+`prove` records failures. It never fixes the change. For a `fail`, return the evidence to the caller. State the next step in the report. The caller fixes the cause once inside the ticket and commits the fix. It runs `prove` again on the new head. It captures again only the checks whose files changed, and keeps the other evidence. If the check still fails, report the failure. Never repeat the fix loop. No fence yet
 
 Say what you proved and what you did not. The evidence proves the change on one commit in one environment. It does not prove a deployed system. Never write "verified in production".
 

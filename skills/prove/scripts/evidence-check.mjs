@@ -22,7 +22,11 @@
 //     width and a desktop width (or a written waiver).
 //   - At level `red-then-green` every `pass` has a `before` file and an `after` file.
 //   - The index names a commit, and that commit is HEAD or an ancestor of HEAD.
-//     `--strict-head` requires HEAD, and no uncommitted change.
+//     `--strict-head` requires no uncommitted change, and requires HEAD or the same patch.
+//     The same patch: `git patch-id --stable` of merge-base(base, commit)..commit equals the one of
+//     merge-base(base, HEAD)..HEAD. A clean merge of the default branch or a rebase keeps the
+//     proof. A changed patch fails, and the message lists the files that changed since the
+//     index commit, without the files that came from the base. Fail closed when git cannot tell.
 //
 // WHAT IT CANNOT PROVE
 //   It cannot prove that an image really shows what the agent says it shows. It cannot prove
@@ -34,7 +38,7 @@
 //
 // Usage:
 //   node scripts/evidence-check.mjs <task> [--repo <dir>] [--ticket <file>]
-//        [--strict-head] [--require-fresh-reviewer] [--json]
+//        [--strict-head] [--base <ref>] [--require-fresh-reviewer] [--json]
 //   node scripts/evidence-check.mjs fill-hashes <task> [--repo <dir>] [--write]
 //   (`hash` is an old name of `fill-hashes`. A guard that parses shell text can read `hash` as the
 //   shell builtin and refuse the command, so the documented name is `fill-hashes`.)
@@ -63,7 +67,7 @@ import { pathToFileURL } from "node:url";
 import { artifactsDir } from "./artifacts-dir.mjs";
 
 const USAGE =
-  "Usage: node scripts/evidence-check.mjs <task> [--repo <dir>] [--ticket <file>] [--strict-head] [--require-fresh-reviewer] [--json]\n" +
+  "Usage: node scripts/evidence-check.mjs <task> [--repo <dir>] [--ticket <file>] [--strict-head] [--base <ref>] [--require-fresh-reviewer] [--json]\n" +
   "       node scripts/evidence-check.mjs fill-hashes <task> [--repo <dir>] [--write]\n" +
   "       node scripts/evidence-check.mjs report <task> [--repo <dir>]";
 
@@ -150,15 +154,67 @@ const inside = (dir, p) => p === dir || p.startsWith(dir + sep);
 
 // ---------- git ----------
 
-function git(cwd, args) {
+function git(cwd, args, input) {
   const r = spawnSync("git", ["--no-pager", "-c", "core.quotepath=off", ...args], {
     cwd,
+    input,
     encoding: "utf8",
     maxBuffer: 256 * 1024 * 1024,
     env: { ...process.env, GIT_OPTIONAL_LOCKS: "0", GIT_TERMINAL_PROMPT: "0" },
   });
   if (r.error) throw new UsageError(`cannot run git (${r.error.message}). Fix: install git and put it on PATH.`);
   return { status: r.status, out: r.stdout ?? "", err: (r.stderr ?? "").trim() };
+}
+
+// The base candidates follow skills/peer-review/scripts/review-range.mjs, as a copy, because a skill ships only its own folder.
+const DEFAULT_BASES = ["origin/main", "origin/master", "main", "master"];
+
+/** The merge base of the default branch (or `wanted`) and `rev`. Returns { ref, mergeBase } or null. */
+function baseOf(root, rev, wanted) {
+  let candidates = [wanted];
+  if (!wanted) {
+    const sym = git(root, ["symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"]);
+    candidates = [...new Set([sym.status === 0 ? sym.out.trim() : "", ...DEFAULT_BASES])].filter((c) => c !== "");
+  }
+  for (const c of candidates) {
+    if (git(root, ["rev-parse", "--verify", "--quiet", `${c}^{commit}`]).status !== 0) continue;
+    const mb = git(root, ["merge-base", c, rev]);
+    if (mb.status === 0 && mb.out.trim()) return { ref: c, mergeBase: mb.out.trim() };
+  }
+  return null;
+}
+
+/** The stable patch id of `from..to`, or null when git cannot compute it or the diff is empty. */
+function patchId(root, from, to) {
+  const d = git(root, ["diff", "--no-renames", "--binary", from, to]);
+  if (d.status !== 0 || d.out === "") return null;
+  const p = git(root, ["patch-id", "--stable"], d.out);
+  const id = p.status === 0 ? p.out.trim().split(/\s+/)[0] : "";
+  return id || null;
+}
+
+const fileList = (root, args) => {
+  const r = git(root, ["diff", "--name-only", "-z", "--no-renames", ...args]);
+  return r.status === 0 ? r.out.split("\0").filter(Boolean) : null;
+};
+
+/**
+ * Compare the patch of the index commit with the patch of HEAD, both against the default branch.
+ * Returns { same: true } or { same: false, changed: [files] } or { error: text }.
+ */
+function comparePatch(root, commit, head, wanted) {
+  const a = baseOf(root, commit, wanted);
+  const b = baseOf(root, head, wanted);
+  if (!a || !b) return { error: wanted ? `base ref \`${wanted}\` does not resolve to a commit that shares history with both commits` : "no default branch found (tried the target of origin/HEAD, origin/main, origin/master, main and master)" };
+  const idA = patchId(root, a.mergeBase, commit);
+  const idB = patchId(root, b.mergeBase, head);
+  if (!idA || !idB) return { error: "git gave no patch id for one of the two diffs" };
+  if (idA === idB) return { same: true };
+  const since = fileList(root, [commit, head]);
+  const mine = [fileList(root, [a.mergeBase, commit]), fileList(root, [b.mergeBase, head])];
+  if (!since || mine.some((m) => !m)) return { error: "git could not list the changed files" };
+  const own = new Set(mine.flat());
+  return { same: false, changed: since.filter((f) => own.has(f)) };
 }
 
 // ---------- the ticket ----------
@@ -237,7 +293,7 @@ function resolveEvidence(evDirReal, rel) {
 // ---------- checking ----------
 
 /** Run every check. Returns { problems, notProven, warnings, summary, index, checks }. Throws UsageError. */
-export function check({ repo, task, ticket, strictHead = false, requireFresh = false }) {
+export function check({ repo, task, ticket, strictHead = false, requireFresh = false, base }) {
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(task ?? "")) {
     throw new UsageError(`task name \`${task ?? ""}\` is not valid. Use letters, numbers, dots, dashes and underscores. ${USAGE}`);
   }
@@ -405,12 +461,22 @@ export function check({ repo, task, ticket, strictHead = false, requireFresh = f
     const full = r.out.trim();
     const headSha = head.out.trim();
     const anc = git(root, ["merge-base", "--is-ancestor", full, "HEAD"]);
-    if (anc.status === 1) {
+    if (anc.status !== 0 && anc.status !== 1) throw new UsageError(`git merge-base failed (${anc.err}). Fix: run \`git status\` in the repo.`);
+    const isAncestor = anc.status === 0;
+    if (!isAncestor && !strictHead) {
       add(indexRel, "commit", `commit ${full.slice(0, 7)} is not HEAD or an ancestor of HEAD (${headSha.slice(0, 7)}). The evidence is stale`, "gather the evidence again on the current branch.");
-    } else if (anc.status !== 0) {
-      throw new UsageError(`git merge-base failed (${anc.err}). Fix: run \`git status\` in the repo.`);
     } else if (strictHead) {
-      if (full !== headSha) add(indexRel, "commit", `commit ${full.slice(0, 7)} is not HEAD (${headSha.slice(0, 7)}). \`--strict-head\` needs HEAD`, "gather the evidence again on HEAD, or commit only files that cannot change behavior and drop `--strict-head`.");
+      // A commit that is not HEAD still holds the proof when the patch against the default branch is the same.
+      // A clean merge of the default branch and a rebase keep the patch.
+      if (full !== headSha) {
+        const cmp = comparePatch(root, full, headSha, base);
+        const what = isAncestor ? "is not HEAD" : "is not HEAD or an ancestor of HEAD. The evidence is stale";
+        if (cmp.error) add(indexRel, "commit", `commit ${full.slice(0, 7)} ${what} (${headSha.slice(0, 7)}), and git cannot tell if the patch is the same: ${cmp.error}`, "pass `--base <default branch>`, or gather the evidence again on HEAD.");
+        else if (!cmp.same) {
+          const files = cmp.changed.length ? cmp.changed.slice(0, 20).join(", ") + (cmp.changed.length > 20 ? ", ..." : "") : "none that the branch owns";
+          add(indexRel, "commit", `commit ${full.slice(0, 7)} ${what} (${headSha.slice(0, 7)}), and the patch changed. Files changed since then, not counting files that came from the base: ${files}`, "gather the evidence again only for the checks that these files touch, then write the index on HEAD.");
+        }
+      }
       const st = git(root, ["status", "--porcelain=v1", "-z", "--untracked-files=normal"]);
       if (st.status !== 0) throw new UsageError(`git status failed (${st.err}).`);
       const dirty = st.out.split("\0").filter((l) => l.length > 3).map((l) => l.slice(3));
@@ -708,7 +774,7 @@ export function reportMarkdown(index, task) {
 // ---------- CLI ----------
 
 function parseArgs(argv) {
-  const o = { cmd: "check", task: undefined, repo: undefined, ticket: undefined, strictHead: false, requireFresh: false, json: false, write: false, help: false };
+  const o = { cmd: "check", task: undefined, repo: undefined, ticket: undefined, base: undefined, strictHead: false, requireFresh: false, json: false, write: false, help: false };
   const rest = [...argv];
   if (rest[0] === "fill-hashes" || rest[0] === "hash") o.cmd = (rest.shift(), "hash");
   else if (rest[0] === "report") o.cmd = rest.shift();
@@ -726,6 +792,7 @@ function parseArgs(argv) {
     else if (a === "--write") o.write = true;
     else if (a === "--repo") o.repo = val();
     else if (a === "--ticket") o.ticket = val();
+    else if (a === "--base") o.base = val();
     else if (a.startsWith("-")) throw new UsageError(`unknown option ${a}. ${USAGE}`);
     else if (o.task === undefined) o.task = a;
     else throw new UsageError(`too many arguments. ${USAGE}`);
@@ -748,7 +815,7 @@ export function main(argv, out = process.stdout, err = process.stderr) {
       hashCommand(o, out);
       return 0;
     }
-    const r = check({ repo: o.repo, task: o.task, ticket: o.ticket, strictHead: o.strictHead, requireFresh: o.requireFresh });
+    const r = check({ repo: o.repo, task: o.task, ticket: o.ticket, strictHead: o.strictHead, base: o.base, requireFresh: o.requireFresh });
     if (o.cmd === "report") {
       // A table for a pull request must not show `pass` for evidence that the check refuses.
       if (r.problems.length > 0) {
