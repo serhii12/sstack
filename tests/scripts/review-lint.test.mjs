@@ -132,14 +132,37 @@ test("checkReview: rounds: two rounds pass, a third round fails", () => {
   });
 });
 
-test("checkReview: a follow-up adds no low finding, and a new finding names the fix commit", () => {
+/** A temp git repo with three commits: the base, the reviewed commit and one fix commit. */
+function withRepo(fn) {
   withTemp((root) => {
+    const git = (...args) => spawnSync("git", ["-C", root, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...args], { encoding: "utf8" }).stdout.trim();
+    git("init", "-q", "-b", "main");
+    const shas = ["base", "reviewed", "fix"].map((m) => {
+      writeFileSync(join(root, "src", "app.mjs"), `export const x = "${m}";\n`);
+      git("add", "-A");
+      git("commit", "-q", "-m", m);
+      return git("rev-parse", "HEAD");
+    });
+    fn(root, shas);
+  });
+}
+
+test("checkReview: a follow-up adds no low finding, and a new finding names a fix commit of its range", () => {
+  withRepo((root, [base, reviewed, fix]) => {
+    const review = GOOD_REVIEW.replace("1111111", base).replace("to 2222222", `to ${reviewed}`);
     const f = (sev, caused) => ["### S2: Upload error is lost", "Status: open", `Severity: ${sev}`, "Where: src/app.mjs:1", "Finding: The fix drops the error.", "Cite: AGENTS.md", ...(caused ? [caused] : [])].join("\n");
-    const run = (body) => checkReview(GOOD_REVIEW.replace(/## Follow-up[\s\S]*$/, followUp("2222222", "3333333", body)), root).problems.map((p) => p.rule);
-    assert.deepEqual(run(f("low", "Caused by: 3333333")), ["follow-up-low"]);
+    const run = (body) => checkReview(review.replace(/## Follow-up[\s\S]*$/, followUp(reviewed, fix, body)), root).problems.map((p) => p.rule);
+    assert.deepEqual(run(f("low", `Caused by: ${fix}`)), ["follow-up-low"]);
     assert.deepEqual(run(f("medium")), ["follow-up-new"]);
     assert.deepEqual(run(f("medium", "Caused by: not-a-sha")), ["follow-up-new"]);
-    assert.deepEqual(run(f("high", "Caused by: 3333333")), []);
+    assert.deepEqual(run(f("high", `Caused by: ${fix.slice(0, 7)}`)), []);
+    assert.deepEqual(run(f("high", `Caused by: ${reviewed}`)), ["follow-up-new"], "the start of the range was reviewed in round 1");
+    assert.deepEqual(run(f("high", `Caused by: ${base}`)), ["follow-up-new"], "a commit before the range");
+    assert.deepEqual(run(f("high", "Caused by: abcdef1234")), ["follow-up-new"], "a sha that is not in the repo");
+    // A Standards or Spec section after a follow-up would escape the follow-up rules.
+    assert.ok(checkReview(review.replace(/## Follow-up[\s\S]*$/, followUp(reviewed, fix) + `## Spec\n\n${f("low").replace("S2", "P9")}\n`), root).problems.some((p) => p.rule === "section"));
+  });
+  withTemp((root) => {
     // The first review can still hold low findings.
     assert.deepEqual(checkReview(GOOD_REVIEW.replace("Severity: medium", "Severity: low"), root).problems, []);
   });

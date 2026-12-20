@@ -24,7 +24,8 @@
 //               has no `Inputs:` line of its own. `inputs <path>...` prints the line to copy
 //   follow-up-checked  each `## Follow-up` block has a `Checked:` line with a verdict (`fixed` or `open`)
 //               for each high and medium finding of round 1, also one that the builder set to fixed
-//   follow-up-new  a finding in a `## Follow-up` block has `Caused by: <sha>`: the fix commit that made
+//   follow-up-new  a finding in a `## Follow-up` block has `Caused by: <sha>`, a commit of that follow-up
+//               range in the git repo at `--root`: the fix commit that made
 //               the break. A follow-up checks only the open findings, and finds nothing else new
 //
 // Usage (from project root):
@@ -32,6 +33,7 @@
 //   node scripts/review-lint.mjs inputs <path>...   print the `Inputs:` line for the frozen files
 // Exit 0 clean, 1 problems found, 2 usage or read error.
 
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
@@ -102,6 +104,18 @@ function validStatus(val) {
   if (v === "open" || v === "fixed") return true;
   const m = /^won't fix:\s*(\S.*)$/i.exec(v);
   return Boolean(m);
+}
+
+/** True when git at `root` shows `sha` after `start` and at or before `end`. Each failure of git reads as false. */
+function inRange(root, sha, start, end) {
+  const git = (...args) => spawnSync("git", ["-C", root, ...args], { encoding: "utf8" });
+  const full = (ref) => {
+    const r = git("rev-parse", "--verify", "-q", `${ref}^{commit}`);
+    return r.status === 0 ? r.stdout.trim() : null;
+  };
+  const [c, a, b] = [full(sha), full(start), full(end)];
+  if (!c || !a || !b || c === a) return false;
+  return git("merge-base", "--is-ancestor", a, c).status === 0 && git("merge-base", "--is-ancestor", c, b).status === 0;
 }
 
 /** Check one review.md text. Returns { findings, ranges, problems }. */
@@ -195,7 +209,14 @@ export function checkReview(text, rootDir = ".", { maxRounds = DEFAULT_MAX_ROUND
     for (const extra of hits.slice(1)) add(extra.n, "section", `duplicate \`## ${req}\` section`, "merge duplicate sections into one.");
   }
 
+  // Everything after the first follow-up is follow-up content. A later Standards or Spec section would
+  // escape the follow-up rules.
+  for (const h of followUpIdx === -1 ? [] : h2s.slice(followUpIdx)) {
+    if (!/^Follow-up\b/i.test(h.name)) add(h.n, "section", `\`## ${h.name}\` comes after a \`## Follow-up\` block`, "put each finding of a follow-up inside its `## Follow-up` block.");
+  }
+
   // Follow-up range chaining.
+  const followRanges = new Map();
   for (const h of h2s.filter((x) => /^Follow-up\b/i.test(x.name))) {
     const nextH2 = h2s.find((x) => x.n > h.n)?.n ?? Infinity;
     const block = prose.filter((l) => l.n > h.n && l.n < nextH2);
@@ -218,6 +239,7 @@ export function checkReview(text, rootDir = ".", { maxRounds = DEFAULT_MAX_ROUND
       add(rLine.n, "range", `follow-up merge base \`${start}\` does not match previous end sha \`${prev.end}\``, `start the follow-up range from \`${prev.end}\`.`);
     }
     ranges.push({ n: rLine.n, start, end });
+    followRanges.set(h.n, { start, end });
   }
 
   const followUps = h2s.filter((x) => /^Follow-up\b/i.test(x.name));
@@ -268,8 +290,12 @@ export function checkReview(text, rootDir = ".", { maxRounds = DEFAULT_MAX_ROUND
           add(fHead.n, "follow-up-low", `follow-up finding \`${id}\` is of severity low`, "remove it from the file. A low finding never starts a round. Name it in the report under `Deferred lows:`.");
         }
         const caused = sectionLines.find((x) => x.n > fHead.n && x.n < fEnd && /^Caused by:/i.test(x.t.trim()));
-        if (!caused || !/^Caused by:\s*`?[0-9a-f]{7,40}`?(\s|$)/i.test(caused.t.trim())) {
+        const cm = caused && /^Caused by:\s*`?([0-9a-f]{7,40})`?(\s|$)/i.exec(caused.t.trim());
+        const fr = followRanges.get(h.n);
+        if (!cm) {
           add(fHead.n, "follow-up-new", `follow-up finding \`${id}\` has no \`Caused by: <sha>\` line`, "a follow-up checks only the open findings. Keep a new finding only when a fix commit made the break, and name that commit in `Caused by: <sha>`. Else remove it, and name it in the report.");
+        } else if (fr && !inRange(root, cm[1], fr.start, fr.end)) {
+          add(caused.n, "follow-up-new", `\`Caused by: ${cm[1]}\` is not a commit of the follow-up range ${fr.start}..${fr.end}`, "name the fix commit that made the break. It must be after the start and at or before the end of the follow-up range.");
         }
       }
       if (!isFollowUp) {
