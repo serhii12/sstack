@@ -889,3 +889,20 @@ test("parseReview: a finding that the follow-up calls open stays open, also when
   assert.equal(r.findings.find((f) => f.id.startsWith("S1")).open, true);
   assert.equal(r.findings.find((f) => f.id.startsWith("S2")).open, false);
 });
+
+test("applyRoundCap and decide: at the cap, a state that asks for a new review needs a person", () => {
+  for (const state of ["not-ancestor", "no-result"]) {
+    assert.equal(applyRoundCap({ state, ranges: 2 }, 2).state, "round-cap", state);
+    assert.equal(applyRoundCap({ state, ranges: 1 }, 2).state, state, "under the cap the agent can review again");
+  }
+  assert.equal(applyRoundCap({ state: "unknown-commit", ranges: 2 }, 2).state, "unknown-commit", "a fetch repairs it, no new round");
+  const rv = { state: "fresh", ranges: 2, mode: LOW_RISK_MODE, blocking: [], openLow: [] };
+  const src = stateWith({ files: [{ filename: "src/app.mjs", status: "modified" }] });
+  const v = decide(src, { review: rv });
+  const f = v.failures.find((x) => /risk of the change is medium/.test(x.message));
+  assert.match(f.message, /used 2 of 2 rounds/);
+  assert.match(f.message, /Fix: stop\./);
+  assert.equal(gateState(v.exitCode, false, v.review.state), "needs-person");
+  const under = decide(src, { review: { ...rv, ranges: 1 } }).failures.find((x) => /risk of the change is medium/.test(x.message));
+  assert.match(under.message, /two subagents/);
+});
