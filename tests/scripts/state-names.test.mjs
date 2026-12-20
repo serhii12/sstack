@@ -467,9 +467,10 @@ test("T13: the text names each disallowed branch prefix and prototype directory 
   for (const p of prefixes) assert.ok(step1.includes(p), `${LAND_SKILL} (step 1) does not name \`${p}\` for exit 30, and ${LAND_CHECK} refuses it. Fix: add \`${p}\` to the exit 30 sentence.`);
 });
 
-test("T13: the gate state says who acts next: the user for open findings, and nobody in land for a failed acceptance check", () => {
+test("T13: the gate state says who acts next: the user for open findings and the round cap, and nobody in land for a failed acceptance check", () => {
   assert.equal(landCheck.gateState(landCheck.EXIT.reviewStale, false, "open-findings"), "needs-person");
-  for (const rs of REVIEW_STATE_NAMES.filter((x) => x !== "open-findings" && x !== "fresh")) assert.equal(landCheck.gateState(landCheck.EXIT.reviewStale, false, rs), "fix", rs);
+  assert.equal(landCheck.gateState(landCheck.EXIT.reviewStale, false, "round-cap"), "needs-person", "at the cap of review rounds a person decides");
+  for (const rs of REVIEW_STATE_NAMES.filter((x) => !["open-findings", "round-cap", "fresh"].includes(x))) assert.equal(landCheck.gateState(landCheck.EXIT.reviewStale, false, rs), "fix", rs);
   assert.equal(landCheck.gateState(landCheck.EXIT.reviewStale), "fix");
   assert.equal(landCheck.gateState(landCheck.EXIT.acceptanceFailed), "stopped");
   assert.equal(landCheck.gateState(landCheck.EXIT.checkFailed), "fix");
