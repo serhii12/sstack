@@ -19,7 +19,7 @@ The files in `skills/setup/assets/` and `skills/setup/scripts/init.mjs` are gene
 
 ## Rules that no check holds
 
-1. End every rule in a skill with `Held by: <path>` or `No fence yet`.
+1. End every rule in a skill with `Held by: <path>` or `No fence yet`. A new `No fence yet` rule raises its count in `scripts/fence-baseline.json` (`node scripts/fence-audit.mjs --write`). Prefer a check. Held by: tests/scripts/fence-audit.test.mjs
 2. To prove a new check, plant a bug, watch the test fail, then restore the code.
 3. Sort each item into "a human decides" or "a machine runs". A human decides the model, when a grill has enough questions, approvals and output quality. Give those no rule, lint, hook or eval. A machine runs guards, scripts, lints and tests. Give those tests.
 4. Keep each skill vendor-neutral. Put enforcement first in scripts, git hooks or CI. A hook for one agent tool is an adapter.

@@ -71,6 +71,7 @@ The header of `hooks/git-policy.mjs` lists what the guard cannot see. Branch pro
 | The copies in the `setup` skill equal their sources, mode included: `skills/setup/assets/hooks/` equals `hooks/`, `skills/setup/assets/templates/` equals `templates/`, `skills/setup/scripts/init.mjs` equals `scripts/install.mjs`, and `skills/setup/scripts/wizard-lib.mjs` equals `scripts/wizard-lib.mjs`. A copy with no source fails. `bun run gen:assets` writes them | `scripts/gen-assets.mjs` | `tests/scripts/gen-assets.test.mjs` |
 | Each skill works when a project installs it alone. No script imports a file outside its skill folder. A skill names its own scripts as `scripts/<file>` and never names `.claude/skills/`. Each script loads from a copy of its skill alone | `tests/scripts/skill-independence.test.mjs` | `tests/scripts/skill-independence.test.mjs` |
 | This file names every lint rule id, script and test file, and every path that it names exists. Each mention of `.stack/enforcement.md` in the repo leads to this file | `tests/scripts/enforcement-map.test.mjs` | `tests/scripts/enforcement-map.test.mjs` |
+| No skill has more `No fence yet` rules than its count in `scripts/fence-baseline.json`. A new unfenced rule raises the count in the same commit, so a reviewer sees it. `--list` prints each unfenced rule for the audit | `scripts/fence-audit.mjs` | `tests/scripts/fence-audit.test.mjs` |
 
 ## The lints
 

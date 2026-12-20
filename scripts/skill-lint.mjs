@@ -287,13 +287,17 @@ export function lint(rootArg) {
   }
   const problems = [];
   let noFenceYet = 0;
+  const unfenced = [];
   const add = (file, line, rule, message, fix) =>
     problems.push({ path: relative(root, file) || file, line, rule, message, fix });
   // Rule 3: each `Held by:` names a path from the repo root that exists. Counts the `No fence yet` rules.
   const checkHeldBy = (file, lines) => {
     for (const l of lines) {
       if (l.fence || l.inFrontmatter) continue;
-      if (/(?:^|[\s`*_.])No fence yet(?:\s*\(planned:[^)]*\))?[`*_.]*\s*$/.test(l.t)) noFenceYet++;
+      if (/(?:^|[\s`*_.])No fence yet(?:\s*\(planned:[^)]*\))?[`*_.]*\s*$/.test(l.t)) {
+        noFenceYet++;
+        unfenced.push({ path: relative(root, file) || file, line: l.n, text: l.t.trim() });
+      }
       const m = l.t.match(/Held by:\s*(.*)$/);
       // An example in inline code is not a rule.
       if (!m || !stripInlineCode(l.t).includes("Held by:")) continue;
@@ -739,7 +743,7 @@ export function lint(rootArg) {
   }
 
   problems.sort((a, b) => a.path.localeCompare(b.path) || a.line - b.line || a.rule.localeCompare(b.rule));
-  return { root, skills: skills.size, noFenceYet, problems };
+  return { root, skills: skills.size, noFenceYet, unfenced, problems };
 }
 
 export function formatProblem(p) {
