@@ -157,6 +157,28 @@ export const REVIEW_MODES = ["parallel subagents", "one subagent (low risk)", "s
 export const SEVERITIES = ["low", "medium", "high"];
 
 /**
+ * Split a review text into lines and mark each line inside a ``` or ~~~ fence. review-lint (peer-review) and
+ * land-check (land) hold the same copy, so the lint and the gate count the same `Range:` lines.
+ */
+export function scan(text) {
+  const raw = String(text).replace(/^\uFEFF/, "").split(/\r?\n/);
+  if (raw.length && raw[raw.length - 1] === "") raw.pop();
+  let open = null;
+  return raw.map((t, i) => {
+    const m = t.match(/^\s*(`{3,}|~{3,})(.*)$/);
+    if (open === null) {
+      if (m && !(m[1][0] === "`" && m[2].includes("`"))) {
+        open = { ch: m[1][0], len: m[1].length };
+        return { n: i + 1, t, fence: true };
+      }
+      return { n: i + 1, t, fence: false };
+    }
+    if (m && m[1][0] === open.ch && m[1].length >= open.len && m[2].trim() === "") open = null;
+    return { n: i + 1, t, fence: true };
+  });
+}
+
+/**
  * Parse a findings file of peer-review: the reviewed ranges, the mode and the findings.
  * The file holds one `Range:` line for each review: the first review, then one for each follow-up
  * review that `build` appends. Each line reads `Range: <ref> (merge base <sha>) to <sha>`.
@@ -166,7 +188,9 @@ export const SEVERITIES = ["low", "medium", "high"];
  */
 export function parseReview(text) {
   // Read the field names with any case and indent, so that the gate counts every round that the lint counts.
-  const rangeLines = text.match(/^[ \t]*range:.*$/gim) ?? [];
+  // Like the lint, ignore the lines inside a code fence.
+  const prose = scan(text).filter((l) => !l.fence).map((l) => l.t).join("\n");
+  const rangeLines = prose.match(/^[ \t]*range:.*$/gim) ?? [];
   const ranges = rangeLines.map((line) => ({
     start: /\(merge base\s+([0-9a-fA-F]{7,40})\)/.exec(line)?.[1]?.toLowerCase() ?? null,
     end: /\bto\s+([0-9a-fA-F]{7,40})\b/.exec(line)?.[1]?.toLowerCase() ?? null,

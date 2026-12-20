@@ -63,7 +63,11 @@ const WHERE_RE = /^`?([^`:\s]+)(?::(\d+(?:-\d+)?))?`?/;
 
 export class ReviewLintError extends Error {}
 
-function scan(text) {
+/**
+ * Split a review text into lines and mark each line inside a ``` or ~~~ fence. review-lint (peer-review) and
+ * land-check (land) hold the same copy, so the lint and the gate count the same `Range:` lines.
+ */
+export function scan(text) {
   const raw = String(text).replace(/^\uFEFF/, "").split(/\r?\n/);
   if (raw.length && raw[raw.length - 1] === "") raw.pop();
   let open = null;

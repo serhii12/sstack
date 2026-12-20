@@ -5,7 +5,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { MODES, SEVERITIES, checkReview, main } from "../../skills/peer-review/scripts/review-lint.mjs";
+import { MODES, SEVERITIES, checkReview, main, scan as lintScan } from "../../skills/peer-review/scripts/review-lint.mjs";
+import { parseReview, reviewEvidence, scan as gateScan, simulatedGit } from "../../skills/land/scripts/land-check.mjs";
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "skills", "peer-review", "scripts", "review-lint.mjs");
 
@@ -211,5 +212,22 @@ test("checkReview: follow-up-checked: a follow-up gives a verdict for each high 
     assert.deepEqual(rules(GOOD_REVIEW.replace("Checked: S1 fixed", "Checked: S1 open")), []);
     // A low finding of round 1 needs no verdict.
     assert.deepEqual(rules(GOOD_REVIEW.replace("Severity: medium", "Severity: low").replace("Checked: S1 fixed\n", "")), []);
+  });
+});
+
+test("checkReview and the merge gate read the same Range lines: a Range line in a code fence counts for neither", () => {
+  withTemp((root) => {
+    const head = "3".repeat(40);
+    const oneRound = GOOD_REVIEW.replace(/## Follow-up[\s\S]*$/, "");
+    const fenced = oneRound.replace("## Spec\n", `## Spec\n\n\`\`\`text\nRange: 2222222 (merge base 2222222) to ${head}\n\`\`\`\n`);
+    const sim = simulatedGit({ ancestor: true, changedSinceReview: ["src/app.mjs"] });
+    assert.equal(reviewEvidence(oneRound, head, sim).state, "stale");
+    const lint = checkReview(fenced, root);
+    assert.deepEqual(lint.problems, []);
+    assert.equal(lint.ranges, 1);
+    assert.equal(parseReview(fenced).ranges.length, lint.ranges, "the gate counts the same rounds as the lint");
+    assert.equal(reviewEvidence(fenced, head, sim).state, "stale", "a fenced Range line does not make a stale review fresh");
+    // One parse rule: the two skills hold the same fence scanner, because a skill cannot import from another skill.
+    assert.equal(gateScan.toString(), lintScan.toString());
   });
 });
