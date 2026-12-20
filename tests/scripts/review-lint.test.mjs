@@ -239,3 +239,26 @@ test("checkReview: follow-up-checked: a follow-up gives one verdict for each id"
     assert.deepEqual(rules(GOOD_REVIEW.replace("Checked: S1 fixed", "Checked: S1 open, S1 fixed")), ["follow-up-checked"], "two verdicts for S1 on one line");
   });
 });
+
+test("checkReview: follow-up-new: a commit that a merge brought into the follow-up range is in the range", () => {
+  withRepo((root, [base, reviewed]) => {
+    const git = (...args) => spawnSync("git", ["-C", root, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...args], { encoding: "utf8" }).stdout.trim();
+    // A side branch from `base` (before the start of the range) holds one commit. A merge brings it in.
+    git("checkout", "-q", "-b", "side", base);
+    writeFileSync(join(root, "src", "side.mjs"), "export const y = 1;\n");
+    git("add", "-A");
+    git("commit", "-q", "-m", "side");
+    const side = git("rev-parse", "HEAD");
+    git("checkout", "-q", "main");
+    git("merge", "-q", "--no-edit", "side");
+    const merge = git("rev-parse", "HEAD");
+    const review = GOOD_REVIEW.replace("1111111", base).replace("to 2222222", `to ${reviewed}`);
+    const f = (caused) => ["### S2: Upload error is lost", "Status: open", "Severity: high", "Where: src/app.mjs:1", "Finding: The merge drops the error.", "Cite: AGENTS.md", `Caused by: ${caused}`].join("\n");
+    const run = (caused, end = merge) => checkReview(review.replace(/## Follow-up[\s\S]*$/, followUp(reviewed, end, f(caused))), root).problems.map((p) => p.rule);
+    assert.deepEqual(run(side), [], "the side commit is in reviewed..merge");
+    assert.deepEqual(run(merge), []);
+    assert.deepEqual(run(reviewed), ["follow-up-new"], "the start of the range");
+    assert.deepEqual(run(base), ["follow-up-new"], "a commit before the range");
+    assert.deepEqual(run(side, reviewed), ["follow-up-new"], "the side commit is not in a range that ends before the merge");
+  });
+});

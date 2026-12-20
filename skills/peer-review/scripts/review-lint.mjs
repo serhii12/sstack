@@ -110,16 +110,20 @@ function validStatus(val) {
   return Boolean(m);
 }
 
-/** True when git at `root` shows `sha` after `start` and at or before `end`. Each failure of git reads as false. */
+/**
+ * True when `sha` is a commit of `git rev-list <start>..<end>` at `root`: a commit that `end` reaches and
+ * `start` does not. A commit that a merge brought into the range counts. Each failure of git reads as false.
+ */
 function inRange(root, sha, start, end) {
-  const git = (...args) => spawnSync("git", ["-C", root, ...args], { encoding: "utf8" });
+  const git = (...args) => spawnSync("git", ["-C", root, ...args], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
   const full = (ref) => {
     const r = git("rev-parse", "--verify", "-q", `${ref}^{commit}`);
     return r.status === 0 ? r.stdout.trim() : null;
   };
   const [c, a, b] = [full(sha), full(start), full(end)];
-  if (!c || !a || !b || c === a) return false;
-  return git("merge-base", "--is-ancestor", a, c).status === 0 && git("merge-base", "--is-ancestor", c, b).status === 0;
+  if (!c || !a || !b) return false;
+  const r = git("rev-list", `${a}..${b}`);
+  return r.status === 0 && r.stdout.split("\n").includes(c);
 }
 
 /** Check one review.md text. Returns { findings, ranges, problems }. */
