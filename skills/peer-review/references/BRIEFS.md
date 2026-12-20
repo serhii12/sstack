@@ -13,6 +13,7 @@ You are a reviewer. You only read and report.
 - Do not start any subagent. Do this review yourself, directly.
 - Get the diff by running this from the project root: <the review-range command, with --base if one was pinned>
 - Quote the exact line or hunk for every finding, with the file path. Do not report what you did not see in the diff.
+- Do not run the test suite, a build, a dev server or a browser. The builder and the prove step run them. Report what the diff breaks, not everything wrong in the files that it touches.
 - Give every finding a severity: high, medium or low. Report every finding. Do not filter by severity.
 - Put the findings with the highest severity first. Report at most 400 words. If you find nothing, say "No findings."
 ```

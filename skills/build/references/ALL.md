@@ -15,6 +15,11 @@ Run each `scripts/<file>` path of this skill with the project root as the workin
 - Check the end state yourself. A ticket counts as merged only when GitHub shows its pull request merged and the ticket is closed. The report of an agent is a claim, not proof. No fence yet
 - Never end a turn in a wait that has no wake. No fence yet
 - Decide each small, two-way question yourself, and list it in the report. Ask the user only when the rules of `AGENTS.md` say that a person decides. No fence yet
+- A brief or a message from you can make a cap of a skill stricter, never looser. The merge gate reads the cap of review rounds from `.stack/risk.json` on the default branch, so no brief can raise it. Held by: skills/land/scripts/land-check.mjs, skills/peer-review/scripts/review-lint.mjs, tests/scripts/land-check.test.mjs
+- Give each ticket and each fix round a fresh agent. Give it the ticket, the brief, each later directive and the report of the agent before it. Never send a second ticket to an agent. A long thread compacts, loses detail and reads the same files again. No fence yet
+- Send a message to an agent only for an event. An event is a new directive, a merge that it must take, or an answer that it asked for. Do not ask for its status. Read its report, its branch or its review file. No fence yet
+- If the user changes a rule during the run, replace the rule in one rules file. Do not append a section that overrides an earlier one. Name the open tickets that the change touches. Only those get a new review round, and that round counts against the cap. No fence yet
+- Land first the pull request that other tickets wait for. A small pull request that lands before it makes it merge the default branch again and can make its review stale. No fence yet
 
 ## 1. Check the start state
 
@@ -38,13 +43,13 @@ Way A, subagents in the session:
 
 1. Find the base ref as step 2 of SKILL.md says. Run `git fetch origin`.
 2. For each ticket of the frontier, make a worktree: `git worktree add --detach <queue dir>/<task key> <base ref>`. The queue folder is `../<repo>-queue`, and the task key is as step 2 of SKILL.md says. The worktree option of the agent tool also works.
-3. Start one subagent in each worktree, with at most 3 at the same time. Give it this short brief: "Open the `SKILL.md` of the `build` skill and follow it for this one ticket: <absolute ticket path or issue>. Do not ask questions. Decide, and list each decision in the report. On exit 21 of the merge gate, stop at the hand-off. Never pass `--owner-word`. End with the build report."
+3. Start one subagent in each worktree, with at most 2 at the same time. Give it this short brief: "Open the `SKILL.md` of the `build` skill and follow it for this one ticket: <absolute ticket path or issue>. Do not ask questions. Decide, and list each decision in the report. On exit 21 of the merge gate, stop at the hand-off. Never pass `--owner-word`. End with the build report."
 4. When a subagent ends, read its build report. Run `git fetch origin`, then the dry run of step 3 again. Start each ticket that is now free.
 5. A subagent in the session is not headless. So the orchestrator handles each high-risk merge itself, in step 6. Then the word of the user stays in the one context that heard it.
 
 Way B, the queue runner:
 
-1. Run `node scripts/build-queue.mjs --drain --parallel 3 --retries 1 --timeout 90 --cleanup`. In Codex, add `--agent codex`. Each agent is a fresh headless run of `/build <ticket>` in its own worktree.
+1. Run `node scripts/build-queue.mjs --drain --parallel 2 --retries 1 --timeout 90 --cleanup`. In Codex, add `--agent codex`. Each agent is a fresh headless run of `/build <ticket>` in its own worktree.
 2. Run it as a background command of the agent tool. The tool must tell you when the command ends. If the tool has no such command, run it in the foreground with the longest time limit of the tool. If the tool stops it, run the same command again. The lock and the in-work check make a second run safe.
 3. When it ends, read `report.json` in the queue folder.
 

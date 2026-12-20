@@ -35,12 +35,12 @@ Run it from the repo root.
 ```bash
 node skills/build/scripts/build-queue.mjs --dry-run          # print the plan, change nothing
 node skills/build/scripts/build-queue.mjs                    # one pass, one agent at a time
-node skills/build/scripts/build-queue.mjs --parallel 3 --max 10
+node skills/build/scripts/build-queue.mjs --parallel 2 --max 10
 node skills/build/scripts/build-queue.mjs --agent codex
 node skills/build/scripts/build-queue.mjs --agent-cmd 'my-agent --task {prompt}'
 node skills/build/scripts/build-queue.mjs --watch 300        # repeat every 300 seconds
 node skills/build/scripts/build-queue.mjs --cleanup          # first remove merged queue worktrees
-node skills/build/scripts/build-queue.mjs --drain --parallel 3 --retries 1 --timeout 90 --cleanup
+node skills/build/scripts/build-queue.mjs --drain --parallel 2 --retries 1 --timeout 90 --cleanup
 ```
 
 - `--parallel <n>` runs up to n agents at the same time. The default is 1.

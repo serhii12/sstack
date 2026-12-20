@@ -100,7 +100,13 @@ Held by: skills/peer-review/scripts/review-lint.mjs
 If the caller asks for a follow-up review of the commits after an earlier review, keep the earlier blocks of the review file. The base is the sha after `to` on the last `Range:` line. Append a `## Follow-up` block with its own `Range:` line and its findings. Number them on from the last `S` and `P` numbers.
 Held by: skills/peer-review/scripts/review-lint.mjs
 
-Do not run the review again and again until it is clean. After the fixes, the caller runs one follow-up review of the fix commits. A follow-up starts one fresh subagent with both briefs, and it writes both blocks. If the user asks for more reviews, run them.
+Do not run the review again and again until it is clean. A review file holds at most 3 rounds: the first review and two follow-ups. A person can set another cap with `maxReviewRounds` in `.stack/risk.json` on the default branch. Pass the same number to `review-lint.mjs --max-rounds`. At the cap, stop. Report the open findings to the user. Hitting the cap is not approval.
+Held by: skills/peer-review/scripts/review-lint.mjs, skills/land/scripts/land-check.mjs, tests/scripts/review-lint.test.mjs, tests/scripts/land-check.test.mjs
+
+A follow-up starts one fresh subagent with both briefs, and it writes both blocks. It reads only the fix commits and the open `high` and `medium` findings. It adds no `low` finding. The subagent names a new low finding in its reply under `Deferred lows:`, and the caller puts that line in the build report.
+Held by: skills/peer-review/scripts/review-lint.mjs, tests/scripts/review-lint.test.mjs
+
+Do not fix a `low` finding in the review loop. A fix changes a file, so the review goes stale and one more round starts. Leave a low finding `open`, or set `won't fix: <reason>`. An open `low` finding does not block the merge.
 No fence yet
 
 If no file changed after the reviewed commit, skip the follow-up review. Example: you only set a `low` finding to `won't fix: <reason>` in the review file. A fix that changes any file leaves the head uncovered. The merge gate then reports `stale`, even when the fix is small or fixes only `low` findings. The gate cannot check that a fix touched only the lines in `Where:`. So run the follow-up for every code fix. Its range is only the fix commits, so it stays small.
