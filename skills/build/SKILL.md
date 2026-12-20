@@ -20,6 +20,7 @@ One ticket: `/build <ticket>`. Do the steps below. All tickets: `/build all`, `/
 - `build` can run in the background, so it must not wait for an answer in the middle of a step. If a step says "ask" and nobody can answer, take the safe branch that the step names. Put the question in the report. No fence yet
 - Never skip the git hooks. Never use `--no-verify` or `-n`. If a hook fails, read its output. Fix the cause. Commit again. Held by: hooks/guard-git.mjs
 - If the user asks you to skip a step, say in one line what is lost. Then skip it. Such a step can be the failing test first, the review or `prove`. Name each skipped step in the report. A request never lifts the rule above. If a step cannot run, report it as `not run`. No fence yet
+- To wait for a lock, a port or a file, run `node scripts/wait-for.mjs` (`lock acquire <name>`, `port <n> --free|--open`, `file <path>`). To wait for a long command, use the background wait of your agent tool. Never write a `sleep` loop, and never sleep more than 30 seconds in one command. Release a lock with `lock release <name>` when you are done. Held by: hooks/guard-git.mjs, skills/build/scripts/wait-for.mjs, tests/scripts/wait-for.test.mjs, tests/hooks/guard-git.test.mjs, tests/hooks/redteam.test.mjs
 - Never report a pass that you did not see. At every step, `untested` is a valid result. No fence yet
 
 ## 1. Read the ticket
@@ -72,8 +73,7 @@ Then read `../code-craft/references/RULES.md`. If the ticket touches a file that
 - If a test fails and the diff does not touch it or the code that it covers, rerun that one test file alone, once. If it passes, add it to the quarantine file `docs/agents/flaky.md` and go on. Open no pull request and no issue for a flake. A flake that the diff causes is a real failure: fix it. The format is in `../land/references/REFERENCE.md`, section "The quarantine file". Then run `node ../land/scripts/flaky-lint.mjs` with the project root as the working folder. Held by: skills/land/scripts/flaky-lint.mjs, tests/scripts/flaky-lint.test.mjs (the file format only)
 - If you see a shallow module or a missing module boundary outside the ticket, do not change it. Write it in the report under `Design notes:`. No fence yet
 - A checkout of its own does not isolate dev-server ports or shared databases. Before you trust what a port serves, make sure that your process answers on it (`lsof -i :<port>`). Do not run schema experiments against a shared database. No fence yet
-- Resolve lockfile conflicts by regenerating the lockfile with the package manager. Never merge it by hand. No fence yet
-- If you cannot resolve a conflict with confidence, stop. Report the conflict. Do not guess. No fence yet
+- Resolve lockfile conflicts by regenerating the lockfile with the package manager. Never merge it by hand. If you cannot resolve another conflict with confidence, stop and report it. Do not guess. No fence yet
 
 ## 5. Commit
 

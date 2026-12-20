@@ -312,3 +312,35 @@ describe("guard-git: protected paths are judged by what the command does to them
     assertBlocked(bash("find .githooks -delete", process.cwd()), /Fix:/u);
   });
 });
+
+describe("guard-git: hand-written waits are refused", () => {
+  const WAIT_FOR = /node \.agents\/skills\/build\/scripts\/wait-for\.mjs/u;
+
+  it("blocks an until loop that sleeps, and names wait-for and the background wait of the agent tool", () => {
+    const result = bash("until mkdir /x/bun-check.lock 2>/dev/null; do sleep 7; done", process.cwd());
+    assertBlocked(result, WAIT_FOR);
+    assert.match(result.stderr, /background wait of your agent tool/u);
+    assert.match(result.stderr, /while or until loop/u);
+  });
+
+  it("blocks a while loop that sleeps, also inside bash -c", () => {
+    assertBlocked(bash("while true; do sleep 1; done", process.cwd()), WAIT_FOR);
+    assertBlocked(bash("bash -c 'while ! test -f x; do sleep 1; done'", process.cwd()), WAIT_FOR);
+  });
+
+  it("blocks one sleep of more than 30 seconds and lets 30 seconds or less run", () => {
+    assertBlocked(bash("sleep 31", process.cwd()), /more than 30 seconds/u);
+    assertBlocked(bash("sleep 1m", process.cwd()), WAIT_FOR);
+    for (const command of ["sleep 30", "sleep 5 && ls", "sleep 0.5"]) {
+      const result = bash(command, process.cwd());
+      assert.equal(result.status, 0, `${command}: ${result.stderr}`);
+    }
+  });
+
+  it("does not block quoted text that holds a loop and sleep", () => {
+    for (const command of ['echo "until done; sleep"', "echo 'while true; do sleep 1; done'", 'git commit -m "until x; sleep 100"']) {
+      const result = bash(command, process.cwd());
+      assert.equal(result.status, 0, `${command}: ${result.stderr}`);
+    }
+  });
+});
