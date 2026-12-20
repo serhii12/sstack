@@ -43,7 +43,7 @@ node skills/build/scripts/build-queue.mjs --cleanup          # first remove merg
 node skills/build/scripts/build-queue.mjs --drain --parallel 2 --retries 1 --timeout 90 --cleanup
 ```
 
-- `--parallel <n>` runs up to n agents at the same time. The default is 1.
+- `--parallel <n>` runs up to n agents at the same time. The value is 1 or 2, and the default is 2. A higher value fails.
 - `--max <n>` caps the tickets that one pass starts.
 - `--dir <folder>` sets the folder for worktrees and logs. The default is `../<repo>-queue`.
 - `--watch <seconds>` repeats the pass. A ticket starts in a later pass, after its blocker merges.

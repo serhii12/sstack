@@ -25,7 +25,7 @@
 // Usage: node skills/build/scripts/build-queue.mjs [options]
 //   --agent claude|codex   the agent to run (default claude): `claude -p "/build <ticket>"` or `codex exec "$build <ticket>"`
 //   --agent-cmd '<cmd>'    any command. It must contain {prompt}. It is split in words, with no shell.
-//   --parallel <n>         run up to n agents at the same time (default 1)
+//   --parallel <n>         run up to n agents at the same time, 1 or 2 (default 2)
 //   --max <n>              start at most n tickets in one pass (default: no cap)
 //   --dir <folder>         the folder for the worktrees and logs (default ../<repo>-queue)
 //   --once                 do one pass (default)
@@ -123,9 +123,12 @@ export function splitCommand(text) {
   return words;
 }
 
+/** The most builders that run at the same time. A brief or a command cannot raise it. */
+export const MAX_PARALLEL = 2;
+
 /** Read the options. Throws UsageError. */
 export function parseArgs(argv) {
-  const o = { agent: "claude", agentCmd: null, parallel: 1, max: Infinity, dir: null, watch: null, cleanup: false, dryRun: false, help: false, timeout: null, retries: 0, lockMinutes: 20, drain: false, maxPasses: 50 };
+  const o = { agent: "claude", agentCmd: null, parallel: MAX_PARALLEL, max: Infinity, dir: null, watch: null, cleanup: false, dryRun: false, help: false, timeout: null, retries: 0, lockMinutes: 20, drain: false, maxPasses: 50 };
   const need = (i, name) => {
     if (i + 1 >= argv.length) throw new UsageError(`${name} needs a value.`);
     return argv[i + 1];
@@ -139,7 +142,10 @@ export function parseArgs(argv) {
     if (a === "-h" || a === "--help") o.help = true;
     else if (a === "--agent") o.agent = need(i++, a);
     else if (a === "--agent-cmd") o.agentCmd = need(i++, a);
-    else if (a === "--parallel") o.parallel = posInt(need(i++, a), a);
+    else if (a === "--parallel") {
+      o.parallel = posInt(need(i++, a), a);
+      if (o.parallel > MAX_PARALLEL) throw new UsageError(`--parallel ${o.parallel} is over the limit of ${MAX_PARALLEL} agents at the same time. More builders on one machine slow each other down and wait on shared locks. Fix: pass --parallel 1 or --parallel ${MAX_PARALLEL}.`);
+    }
     else if (a === "--max") o.max = posInt(need(i++, a), a);
     else if (a === "--dir") o.dir = need(i++, a);
     else if (a === "--watch") o.watch = posInt(need(i++, a), a);

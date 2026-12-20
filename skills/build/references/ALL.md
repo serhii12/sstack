@@ -53,7 +53,7 @@ Way B, the queue runner:
 2. Run it as a background command of the agent tool. The tool must tell you when the command ends. If the tool has no such command, run it in the foreground with the longest time limit of the tool. If the tool stops it, run the same command again. The lock and the in-work check make a second run safe.
 3. When it ends, read `report.json` in the queue folder.
 
-The tests of the queue runner hold the drain loop, the lock, the in-work check and `SSTACK_HEADLESS`. Held by: skills/build/scripts/build-queue.mjs, tests/scripts/build-queue.test.mjs
+The tests of the queue runner hold the drain loop, the lock, the in-work check, `SSTACK_HEADLESS` and the cap of 2 agents. A `--parallel` value over 2 fails. Held by: skills/build/scripts/build-queue.mjs, tests/scripts/build-queue.test.mjs
 
 ## 5. Handle a failed ticket
 

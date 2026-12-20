@@ -155,6 +155,16 @@ rmSync(me, { recursive: true });
   assert.equal(peak(2), 2);
 });
 
+test("--parallel: the default is 2, and a value over 2 fails, so a brief cannot loosen the cap", async () => {
+  const { parseArgs, MAX_PARALLEL } = await import("../../skills/build/scripts/build-queue.mjs");
+  assert.equal(MAX_PARALLEL, 2);
+  assert.equal(parseArgs([]).parallel, 2);
+  assert.equal(parseArgs(["--parallel", "1"]).parallel, 1);
+  assert.throws(() => parseArgs(["--parallel", "3"]), /over the limit of 2[\s\S]*Fix: /);
+  const r = spawnSync(process.execPath, [SCRIPT, "--parallel", "5", "--dry-run"], { encoding: "utf8", env: GIT_ENV });
+  assert.equal(r.status, 2);
+});
+
 test("--dry-run prints the plan and changes nothing", () => {
   const w = world();
   ticket(w, "01-slugify.md", TICKET("open"));
@@ -536,7 +546,8 @@ test("a pass that lost its lock starts no more tickets and leaves the lock of th
 appendFileSync(${JSON.stringify(join(w.base, "started.txt"))}, process.argv[2].split("/").pop() + "\\n");
 writeFileSync(${JSON.stringify(lock)}, JSON.stringify({ pid: 999999999, time: "x" }));
 `);
-  const r = runWith(w, `node ${thief} {prompt}`, []);
+  // One agent at a time, so the second ticket starts only after the first agent took the lock.
+  const r = runWith(w, `node ${thief} {prompt}`, ["--parallel", "1"]);
   assert.equal(r.code, 4, r.out + r.err);
   assert.deepEqual(readFileSync(join(w.base, "started.txt"), "utf8").trim().split("\n"), ["01-first.md"], "the second ticket must not start");
   assert.match(r.out, /skip .*02-second\.md: this pass lost its lock to another pass/);
