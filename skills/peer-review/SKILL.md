@@ -100,6 +100,8 @@ Held by: skills/peer-review/scripts/review-lint.mjs
 If the caller asks for a follow-up review of the commits after an earlier review, keep the earlier blocks of the review file. The base is the sha after `to` on the last `Range:` line. Append a `## Follow-up` block with its own `Range:` line and its findings. Number them on from the last `S` and `P` numbers.
 Held by: skills/peer-review/scripts/review-lint.mjs
 
+A finding kind that repeats across tasks belongs in a lint rule or a test, not in review. `node ../improve-codebase/scripts/finding-repeats.mjs` lists the kinds that repeat. No fence yet
+
 Do not run the review again and again until it is clean. After the fixes, the caller runs one follow-up review of the fix commits. A follow-up starts one fresh subagent with both briefs, and it writes both blocks. If the user asks for more reviews, run them.
 No fence yet
 
