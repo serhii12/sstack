@@ -1,7 +1,7 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, mkdirSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -154,6 +154,25 @@ test("a hold with a dead pid is freed", () => {
   assert.equal(r.json.holder, "me");
   assert.match(r.json.freed.join(" "), /ghost/);
   assert.match(r.json.freed.join(" "), /dead/);
+});
+
+test("a repeat acquire by the same holder does not keep a hold with a dead pid", () => {
+  const root = repo();
+  const dead = Number(spawnSync("node", ["-e", "process.stdout.write(String(process.pid))"], { encoding: "utf8" }).stdout);
+  const live = process.pid;
+  assert.equal(run(root, "lock", "acquire", "re", "--holder", "A", "--pid", String(dead)).status, 0);
+  const again = run(root, "lock", "acquire", "re", "--holder", "A", "--pid", String(live), "--timeout", "10");
+  assert.equal(again.status, 0, again.stderr);
+  const hold = JSON.parse(readFileSync(join(lockDir(root, "re"), "holder.json"), "utf8"));
+  assert.equal(hold.pid, live, "the hold has the live pid");
+  // B must not free the hold of A and take the lock too.
+  const b = run(root, "lock", "acquire", "re", "--holder", "B", "--timeout", "1");
+  assert.equal(b.status, EXIT.TIMEOUT, b.stdout);
+  assert.equal(b.json.heldBy.holder, "A");
+  // A repeat acquire of a live hold is still reentrant.
+  const live2 = run(root, "lock", "acquire", "re", "--holder", "A", "--pid", String(live));
+  assert.equal(live2.status, 0, live2.stderr);
+  assert.equal(live2.json.reentrant, true);
 });
 
 test("a hold older than the stale limit is freed", () => {

@@ -218,7 +218,11 @@ async function lockAcquire(name, opts) {
     return createExclusive(paths.holder, hold) ? hold : null;
   };
 
-  // A repeat acquire by the same holder keeps the hold it has.
+  // A repeat acquire by the same holder keeps the hold it has. First free a hold with a dead pid or
+  // past the stale limit, also a hold of this holder. Else the hold keeps the dead pid, and another
+  // waiter frees it and takes the lock while this holder still thinks it holds it.
+  const freedFirst = freeStaleHold(paths, opts.stale);
+  if (freedFirst) freed.push(freedFirst);
   const existing = readJson(paths.holder);
   if (existing !== null && existing.holder === holder) {
     dropTicket();
