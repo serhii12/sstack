@@ -100,6 +100,8 @@ Held by: skills/peer-review/scripts/review-lint.mjs
 If the caller asks for a follow-up review of the commits after an earlier review, keep the earlier blocks of the review file. The base is the sha after `to` on the last `Range:` line. Append a `## Follow-up` block with its own `Range:` line and its findings. Number them on from the last `S` and `P` numbers.
 Held by: skills/peer-review/scripts/review-lint.mjs
 
+A finding kind that repeats across tasks belongs in a lint rule or a test, not in review. `node ../improve-codebase/scripts/finding-repeats.mjs` lists the kinds that repeat. No fence yet
+
 Do not run the review again and again until it is clean. A review file holds at most 3 rounds: the first review and two follow-ups. A person can set another cap with `maxReviewRounds` in `.stack/risk.json` on the default branch. Pass the same number to `review-lint.mjs --max-rounds`. At the cap, stop. Report the open findings to the user. Hitting the cap is not approval.
 Held by: skills/peer-review/scripts/review-lint.mjs, skills/land/scripts/land-check.mjs, tests/scripts/review-lint.test.mjs, tests/scripts/land-check.test.mjs
 
