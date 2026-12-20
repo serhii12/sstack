@@ -31,19 +31,19 @@ If `GLOSSARY.md` or `docs/adr/` exists, read the glossary and the decision recor
 
 ## Remove secrets first
 
-Before you show a command, an output or a captured file, write `<REDACTED>` in place of every secret. This rule also applies to the notebook. Pass credentials to the command through environment variables. Quote only the lines that carry the signal. If the redacted output does not give enough information to find the bug, say so and ask the user.
+Before you show a command, an output or a captured file, write `<REDACTED>` in place of every secret. This rule also applies to the notebook. Pass credentials to the command through environment variables. Quote only the lines that show the bug. If the redacted output does not give enough information to find the bug, say so and ask the user.
 No fence yet
 
 ## Keep a notebook
 
 The "notebook" is the running record of the diagnosis. Write each entry as soon as its step is complete. Save the notebook as a file outside the repo, at `$TMPDIR/sstack/diagnose-<short-name>.md`. Do not write it with a shell command. If `TMPDIR` is not set, use `/tmp`. Each entry holds the cause that you tested, the exact command, what happened, and what it rules in or out. For the format, read [REFERENCE.md](references/REFERENCE.md#notebook-format).
 
-A disproved cause is a result. Write it down with its evidence, then move on.
+A disproved cause is a result. Record it with its evidence, then continue.
 No fence yet
 
 ## Phase 1: One command that goes red on the bug
 
-This phase is the hard phase. If you have a fast pass or fail signal that goes red on this bug, you will find the cause. Without the signal, reading code will not find it.
+This phase is the hard phase. With a fast pass or fail command that goes red on this bug, you can find the cause. Without it, reading code does not find the cause.
 
 Build the command with a failing test at the boundary that reaches the bug. If no test can reach the bug, read [REFERENCE.md](references/REFERENCE.md#ways-to-build-the-command). It lists the other ways in order.
 
@@ -51,7 +51,7 @@ If the failure happens only sometimes, raise the reproduction rate until you can
 
 If you cannot build the command, stop and say so. List what you tried. Ask the user for access to an environment that reproduces the bug, or for a redacted capture. Temporary logging on your branch needs no permission.
 
-You are done with this phase when you ran one command at least once. Show the invocation and the redacted output. The command must have these properties:
+After you run one command at least once, this phase is done. Show the invocation and the redacted output. The command must have these properties:
 
 - It is red on this bug. It checks the exact symptom of the user. "It did not crash" is not a check.
 - It is repeatable. It gives the same verdict on every run, or a stated rate as counts.
@@ -65,7 +65,7 @@ No fence yet
 
 Run the command and watch it go red. Make sure that it shows the failure that the user described. A nearby failure is a different bug. Capture the exact symptom (error message, wrong output, timing), so that you can compare the fix with it.
 
-Then shrink the command to the smallest case that still goes red. Cut one input, caller, setting or step at a time, and run the command again. You are done when removing any one remaining piece makes the command go green. The small case becomes the regression test in Phase 5.
+Then shrink the command to the smallest case that still goes red. Cut one input, caller, setting or step at a time. After each cut, run the command again. This step is done when removing any one remaining piece makes the command go green. The small case becomes the regression test in Phase 5.
 No fence yet
 
 ## Phase 3: Rank the causes before you test one
@@ -79,7 +79,7 @@ Use this form for each prediction:
 
 > If <X> is the cause, then <changing Y> makes the bug go away and <changing Z> makes it worse.
 
-If you cannot state the prediction, sharpen the cause or drop it. The user can read the list in the notebook. The user can know of a recent change, or of a cause that is already ruled out. Do not wait for an answer. Test the top cause next. If the user ranks the list again, follow the new order.
+If you cannot state the prediction, make the cause more specific or remove it. The user can read the list in the notebook. The user can know of a recent change, or of a cause that is already ruled out. Do not wait for an answer. Test the top cause next. If the user ranks the list again, follow the new order.
 
 If a fix leaves a new symptom, write a new `Ranked causes:` list in the notebook before the next change.
 
@@ -112,17 +112,17 @@ If the existing failing test already is the regression test, say so. Then do the
 1. Turn the shrunk case into a failing test at the boundary.
 2. Watch the test fail on the symptom. If you forced the red with a change to code or a fixture, diff it against a clean copy. The diff must show the change.
 3. Apply the fix. Watch the test pass.
-4. Run the Phase 1 command again on the original case. If it is still red, go back to Phase 3 and write a new `Ranked causes:` list first. For a flaky bug, show the new rate as counts, for example "0 of 1,000 runs".
+4. Run the Phase 1 command again on the original case. If it is still red, return to Phase 3 and write a new `Ranked causes:` list first. For a flaky bug, show the new rate as counts, for example "0 of 1,000 runs".
 No fence yet
 
-## Phase 6: Clean up, prove and ship
+## Phase 6: Remove debug code, prove and ship
 
 Before you say that the work is done, make sure that each item is true:
 
 - The Phase 1 command no longer reproduces the bug.
 - The regression test passes, or you wrote down the missing boundary.
 - A grep for the debug prefix finds nothing.
-- You deleted the throwaway scripts, or moved them to a folder that is clearly marked for debug.
+- You deleted the throwaway scripts, or moved them to a folder that is marked for debug.
 
 If another workflow owns the fix round, return the fix and both runs to that caller. Never start a second ship run. Otherwise follow these steps:
 

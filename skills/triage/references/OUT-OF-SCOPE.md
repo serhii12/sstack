@@ -28,19 +28,19 @@ The renderer uses one color palette that it reads at build time. A second theme 
 - #87: "Night theme for accessibility"
 ```
 
-The reason must last. Name the scope of the project, a technical limit or a strategic choice. "We are busy now" is not a rejection. It is a delay, so do not record it here.
+The reason must stay true over time. Name the scope of the project, a technical limit or a strategic choice. "We are busy now" is not a rejection. It is a delay, so do not record it here.
 
 ## When to read the records
 
-In step 1, read every file in `.out-of-scope/`. Match by idea, not by words: "night theme" matches `dark-mode.md`. If a file matches, show it to the maintainer with its reason. Ask if that decision still stands. The maintainer has three choices:
+In step 1, read every file in `.out-of-scope/`. Match by idea, not by words: "night theme" matches `dark-mode.md`. If a file matches, show it to the maintainer with its reason. Ask whether that decision still stands. The maintainer has three choices:
 
 - Confirm: add the new issue to "Prior requests" of the file. Then close the issue as a rejected enhancement.
 - Reconsider: delete or update the file. Then triage the issue as normal.
-- Disagree that they match: triage the issue as normal.
+- No match: triage the issue as normal.
 
 ## When to write a record
 
-If the maintainer rejects an enhancement as `wontfix`, write a record. This applies to an enhancement pull request too, so the same request does not come back as new code. Write one in no other case. Do not write one for a bug. Do not write one for a feature that exists already. That feature is built, not rejected, and a record of it gives false matches later. For that case, the Triage Decision points to the place where the feature lives.
+If the maintainer rejects an enhancement as `wontfix`, write a record. This applies to an enhancement pull request too, so the same request does not appear again as new code. Write one in no other case. Do not write one for a bug. Do not write one for a feature that exists already. That feature is built, not rejected, and a record of it gives false matches later. For that case, the Triage Decision points to the place of the feature.
 
 The steps:
 
@@ -50,4 +50,4 @@ The steps:
 4. Post the Triage Decision. Name the file on its `Where:` line.
 5. Close the issue with the `wontfix` label.
 
-If the maintainer changes a decision later, delete the file. Do not open the old issues again. They are history.
+If the maintainer changes a decision later, delete the file. Do not reopen the old issues. They stay as a record.

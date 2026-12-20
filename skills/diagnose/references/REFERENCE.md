@@ -4,30 +4,30 @@ Long reference for [SKILL.md](../SKILL.md). Read the part you need.
 
 ## Ways to build the command
 
-Roughly in order of preference:
+In order of preference:
 
-1. **A failing test** at whatever boundary reaches the bug: unit, integration or end to end.
-2. **An HTTP script** (curl or similar) against a running dev server.
-3. **A CLI run** with a fixture input. Compare its output with a known-good copy.
-4. **A headless browser script** (Playwright or Puppeteer) that drives the UI. It checks the DOM, the console or the network.
-5. **A replayed capture.** Save a real request, payload or event log to disk. Replay it through the code path on its own.
-6. **A throwaway script.** Start a small part of the system (one service, fake dependencies). It must reach the code path of the bug with one function call.
-7. **A fuzz loop.** If the bug is "sometimes wrong output", run 1,000 random inputs and look for the failure.
-8. **A bisection script.** If the bug appeared between two known states (a commit, a dataset, a version), write a script. The script sets up a state, checks it and exits pass or fail. Then `git bisect run` can drive it.
-9. **A differential run.** Run the same input through the old and new versions, or two configs, and compare the outputs.
-10. **A person in the loop.** This is the last resort. If a person must click, write a short script that prompts them for each step. The script prints their answers in a form that you can read back. Then the loop stays structured.
+1. A failing test at whatever boundary reaches the bug: unit, integration or end to end.
+2. An HTTP script (curl or similar) against a running dev server.
+3. A CLI run with a fixture input. Compare its output with a known-good copy.
+4. A headless browser script (Playwright or Puppeteer) that drives the UI. It checks the DOM, the console or the network.
+5. A replayed capture. Save a real request, payload or event log to disk. Replay it through the code path on its own.
+6. A throwaway script. Start a small part of the system (one service, fake dependencies). It must reach the code path of the bug with one function call.
+7. A fuzz loop. If the bug is "sometimes wrong output", run 1,000 random inputs and find the failure.
+8. A bisection script. If the bug appeared between two known states (a commit, a dataset, a version), write a script. The script prepares a state, checks it and exits pass or fail. Then `git bisect run` can drive it.
+9. A differential run. Run the same input through the old and new versions, or two configs, and compare the outputs.
+10. A person in the loop. This is the last resort. If a person must click, write a short script that prompts them for each step. The script prints their answers in a form that you can read back. Then the loop stays structured.
 
-When you build the right command, most of the work is complete.
+After you build the right command, most of the work is done.
 
 ## Make the command faster and sharper
 
-Treat the command as a product. When you have one, improve it:
+When you have the command, improve it:
 
-- **Faster.** Cache setup, skip unrelated startup work, run fewer tests.
-- **Sharper.** Check the exact symptom. "It did not crash" is not a check.
-- **More repeatable.** Pin the time, seed the random generator, isolate the filesystem, block the network.
+- Faster. Cache setup, skip unrelated startup work, run fewer tests.
+- More exact. Check the exact symptom. "It did not crash" is not a check.
+- More repeatable. Pin the time, seed the random generator, isolate the filesystem, block the network.
 
-A flaky command that takes 30 seconds is barely better than no command. Aim for a repeatable command that takes 2 seconds.
+A flaky command that takes 30 seconds is barely better than no command. Build a repeatable command that takes 2 seconds.
 
 ## Failures that happen only sometimes
 

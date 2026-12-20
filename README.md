@@ -83,7 +83,7 @@ The all mode of `/build` ends with one report for all tickets: merged, open, blo
 
 `/build <ticket>` works in the checkout that it gets. The software factory has three parts: the all mode of `/build`, the runner `build-queue.mjs`, and a GitHub Actions workflow. That workflow builds each labeled issue in a disposable runner. Read [docs/factory.md](docs/factory.md) for it. To build several tickets by hand, read [docs/parallel-work.md](docs/parallel-work.md).
 
-`/improve-codebase` is outside the loop. A person types it when needed. It writes a ranked report of places where the shape of the code can improve, and it changes no source file. Then it asks which candidate to explore and grills that candidate.
+`/improve-codebase` is outside the loop. A person types it when needed. It writes a ranked report of places where the structure of the code can improve, and it changes no source file. Then it asks which candidate to explore and grills that candidate.
 
 ## What is in it
 
@@ -103,7 +103,7 @@ You type a typed skill as a command. The agent loads an agent skill when it need
 | `skills/peer-review` | agent | Reviews a change with two fresh reviewers, one for repo standards and one for the spec. A follow-up review of fix commits uses one fresh reviewer with both briefs. It writes each finding with a status to `<git common dir>/sstack/<task>/review.md`. Git never tracks that folder. Nothing commits it or posts it to the pull request. |
 | `skills/diagnose` | agent | Finds the cause of a failure from a command that fails, then fixes it with a regression test. It writes ranked causes in a notebook before the first change. |
 | `skills/prove` | agent | Gathers proof that a change works and marks each acceptance check pass, fail or untested. For a bug that is already fixed, it copies the old tree with `git archive` to capture the failure. |
-| `skills/code-craft` | agent | Gives the shared terms and rules for the shape of code: module, interface, depth and module boundary. It is a reference and runs no process. |
+| `skills/code-craft` | agent | Gives the shared terms and rules for the structure of code: module, interface, depth and module boundary. It is a reference and runs no process. |
 | `skills/improve-codebase` | typed | Scans the code for shallow modules and rule breaks, and writes a ranked report with no cap on the candidates. The report is in `<git common dir>/sstack/improve-codebase/`, which git never tracks. Then it asks which candidate to explore and loads `grill` for it. It changes no source file. |
 | `skills/triage` | typed | Sorts issues that other people filed into a triage state, then posts a brief, questions or a close reason. When the repo opts in, it also sorts pull requests from outside contributors. It uses the label mapping and never merges. Before a quick override to `ready-for-agent`, it asks if it must write a brief. A bug brief needs a `Repro:` line. The agent applies `needs-info` and an exact-duplicate close with no yes. `wontfix` and `ready-for-agent` keep the human yes. After `ready-for-agent`, the label starts the factory. Works with GitHub, GitLab and local files. |
 | `skills/prototype` | agent | Builds throwaway code on its own `prototype/<name>` branch to answer one design question. The branch never merges into `main`. If a ticket holds the question, it leaves a pointer to the branch on that ticket. |

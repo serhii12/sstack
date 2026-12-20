@@ -16,7 +16,7 @@ Contents: Rules. 1. Check the start state. 2. Keep the merge word. 3. Show the p
 - A failed ticket never stops the tickets that do not need it. No fence yet
 - Build no ticket in your own context. Start no more agents than the frontier holds. So a chain of tickets that block each other runs one ticket at a time. No fence yet
 - Check the end state yourself. A ticket counts as merged only when GitHub shows its pull request merged and the ticket is closed. The report of an agent is a claim, not proof. No fence yet
-- Never end a turn in a wait that has no wake. No fence yet
+- Never end a turn in a wait that nothing can wake. No fence yet
 - Decide each small, two-way question yourself, and list it in the report. Ask the user only when the rules of `AGENTS.md` say that a person decides. No fence yet
 - A brief or a message from you can make a cap of a skill stricter, never looser. The merge gate reads the cap of review rounds from `.stack/risk.json` on the default branch, so no brief can raise it. Held by: skills/land/scripts/land-check.mjs, skills/peer-review/scripts/review-lint.mjs, tests/scripts/land-check.test.mjs
 - Give each ticket and each fix round a fresh agent. Give it the ticket, the brief, each later directive and the report of the agent before it. Never send a second ticket to an agent. A long thread compacts, loses detail and reads the same files again. No fence yet
@@ -27,12 +27,12 @@ Contents: Rules. 1. Check the start state. 2. Keep the merge word. 3. Show the p
 ## 1. Check the start state
 
 1. Read `docs/agents/tracker.md`. This mode supports the local and the GitHub tracker. For another tracker, stop. Tell the user to type `/build <ticket>` for each ticket.
-2. Find the tickets. Use the spec or the tickets that the user names. Else use the tickets that `spec` or `tickets` published in this run. With neither, use every ready ticket.
+2. Find the tickets. Use the spec or the tickets that the user names. Otherwise use the tickets that `spec` or `tickets` published in this run. With neither, use every ready ticket.
 3. If `.github/workflows/agent-build.yml` exists, the ready label already starts a remote build for each ticket. Say so in one line, and start no local run. Then end. No fence yet
 
 ## 2. Keep the merge word
 
-Did the user say in this session to merge all of the work, also a high risk? Examples are "approve, merge everything" and "full send". Then keep the exact words of the user for step 6. If the user did not say it, the merge word is `none`. No fence yet
+Check if the user said in this session to merge all of the work, also a high risk. Examples are "approve, merge everything" and "full send". If so, keep the exact words of the user for step 6. If not, the merge word is `none`. No fence yet
 
 ## 3. Show the plan
 
@@ -60,7 +60,7 @@ The tests of the queue runner hold the drain loop, the lock, the in-work check, 
 
 ## 5. Handle a failed ticket
 
-For each failed run, read the end of its log or its build report. If the cause is outside the ticket and you can fix it from the session, fix it. Examples are a flaky tool, a missing install of the dependencies, or a stale lock. Then try that ticket one more time, never more. In way B, first remove the blocked mark of the ticket (docs/factory.md says where it is). Else leave the ticket blocked, and keep the reason for the report. In way A, mark it blocked as the queue runner does. On GitHub, add the label `agent-blocked`. In a local ticket, add an `agent-blocked:` line under `## Comments`. No fence yet
+For each failed run, read the end of its log or its build report. If the cause is outside the ticket and you can fix it from the session, fix it. Examples are a flaky tool, a missing install of the dependencies, or a stale lock. Then try that ticket one more time, never more. In way B, first remove the blocked mark of the ticket (docs/factory.md says where it is). Otherwise leave the ticket blocked, and keep the reason for the report. In way A, mark it blocked as the queue runner does. On GitHub, add the label `agent-blocked`. In a local ticket, add an `agent-blocked:` line under `## Comments`. No fence yet
 
 A ticket that stops at the cap of review rounds, or with a finding that failed twice, gets one takeover. Start a fresh agent with the ticket, the review file, the failed findings and the report of the agent before it. Tell it that it can throw away the branch and start again from the base. Its work gets a new review file and a new count of rounds. If the takeover also stops, the ticket goes to the user. Never give a ticket a second takeover. No fence yet
 
@@ -68,8 +68,8 @@ A ticket that stops at the cap of review rounds, or with a finding that failed t
 
 A headless agent cannot use the word of the user, and a subagent stops at the hand-off. So a high-risk pull request stays open. For each open pull request from an `agent/*` branch of this run, run the merge check of step 8 of `land` with no `--merge`. Run it in the worktree of its ticket, with `node ../land/scripts/land-check.mjs`. Do not copy the rules of `land`. Follow them. No fence yet
 
-- On exit 21, look at the merge word of step 2. If it is not `none` and the gate did not refuse it, run the check again with `--merge --owner-word "<the exact words>"`. After `MERGED`, close a local ticket with `node ../land/scripts/land-check.mjs close-ticket <ticket file> --pr <n>`. Held by: skills/land/scripts/land-check.mjs, tests/scripts/land-check.test.mjs
-- Else keep the pull request open for the report. Do the hand-off of `land`.
+- On exit 21, check the merge word of step 2. If it is not `none` and the gate did not refuse it, run the check again with `--merge --owner-word "<the exact words>"`. After `MERGED`, close a local ticket with `node ../land/scripts/land-check.mjs close-ticket <ticket file> --pr <n>`. Held by: skills/land/scripts/land-check.mjs, tests/scripts/land-check.test.mjs
+- Otherwise keep the pull request open for the report. Do the hand-off of `land`.
 - A merge here can free a ticket that waits on it. So after a merge, go back to step 4.
 
 ## 7. Caps

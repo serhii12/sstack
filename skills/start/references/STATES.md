@@ -4,7 +4,7 @@ This file lists each thing in the stack that moves through named states. Read it
 
 Contents: Words with one meaning. Task stage. Plan. Build. Ship. Side entrances, guards and stack tools.
 
-In the States column, a word in backticks is stored in a file, a label or a line of output. A plain word is a state that a reader works out from other marks. A script path starts in the skills folder, except a path that starts with `scripts/`. The host is GitHub or CI. In the Read by column, `NAME` in `<script>` is the list of names in the script that reads or works out the state. In the Travels column, "one machine" means that a new session on another machine does not see it. `.scratch/` stays on one machine until the user commits it.
+In the States column, a word in backticks is stored in a file, a label or a line of output. A plain word is a state that a reader infers from other marks. A script path starts in the skills folder, except a path that starts with `scripts/`. The host is GitHub or CI. In the Read by column, `NAME` in `<script>` is the list of names in the script that reads or works out the state. In the Travels column, "one machine" means that a new session on another machine does not see it. `.scratch/` stays on one machine until the user commits it.
 
 ## Words with one meaning
 
@@ -54,11 +54,11 @@ A `ready-for-agent` issue of `/triage` enters at in work. A hand-made change goe
 | Thing | States | Stored in | Moved by | Read by | Travels |
 | --- | --- | --- | --- | --- | --- |
 | Ticket status | `open`, `closed` | The `Status:` line of a local ticket, or the state of the issue | `/tickets` writes `open`. `/build` and `land-check.mjs close-ticket` write `closed`. The host closes an issue at the merge. | `build/scripts/ticket-ready.mjs`, with the words of `REPORT_STATUSES` in `triage/scripts/triage-check.mjs` | Tracker: yes. `.scratch/`: one machine. |
-| Ticket | blocked, ready, in work, built, merged | Worked out from the `Status:`, `Built on branch` and `Merged` lines, the branches and the base ref | The moves of the status, the branch and the merge | `build/scripts/ticket-ready.mjs`, `build/scripts/ticket-in-work.mjs` | As the status and the pushed branch do |
+| Ticket | blocked, ready, in work, built, merged | Derived from the `Status:`, `Built on branch` and `Merged` lines, the branches and the base ref | The moves of the status, the branch and the merge | `build/scripts/ticket-ready.mjs`, `build/scripts/ticket-in-work.mjs` | As the status and the pushed branch do |
 | Review finding | `open`, `fixed`, `won't fix: <reason>` | `sstack/<task>/review.md` in the git common dir | The agent fixes. The agent can set `won't fix` on a `low` or `medium` finding. Only the user can set it on a `high` finding. | `FINDING_STATES` in `land/scripts/land-check.mjs` | On disk only |
 | Finding severity | `high`, `medium`, `low` | The `Severity:` line of each finding | The reviewer | `SEVERITIES` in `land/scripts/land-check.mjs` | On disk only |
 | Review mode | `parallel subagents`, `same context (weaker)` | The `Mode:` line of the review file | The agent | No script. The pull request body shows it. | On disk only |
-| Review file at the head | `fresh`, `missing`, `too-large`, `no-range`, `gap`, `no-result`, `unknown-commit`, `not-ancestor`, `stale`, `partial`, `open-findings`, `round-cap`, `unknown` | Not stored. The gate works it out on each run. | A script | `REVIEW_STATES` in `land/scripts/land-check.mjs` | Not stored |
+| Review file at the head | `fresh`, `missing`, `too-large`, `no-range`, `gap`, `no-result`, `unknown-commit`, `not-ancestor`, `stale`, `partial`, `open-findings`, `round-cap`, `unknown` | Not stored. The gate computes it on each run. | A script | `REVIEW_STATES` in `land/scripts/land-check.mjs` | Not stored |
 | Acceptance check | `pass`, `fail`, `untested` | `sstack/<task>/evidence/index.json` in the git common dir | The agent. A visual `pass` needs the verdict `matches` of the image reviewer. | `STATUSES` in `prove/scripts/evidence-check.mjs` | No. One machine. The pull request body shows the results. |
 | Image verdict | `matches`, `does-not-match`, `cannot-tell` | The evidence index and the saved reply | A fresh reviewer | `VERDICTS` in `prove/scripts/evidence-check.mjs` | No. One machine. |
 | Image reviewer | `fresh-subagent`, `same-context` | The evidence index | The agent | `REVIEWERS` in `prove/scripts/evidence-check.mjs` | No. One machine. |

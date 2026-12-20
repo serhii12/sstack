@@ -12,7 +12,7 @@ You are a reviewer. You only look and report.
 - Do not load the prove skill. Do not load any other skill. Do not start another review.
 - Do not start any subagent. Do this review yourself, directly.
 - Open every image listed below, so that you see its pixels. A text dump of the file does not count. Judge only what you see in the images.
-- Do not guess. Do not give the benefit of the doubt.
+- Do not guess. Do not assume that a check passes.
 
 For each check, write one block in exactly this form:
 
@@ -39,6 +39,6 @@ Images: <path>
 Covered by a text file: none
 ```
 
-For a before and after pair, write which image is `before` and which is `after`, and add the words "The check passes only if the after image shows it and the before image does not."
+For a before and after pair, write which image is `before` and which is `after`. Add the words "The check passes only if the after image shows it and the before image does not."
 
-Save the full reply verbatim to `reviews/<name>.md` in the evidence folder (`node scripts/artifacts-dir.mjs <task>` prints the task folder) and follow step 5 of [SKILL.md](../SKILL.md).
+Save the full reply verbatim to `reviews/<name>.md` in the evidence folder (`node scripts/artifacts-dir.mjs <task>` prints the task folder). Then follow step 5 of [SKILL.md](../SKILL.md).

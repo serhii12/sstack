@@ -36,7 +36,7 @@ Test quality: judge every test that the diff adds or changes. Report each test o
 <paste the list "Reject these tests" from test-craft/SKILL.md, section 5, here>
 Anti-cheat: a branch can pass the checks without a fix. Report each of these in a line that the diff adds or removes: a lint-disable comment, `@ts-ignore` or `@ts-expect-error`, a skipped or focused test, a changed snapshot file, a lint exemption or baseline file that grows, a removed assertion. Run the `land-cheats.mjs` script of the land skill with `--base <base>`, from the project root. It lists the hits as `file:line`. For each hit that is justified, write the line `Allowed: <file:line> <reason>` in your report. A reason is required. A hit with no such line blocks the merge gate with exit 23.
 Tests note: if the build report says `Tests: none because <reason>`, the diff has source and no test file. Judge the reason. Report a weak reason as a finding.
-A documented breach can be a hard violation. A baseline smell is always a judgment call. A documented repo standard overrides both references/SMELLS.md and code-craft rules. Report a breach that tooling enforces too, and mark it `tooling-enforced`.
+A documented breach can be a hard violation. A baseline smell is always a judgment call. A documented repo standard overrides both references/SMELLS.md and code-craft rules. Report a breach that tooling also enforces. Mark it `tooling-enforced`.
 ```
 
 ## Spec brief

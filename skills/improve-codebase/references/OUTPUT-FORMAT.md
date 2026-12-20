@@ -1,6 +1,6 @@
 # Output format
 
-Write the report to `report.md` in the folder that `node scripts/artifacts-dir.mjs improve-codebase` prints, in this shape. `scripts/survey-lint.mjs` checks the shape.
+Write the report to `report.md` in the folder that `node scripts/artifacts-dir.mjs improve-codebase` prints, in this format. `scripts/survey-lint.mjs` checks the format.
 
 ```markdown
 # Improve codebase report

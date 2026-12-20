@@ -2,7 +2,7 @@
 
 If the question is about what a screen looks like, read this file. [SKILL.md](../SKILL.md) has the rules for the branch, the folder and the check.
 
-The prototype shows a few very different versions of one screen on one route. A small bar at the bottom of the screen switches between them. The user looks at each version and picks one, or takes parts from several. The rest is thrown away.
+The prototype shows a few different versions of one screen on one route. A small bar at the bottom of the screen switches between them. The user looks at each version and picks one, or takes parts from several. The user discards the rest.
 
 ## When this shape fits
 
@@ -24,8 +24,8 @@ Put the version files and the switcher bar in `prototypes/<name>/`. The host pag
 ## Steps
 
 1. Pick the number. Make 3 versions by default, and 5 at most. More versions stop being different. Write one line in `PROTOTYPE.md`, such as "Three versions of the settings page on `/settings`, picked by `?variant=`."
-2. Make the versions very different. Each version keeps the purpose of the page, the data that it has, and the component library of the project. Give each one a clear name, such as `VariantA`. The versions differ in layout, in what comes first, and in the main action. A change of color only is not a version. If two versions look alike, do one again.
-3. Connect them. Add one switch on the route that reads `?variant=` and shows that version. Keep the data loading above the switch.
+2. Make the versions different from each other. Each version keeps the purpose of the page, the data that it has, and the component library of the project. Give each one a clear name, such as `VariantA`. The versions differ in layout, in what comes first, and in the main action. A change of color alone is not a version. If two versions look alike, change one of them.
+3. Connect the versions. Add one switch on the route that reads `?variant=` and shows that version. Keep the data loading above the switch.
 4. Build the switcher bar. Put a small bar at the bottom center of the screen:
    - A left arrow and a right arrow go to the previous and the next version, and wrap around.
    - A label shows the key and the name of the version, such as `B (sidebar layout)`.
@@ -33,15 +33,15 @@ Put the version files and the switcher bar in `prototypes/<name>/`. The host pag
    - The left and right arrow keys also switch, except when an input, a text area or an editable element has focus.
    - The bar looks different from the page, so nobody judges it as part of the design.
    - Hide the bar in a production build, for example when `NODE_ENV` is `production`.
-5. Hand it over. Give the user the URL and the version keys. The useful answer is often "the header from B with the sidebar from C". That is the real design.
+5. Give the user the URL and the version keys. The useful answer is often "the header from B with the sidebar from C". That is the real design.
 
 ## After the verdict
 
-Write which version won and why on the `Verdict:` line. All versions stay on the prototype branch. Nothing goes into the base. The real page is written again by `/build` from the plan, with tests.
+Write which version won and why on the `Verdict:` line. All versions stay on the prototype branch. Nothing goes into the base. `/build` writes the real page from the plan, with tests.
 
 ## Do not
 
 - Make versions that differ only in color or text.
-- Share a layout between versions. A shared header is fine. A shared layout defeats the purpose.
-- Connect a version to real writes. Point it at a stub.
+- Share a layout between versions. A shared header is fine. A shared layout removes the difference between versions.
+- Connect a version to real writes. Use a stub for writes.
 - Move version code into production. It has no tests and little error handling.

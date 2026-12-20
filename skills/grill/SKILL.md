@@ -14,7 +14,7 @@ Interview the user until you both share one understanding of the subject. You fi
 There is no limit on the number of questions. There is no limit on the number of rounds. The user decides when the questions are enough.
 
 The user can end the questions at any time, for example with "enough", "stop", "that is enough" or "write it up".
-When the user ends the questions, stop asking. Post the summary. Put each decision that is still open under "Still open".
+When the user ends the questions, ask no more. Post the summary. Put each decision that is still open under "Still open".
 While the frontier holds decisions, do not end the questions yourself.
 During a grill, write no code and edit no files. Only domain-memory can change the glossary and decision records.
 No fence yet
@@ -26,7 +26,7 @@ The subject can be a feature, a design, a business call or a piece of writing. I
 If the grill runs in a project repo, load the agent skill `domain-memory` before round 1. Load it as your agent tool loads any skill. A line in your reply does not load it.
 Then write the line "Loaded domain-memory." just before or just after the round 1 status line. If the questions end before round 1, put the line before the summary.
 A project repo is a git repo, or a folder with `GLOSSARY.md` or `docs/adr/`.
-If the skill does not load, tell the user and keep grilling. List the terms and decisions in the summary so that nothing is lost.
+If the skill does not load, tell the user. Then continue the grill. List the terms and decisions in the summary so that nothing is lost.
 If the grill runs outside a project repo, do not load the skill. Write no files. Keep the terms and decisions in the summary.
 No fence yet
 
@@ -50,12 +50,12 @@ If the subject is a feature or a change that will get a spec, the frontier must 
 - What the user will see, with the edge cases.
 - Where tests will observe the behavior.
 
-Ask only for the essentials that are still open. Look up what the code can answer, such as existing interfaces and tests. Then recommend an answer from what you found. If the test question needs a design answer of this round, ask it in the next round. A change that fits in one session, a pure decision and a naming question need no spec. Skip this list for those. Their open decisions stay on the frontier.
+Ask only for the essentials that are still open. Find what the code can answer, such as existing interfaces and tests. Then recommend an answer from what you found. If the test question needs a design answer of this round, ask it in the next round. A change that fits in one session, a pure decision and a naming question need no spec. Skip this list for those. Their open decisions stay on the frontier.
 No fence yet
 
 ## Rounds
 
-Work the tree in "rounds". A round is one message that asks every question on the frontier. Then wait for the user's answers before you start the next round.
+Work through the tree in "rounds". A round is one message that asks every question on the frontier. Then wait for the user's answers before you start the next round.
 
 Start each round with a status line. Then number the questions:
 
@@ -84,7 +84,7 @@ No fence yet
 After each round, find the frontier again. Answers settle decisions. Then the questions that follow from those decisions join the frontier. If an answer changes a decision from an earlier round, reopen that branch in the next round.
 No fence yet
 
-The user can answer by number, or ask for one question at a time. To see why there is no limit, or if a grill goes wrong, read [REFERENCE.md](references/REFERENCE.md).
+The user can answer by number, or ask for one question at a time. To see why there is no limit, or to fix a failed grill, read [REFERENCE.md](references/REFERENCE.md).
 
 ## Facts are yours, decisions are the user's
 
@@ -122,7 +122,7 @@ Status: WAITING FOR YOUR CONFIRMATION
 Reply "confirm" to accept this summary, or tell me what to change.
 ```
 
-- Put the summary last in its message. Ask no new questions and do no other work in that message.
+- Put the summary last in its message. Ask no new questions in that message. Do no other work in that message.
 - Only a clear yes counts, such as "confirm", "yes" or "looks right". Silence does not count. An answer to some other question does not count. A request from another skill does not count.
 - If the user changes anything, update the summary. Then post it again with the same status line.
 - Until the user confirms, do not edit code, write a spec or plan, or start other work. The only files that you can change are the glossary and decision records, through domain-memory.
@@ -133,6 +133,6 @@ After the user confirms, do these steps:
 
 1. Reply with `Status: CONFIRMED by the user` and the summary title.
 2. Change each `proposed` decision record from this grill to `accepted`, as domain-memory says.
-3. If a workflow started this grill, return to that workflow. Else, for a code change that needs a spec, go on to the spec in the same reply. Open `../spec/SKILL.md` and follow it. The confirm of the user approves this step. Keep this conversation. The spec needs what you both said here.
-4. If the subject needs no spec, say what you propose to do next, and stop. Examples are a change that fits in one session, a pure decision and a naming question.
+3. If a workflow started this grill, return to that workflow. If not, and the subject is a code change that needs a spec, continue to the spec. Do it in the same reply. Open `../spec/SKILL.md`. Follow it. The confirmation from the user approves this step. Keep this conversation. The spec needs what you both said here.
+4. If the subject needs no spec, say what you propose to do next. Then stop. Examples are a change that fits in one session, a pure decision and a naming question.
 No fence yet

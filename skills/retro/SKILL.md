@@ -7,7 +7,7 @@ disable-model-invocation: true
 
 # Retro
 
-`retro` is a typed skill: it runs only when the user types `/retro`. It improves the environment of the coding agent, so that future runs go better. The environment is everything that the agent works inside: checks, hooks, reviewer standards, steering files and docs. Steering files are `AGENTS.md` and `CLAUDE.md`. `retro` changes the environment. It leaves the code from the session alone.
+`retro` is a typed skill: it runs only when the user types `/retro`. It improves the environment of the coding agent, so that future runs have fewer mistakes. The environment is everything that the agent works inside: checks, hooks, reviewer standards, steering files and docs. Steering files are `AGENTS.md` and `CLAUDE.md`. `retro` changes the environment. It leaves the code from the session alone.
 
 ## Important
 
@@ -18,13 +18,13 @@ disable-model-invocation: true
 
 ## Steps
 
-1. **Read the session.** Read the primary sources for the session that the user names. If the user names a log file, read that file. A search of the session logs on this machine can help. Each agent tool keeps them in its own folder. For example, Claude Code uses `~/.claude/projects/` and Codex uses `~/.codex/sessions/`. If the user names no session, use the current one. If the current session is too long to review, say so. The user can clear it, type `/retro` again, and point it at the log of this session.
-2. **Read what already holds rules.** Read `docs/agents/enforcement.md` and the check command of the repo first. The check command has four parts. They are the `lint` and `check` scripts, `.stack/check`, `.githooks/`, and the CI workflow. If `docs/agents/enforcement.md` does not exist yet, there is no list to read. Continue. If a check exists but nothing runs it, or it is broken, report that as the finding. Do not build a second check.
-3. **List the mistakes.** Give one line for each mistake. Add the moment that it happened: the tool call, the message, or the command output. Each moment must show the agent getting something wrong, or a check missing a real mistake. Drop any candidate that you cannot trace to such a moment. A flaw in the repo that caused no mistake in the session is not a mistake. Advice made up to fill a category is worse than a short list. No fence yet
-4. **Sort each mistake into one class** (table below). If the session broke a rule, look it up in `docs/agents/enforcement.md`. A `No fence yet` rule that the session broke is the first candidate for a check.
-5. **Propose.** Post the proposal in the format below. Put the most severe mistake first. Then stop. A quiet, expensive mistake can rank above a loud, cheap one.
-6. **Write only what the user approved**, as the sections below say.
-7. **Report** what changed. Tell the user the next command.
+1. Read the session. Read the primary sources for the session that the user names. If the user names a log file, read that file. A search of the session logs on this machine can help. Each agent tool keeps them in its own folder. For example, Claude Code uses `~/.claude/projects/` and Codex uses `~/.codex/sessions/`. If the user names no session, use the current one. If the current session is too long to review, say so. The user can clear it, type `/retro` again, and point it at the log of this session.
+2. Read what already holds rules. Read `docs/agents/enforcement.md` and the check command of the repo first. The check command has four parts. They are the `lint` and `check` scripts, `.stack/check`, `.githooks/`, and the CI workflow. If `docs/agents/enforcement.md` does not exist yet, there is no list to read. Continue. If a check exists but nothing runs it, or it is broken, report that as the finding. Do not build a second check.
+3. List the mistakes. Give one line for each mistake. Add the moment that it happened: the tool call, the message, or the command output. Each moment must show the agent getting something wrong, or a check missing a real mistake. Remove any candidate that you cannot trace to such a moment. A flaw in the repo that caused no mistake in the session is not a mistake. Advice that you invent to fill a category is worse than a short list. No fence yet
+4. Sort each mistake into one class (table below). If the session broke a rule, find it in `docs/agents/enforcement.md`. A `No fence yet` rule that the session broke is the first candidate for a check.
+5. Propose. Post the proposal in the format below. Put the most severe mistake first. Then stop. A quiet, expensive mistake can rank above a loud, cheap one.
+6. Write only what the user approved, as the sections below say.
+7. Report what changed. Tell the user the next command.
 
 ## Classes
 
@@ -42,7 +42,7 @@ disable-model-invocation: true
 
 Classify first. A mechanical mistake gets one of four fixes: a lint rule, a test, a git hook or a CI job. Use the cheapest one in this repo.
 
-A check must not guess. If a script must guess what the code means, class the mistake as Judgment. An example is a rule that looks for two words in one function body.
+A check must not guess. If a script must guess what the code means, classify the mistake as Judgment. An example is a rule that looks for two words in one function body.
 
 When you choose the file for a rule, or create `docs/agents/enforcement.md`, read [REFERENCE.md](references/REFERENCE.md). It says why the reviewer owns the standards, which file holds what, and the format of the list. If a step fails, read the Troubleshooting table in the same file.
 
@@ -76,7 +76,7 @@ Example of one filled item:
 ## Writing an approved check
 
 1. Make a new branch. Run `git fetch origin`. Then find the base ref, the ref of the default branch on `origin`. Try three refs in this order: the ref that `git symbolic-ref --quiet --short refs/remotes/origin/HEAD` prints, `origin/main`, `origin/master`. The base ref is the first that `git rev-parse --verify --quiet <ref>` finds. If no ref resolves, stop. Tell the user to run `git fetch origin`, then `git remote set-head origin --auto`. If the checkout is clean and on the default branch, run `git switch --no-track -c agent/<name> <base ref>`. If the checkout holds other work, stop and tell the user.
-2. Load the agent skill `test-craft`. It teaches how to prove a new check with a planted bug. If it will not load, tell the user and follow the steps below.
+2. Load the agent skill `test-craft`. It teaches how to prove a new check with a planted bug. If it does not load, tell the user and follow the steps below.
 
 Then do these steps for each approved check:
 
@@ -96,7 +96,7 @@ Add one line to the reviewer standards: CODING_STANDARDS.md at the repo root, or
 
 Add or change one row in `docs/agents/enforcement.md` for every rule that this retro touched. The row says what holds the rule now. Keep the format of the file. If the file does not exist, create it, and `docs/agents/` too, with the format in [REFERENCE.md](references/REFERENCE.md). The agent can write this file.
 
-The settings template denies agent edits under `.stack/`, `.githooks/`, `.claude/hooks/` and to the `.claude/` settings files. This stops an agent from weakening its own fences. Held by: templates/claude-settings.json (Edit deny rules), hooks/guard-git.mjs (shell writes)
+The settings template denies agent edits under `.stack/`, `.githooks/`, `.claude/hooks/` and to the `.claude/` settings files. These rules stop an agent from weakening its own fences. Held by: templates/claude-settings.json (Edit deny rules), hooks/guard-git.mjs (shell writes)
 
 If a change needs one of those paths, show the user the exact text and ask the user to apply it. Shell writes to those paths are blocked. Held by: hooks/guard-git.mjs
 
