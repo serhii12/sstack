@@ -741,7 +741,9 @@ test("reviewEvidence with real git: a merge with a hand edit in the conflict res
     r.commit("shared.txt", "1\n2 task\n3\n", "task edits shared");
     const reviewedLater = r.g("rev-parse", "HEAD");
     const range = `Range: origin/main (merge base ${r.base}) to ${reviewedLater}\nNo findings.\n`;
-    spawnSync("git", ["merge", "-q", "--no-edit", "main"], { cwd: r.dir });
+    // The merge stops on the conflict (exit 1). It needs the identity of g(): a runner with no git identity refuses to start a merge.
+    const m = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "merge", "-q", "--no-edit", "main"], { cwd: r.dir, encoding: "utf8" });
+    assert.equal(m.status, 1, `the merge must stop on the conflict: ${m.stderr}`);
     writeFileSync(join(r.dir, "shared.txt"), "1\n2 evil\n3\n");
     r.g("add", "-A");
     r.g("commit", "-q", "--no-edit");
