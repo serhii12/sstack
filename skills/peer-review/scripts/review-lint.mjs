@@ -4,8 +4,9 @@
 // Rules:
 //   title       first non-empty line is `# Review: <task>`
 //   range       initial and `## Follow-up` blocks each have `Range: <ref> (merge base <sha>) to <sha>`,
-//               and follow-up ranges chain contiguously (previous end sha == next merge base)
-//   mode        `Mode:` is `parallel subagents` or `same context (weaker)`
+//               and follow-up ranges chain contiguously (previous end sha == next merge base). Each
+//               `Range:` line has the exact form, and the file has no more of them than rounds
+//   mode        exactly one `Mode:` line, with one value of MODES, in the exact form (no indent, this case)
 //   spec        `Spec:` is `no spec available` or a relative path that exists under `--root`
 //   section     both `## Standards` and `## Spec` exist as separate sections
 //   finding-id  headings under Standards are `### S<n>: <title>`, under Spec are `### P<n>: <title>`,
@@ -118,6 +119,15 @@ export function checkReview(text, rootDir = ".", { maxRounds = DEFAULT_MAX_ROUND
   const firstH2 = h2s.length ? h2s[0].n : Infinity;
   const header = prose.filter((l) => l.n < firstH2);
 
+  // The gate reads `Range:` and `Mode:` in any case and indent. Allow only the exact form, so that the
+  // lint and the gate count the same rounds and read the same mode.
+  for (const l of prose) {
+    const m = /^\s*(range|mode):/i.exec(l.t);
+    if (m && !/^(Range|Mode):/.test(l.t)) add(l.n, m[1].toLowerCase(), `\`${l.t.trim().slice(0, 40)}\` is not in the exact form`, `write \`${m[1][0].toUpperCase()}${m[1].slice(1).toLowerCase()}:\` at the start of the line, with no indent.`);
+  }
+  const modeCount = prose.filter((l) => /^\s*mode:/i.test(l.t)).length;
+  if (modeCount > 1) add(1, "mode", `the file has ${modeCount} \`Mode:\` lines`, "keep one `Mode:` line in the review header.");
+
   // Header metadata: Range, Mode, Spec
   const ranges = [];
   const headerRange = header.find((l) => /^Range:/i.test(l.t.trim()));
@@ -210,6 +220,8 @@ export function checkReview(text, rootDir = ".", { maxRounds = DEFAULT_MAX_ROUND
 
   const followUps = h2s.filter((x) => /^Follow-up\b/i.test(x.name));
   const rounds = 1 + followUps.length;
+  const rangeCount = prose.filter((l) => /^\s*range:/i.test(l.t)).length;
+  if (rangeCount > rounds) add(1, "range", `the file has ${rangeCount} \`Range:\` lines for ${rounds} review round(s)`, "keep one `Range:` line in the header and one in each `## Follow-up` block. The gate counts each `Range:` line as one round.");
   if (rounds > maxRounds) {
     add(followUps[maxRounds - 1]?.n ?? followUps[followUps.length - 1].n, "rounds", `the file holds ${rounds} review rounds, more than the cap of ${maxRounds}`, "stop. Do not add another round. Report the open findings to a person. Hitting the cap is not approval.");
   }

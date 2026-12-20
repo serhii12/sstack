@@ -865,3 +865,20 @@ test("decide: the low-risk review mode passes only on a low-risk change", () => 
   assert.ok(v.failures.some((f) => f.code === EXIT.reviewStale && /risk of the change is medium/.test(f.message)));
   assert.ok(!decide(src, { review: { ...rv, mode: "parallel subagents" } }).failures.some((f) => /low risk/.test(f.message)));
 });
+
+test("parseReview: the gate reads Range and Mode lines in any case and indent, so a round cannot hide", () => {
+  const text = "Range: main (merge base 1111111) to 2222222\nmode: One subagent (low risk)\n## Standards\nNo findings.\n## Follow-up\n  range: 2222222 (merge base 2222222) to 3333333\nNo findings.\n";
+  const r = parseReview(text);
+  assert.equal(r.ranges.length, 2, "the indented lowercase range counts as a round");
+  assert.equal(r.mode, LOW_RISK_MODE, "the lowercase mode still reads as the low-risk mode");
+  assert.equal(applyRoundCap({ state: "fresh", ranges: r.ranges.length }, 1).state, "round-cap");
+  assert.equal(parseReview("Range: main (merge base 1111111) to 2222222\nMode: parallel subagents\nMode: one subagent (low risk)\n").mode, "unknown", "two Mode lines read as unknown");
+  assert.equal(parseReview("Range: main (merge base 1111111) to 2222222\nMode: two cats\n").mode, "unknown");
+});
+
+test("decide: a parsed review with no valid Mode line blocks", () => {
+  const v = decide(stateWith({}), { review: { state: "fresh", ranges: 1, mode: "unknown", blocking: [], openLow: [] } });
+  assert.ok(v.failures.some((f) => f.code === EXIT.reviewStale && /no valid Mode line/.test(f.message)));
+  const ok = decide(stateWith({}), { review: { state: "fresh", ranges: 1, mode: "parallel subagents", blocking: [], openLow: [] } });
+  assert.ok(!ok.failures.some((f) => /Mode line/.test(f.message)));
+});

@@ -167,3 +167,14 @@ test("checkReview: inputs: the frozen files keep their hash between rounds", asy
     assert.deepEqual(checkReview(GOOD_REVIEW.replace("Mode:", "Inputs: ticket.md@xyz\nMode:"), root).problems.map((p) => p.rule), ["inputs"]);
   });
 });
+
+test("checkReview: Range and Mode lines need the exact form, one Mode line and one Range line for each round", () => {
+  withTemp((root) => {
+    const rules = (text) => checkReview(text, root).problems.map((p) => p.rule);
+    assert.ok(rules(GOOD_REVIEW.replace("Range: 2222222", "  range: 2222222")).includes("range"), "an indented lowercase follow-up range");
+    assert.ok(rules(GOOD_REVIEW.replace("Mode: parallel", "mode: parallel")).includes("mode"));
+    assert.ok(rules(GOOD_REVIEW.replace("Spec: spec.md", "Spec: spec.md\nMode: one subagent (low risk)")).includes("mode"), "two Mode lines");
+    assert.ok(rules(GOOD_REVIEW.replace("## Spec\n", "## Spec\nRange: 2222222 (merge base 2222222) to 3333333\n")).includes("range"), "a Range line outside a round");
+    assert.deepEqual(checkReview(GOOD_REVIEW, root).problems, []);
+  });
+});

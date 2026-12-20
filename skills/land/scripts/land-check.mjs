@@ -151,6 +151,8 @@ export function gather(fetcher, { repo, number }) {
 // ---------------------------------------------------------------------------
 
 const STATUS_CLOSED = [/^fixed\.?$/i, /^won['’]t fix:\s*\S/i];
+/** The review modes of peer-review. A missing, repeated or other `Mode:` line reads as `unknown`, and it blocks. */
+export const REVIEW_MODES = ["parallel subagents", "one subagent (low risk)", "same context (weaker)"];
 /** The severities of a finding. A missing, repeated or other value reads as `unknown`, and it blocks. */
 export const SEVERITIES = ["low", "medium", "high"];
 
@@ -163,12 +165,14 @@ export const SEVERITIES = ["low", "medium", "high"];
  * blocks have the same id, the later block decides, so a follow-up review can mark a finding fixed.
  */
 export function parseReview(text) {
-  const rangeLines = text.match(/^Range:.*$/gm) ?? [];
+  // Read the field names with any case and indent, so that the gate counts every round that the lint counts.
+  const rangeLines = text.match(/^[ \t]*range:.*$/gim) ?? [];
   const ranges = rangeLines.map((line) => ({
     start: /\(merge base\s+([0-9a-fA-F]{7,40})\)/.exec(line)?.[1]?.toLowerCase() ?? null,
     end: /\bto\s+([0-9a-fA-F]{7,40})\b/.exec(line)?.[1]?.toLowerCase() ?? null,
   }));
-  const mode = /^Mode:[ \t]*(.+)$/m.exec(text)?.[1]?.trim() ?? "unknown";
+  const modeLines = [...text.matchAll(/^[ \t]*mode:[ \t]*(.*)$/gim)].map((m) => m[1].trim().toLowerCase());
+  const mode = modeLines.length === 1 && REVIEW_MODES.includes(modeLines[0]) ? modeLines[0] : "unknown";
   const byId = new Map();
   const blocks = text.split(/^#{3,6}[ \t]+/m).slice(1);
   for (const b of blocks) {
@@ -619,6 +623,7 @@ export function decide(state, { review = { state: "missing" }, branch = null, ac
   const rv = applyRoundCap(review ?? { state: "missing" }, config.maxReviewRounds);
   const row = REVIEW_STATES[rv.state] ?? REVIEW_STATES.unknown;
   if (row.blocks) fail(EXIT.reviewStale, row.what(rv), row.fix);
+  else if (rv.mode === "unknown") fail(EXIT.reviewStale, `the review file has no valid Mode line: it needs exactly one of ${REVIEW_MODES.map((m) => quoteName(m)).join(", ")}`, "fix the Mode line of the review file to name the mode that the review used, then run this check again");
   // 23: a hit of land-cheats.mjs that no `Allowed:` line covers.
   failCheats(cheats, fail);
   // 28: a failed acceptance check blocks. An untested one does not: the body and the report list it.
