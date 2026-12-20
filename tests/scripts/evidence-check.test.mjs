@@ -850,6 +850,78 @@ test("dirty-tree: --strict-head refuses uncommitted changes, and the files in th
   });
 });
 
+// ---------- patch-id rule of --strict-head ----------
+
+/** A branch with one code commit. The index names that commit. Main moves on, and the branch merges it. */
+function featureProject(p) {
+  git(p.repo, "switch", "-q", "-c", "feature");
+  writeFileSync(join(p.repo, "feature.txt"), "feature\n");
+  git(p.repo, "add", "-A");
+  git(p.repo, "commit", "-q", "-m", "feature");
+  const proven = git(p.repo, "rev-parse", "HEAD");
+  const idx = structuredClone(p.index);
+  idx.commit = proven;
+  p.write(idx);
+  git(p.repo, "switch", "-q", "main");
+  writeFileSync(join(p.repo, "from-main.txt"), "main moved\n");
+  git(p.repo, "add", "-A");
+  git(p.repo, "commit", "-q", "-m", "main moves");
+  git(p.repo, "switch", "-q", "feature");
+  return proven;
+}
+
+test("strict-head: a clean merge of main after the evidence keeps the proof (same patch-id)", () => {
+  withProject((p) => {
+    const proven = featureProject(p);
+    git(p.repo, "merge", "-q", "--no-edit", "main");
+    assert.notEqual(git(p.repo, "rev-parse", "HEAD"), proven);
+    const r = run(p, ["--strict-head"]);
+    assert.equal(r.code, 0, r.err);
+  });
+});
+
+test("strict-head: a rebase onto the moved main keeps the proof too", () => {
+  withProject((p) => {
+    featureProject(p);
+    git(p.repo, "rebase", "-q", "main");
+    assert.equal(run(p, ["--strict-head"]).code, 0);
+  });
+});
+
+test("strict-head: a code change after the evidence fails and names the changed file, not the files of main", () => {
+  withProject((p) => {
+    featureProject(p);
+    git(p.repo, "merge", "-q", "--no-edit", "main");
+    writeFileSync(join(p.repo, "fix.txt"), "a fix\n");
+    git(p.repo, "add", "-A");
+    git(p.repo, "commit", "-q", "-m", "fix");
+    const r = run(p, ["--strict-head"]);
+    assertProblem(r, "commit", "the patch changed");
+    assert.match(r.err, /Files changed since then[^\n]*fix\.txt/);
+    assert.doesNotMatch(r.err, /from-main\.txt/);
+  });
+});
+
+test("strict-head: --base names the default branch", () => {
+  withProject((p) => {
+    featureProject(p);
+    git(p.repo, "merge", "-q", "--no-edit", "main");
+    assert.equal(run(p, ["--strict-head", "--base", "main"]).code, 0);
+    assertProblem(run(p, ["--strict-head", "--base", "no-such-ref"]), "commit", "cannot tell");
+  });
+});
+
+test("strict-head: fails closed when git cannot find a default branch", () => {
+  withProject((p) => {
+    featureProject(p);
+    git(p.repo, "merge", "-q", "--no-edit", "main");
+    git(p.repo, "branch", "-m", "main", "trunk");
+    const r = run(p, ["--strict-head"]);
+    assertProblem(r, "commit", "cannot tell if the patch is the same");
+    assert.match(r.err, /no default branch found/);
+  });
+});
+
 // ---------- exit 2: usage and read errors ----------
 
 test("exit 2: no index, bad JSON, bad task name, unknown option, no task, not a repo", () => {
