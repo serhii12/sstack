@@ -12,7 +12,7 @@
 //   node scripts/finding-repeats.mjs [--dir <folder>] [--min-tasks <n>] [--json]
 // Exit 0 report printed (also when no group repeats), 2 usage or read error.
 
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gitCommonDir } from "./artifacts-dir.mjs";
@@ -189,6 +189,16 @@ function fail(msg) {
   return 2;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+/** True when node runs this file. Real paths, so a run through the `.claude/skills` symlink counts too. */
+function isMain() {
+  if (!process.argv[1]) return false;
+  try {
+    return realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+
+if (isMain()) {
   process.exitCode = main(process.argv.slice(2));
 }

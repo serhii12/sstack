@@ -1,7 +1,7 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -122,4 +122,18 @@ test("keyOf: cites of one rule in other words share one key", async () => {
   assert.equal(k("CLAUDE.md, rules for every change, 11; rules/code.md R18"), "claude md rule 11");
   assert.equal(k("CLAUDE.md project rule 2"), "claude md project rule 2");
   assert.equal(k("test-craft section 5"), "test-craft section 5".replace("-", " "));
+});
+
+test("cli: a run through a symlinked skill folder still prints the report", () => {
+  const link = mkdtempSync(join(tmpdir(), "finding-repeats-link-"));
+  const dir = mkdtempSync(join(tmpdir(), "finding-repeats-data-"));
+  try {
+    symlinkSync(dirname(SCRIPT), join(link, "scripts"));
+    const r = spawnSync("node", [join(link, "scripts", "finding-repeats.mjs"), "--dir", dir], { encoding: "utf8" });
+    assert.equal(r.status, 0, r.stderr);
+    assert.notEqual(r.stdout, "", "main() ran and printed the report");
+  } finally {
+    rmSync(link, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
