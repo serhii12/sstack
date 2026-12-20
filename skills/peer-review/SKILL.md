@@ -42,9 +42,11 @@ No fence yet
 
 ## 3. Run the two reviewers
 
+First count the rounds. A follow-up is a round. If the review file already holds `maxReviewRounds` rounds (`.stack/risk.json`, default 2), start no reviewer. Report the open findings to the caller. Held by: skills/peer-review/scripts/review-lint.mjs, skills/land/scripts/land-check.mjs
+
 Size the review to the risk. Run `node ../land/scripts/land-risk.mjs --base <base>` from the project root. Read `level` in its output. For `low` (docs, notes and the other low paths of `.stack/risk.json`), start one fresh subagent with both briefs, and write `Mode: one subagent (low risk)`. For `medium` and `high`, start two. The merge gate refuses the low-risk mode on a change that is not low. Held by: skills/land/scripts/land-check.mjs, tests/scripts/land-check.test.mjs
 
-With both sources available, start two subagents with fresh context in the foreground. Then they run in parallel. Use the briefs in [BRIEFS.md](references/BRIEFS.md). Pass the review-range command (with its `--base`), the source files and the text of the spec. Do not pass your own summary of the change or your reason for the change.
+For `medium` and `high` with both sources available, start the two subagents with fresh context in the foreground. Then they run in parallel. A follow-up starts one subagent, as step 5 says. Use the briefs in [BRIEFS.md](references/BRIEFS.md). Pass the review-range command (with its `--base`), the source files and the text of the spec. Do not pass your own summary of the change or your reason for the change.
 
 Every brief gives the reviewer four orders. The reviewer reads only. It never loads a skill. It never starts another review. It never starts a subagent. This guard matters. A user of the source skill reported reviewers that started more reviews, up to more than 50 agents.
 No fence yet
