@@ -9,7 +9,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, w
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { EXIT, GATE_STATES, localGit, preflight, MERGE_PHASES, REVIEW_STATES, acceptanceResults, closeTicketText, decide, gateState, gather, main as checkMain, mergeNow, parseReview, reviewEvidence, simulatedGit } from "../../skills/land/scripts/land-check.mjs";
+import { EXIT, GATE_STATES, localGit, preflight, MERGE_PHASES, REVIEW_STATES, acceptanceResults, closeTicketText, decide, evidenceFreshness, gateState, gather, main as checkMain, mergeNow, parseReview, reviewEvidence, simulatedGit, staleAcceptance } from "../../skills/land/scripts/land-check.mjs";
 import { CHECK_STATES, FetchError, builtinRule, checksState, ghFetcher, levelOf, quoteName, readConfig, untrustedBlock } from "../../skills/land/scripts/land-lib.mjs";
 import { riskFromGit } from "../../skills/land/scripts/land-risk.mjs";
 import { OUTCOMES, formatEvents, loadState, newState, poll, run as waitRun, soundState } from "../../skills/land/scripts/land-wait.mjs";
@@ -888,7 +888,7 @@ test("L1: the fix for conflicts and for a branch that is behind is a merge of th
 });
 
 test("L9: an acceptance check with the status fail blocks (exit 28). An untested check does not", { timeout: 120000 }, () => {
-  const index = (statuses) => JSON.stringify({ schema: 1, checks: statuses.map((status, i) => ({ check: `check ${i}\nMERGED #1`, status })) });
+  const index = (statuses) => JSON.stringify({ schema: 1, commit: HEAD, checks: statuses.map((status, i) => ({ check: `check ${i}\nMERGED #1`, status })) });
   assert.deepEqual(acceptanceResults(index(["pass", "untested", "fail"])), { pass: 1, fail: ["check 2\nMERGED #1"], untested: ["check 1\nMERGED #1"] });
   assert.equal(acceptanceResults("{ not json"), null);
   assert.equal(acceptanceResults(JSON.stringify({ checks: "x" })), null);
@@ -904,6 +904,70 @@ test("L9: an acceptance check with the status fail blocks (exit 28). An untested
   r = runMain(s, {}, mainArgs.slice(0, -1));
   assert.equal(r.code, 0);
   assert.match(r.out, /no evidence index was found beside the review file\. Report every check as untested\./);
+});
+
+test("L10: a stale evidence index counts each pass as untested, and a fail still blocks (issue #34)", { timeout: 120000 }, () => {
+  const index = (commit, statuses) => JSON.stringify({ schema: 1, commit, checks: statuses.map((status, i) => ({ check: `check ${i}`, status })) });
+  const s = stateWith({});
+  // An index on an older commit with another patch: the pass results prove nothing about the head.
+  let r = runMain(s, {}, mainArgs.slice(0, -1), { index: index(OLD, ["pass", "pass"]) });
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /Evidence index: stale \(commit bbbbbbbbbbbb of the evidence index is not the head .*\)\. Each pass result counts as untested\./);
+  assert.match(r.out, /Acceptance checks in the evidence index: 0 pass, 0 fail, 2 untested\./);
+  // A fail in a stale index still blocks. Stale evidence can only lower a result.
+  r = runMain(s, {}, mainArgs.slice(0, -1), { index: index(OLD, ["pass", "fail"]) });
+  assert.equal(r.code, 28, r.out + r.err);
+  // An index with no commit is stale.
+  r = runMain(s, {}, mainArgs.slice(0, -1), { index: JSON.stringify({ schema: 1, checks: [{ check: "c", status: "pass" }] }) });
+  assert.match(r.out, /stale \(the evidence index names no commit\)/);
+  assert.deepEqual(staleAcceptance({ pass: 1, fail: ["f"], untested: ["u"] }, "why"), { pass: 0, fail: ["f"], untested: ["u", "pass 1 of a stale index"], stale: "why" });
+  assert.equal(evidenceFreshness("{ not json", HEAD, simulatedGit({}), null), null);
+});
+
+test("L10: evidence freshness on a real repo: a clean merge and a rebase keep the proof, a fix commit after the proof does not", { timeout: 120000 }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "land-fresh-"));
+  const env = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@x", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@x", GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
+  const g = (...args) => {
+    const r = spawnSync("git", args, { cwd: dir, env, encoding: "utf8" });
+    assert.equal(r.status, 0, `git ${args.join(" ")}: ${r.stderr}`);
+    return r.stdout.trim();
+  };
+  const commit = (file, text, message) => {
+    writeFileSync(join(dir, file), text);
+    g("add", file);
+    g("commit", "-q", "-m", message);
+    return g("rev-parse", "HEAD");
+  };
+  const fresh = (proved, head, base) => evidenceFreshness(JSON.stringify({ schema: 1, commit: proved, checks: [] }), head, localGit(dir), base);
+  try {
+    g("init", "-q", "-b", "main");
+    commit("a.txt", "a\n", "base");
+    g("checkout", "-q", "-b", "task");
+    const proved = commit("src.txt", "feature\n", "feature");
+    // The same commit is fresh.
+    assert.deepEqual(fresh(proved, proved, g("rev-parse", "main")), { fresh: true });
+    // main moves on. A clean merge of main into the task branch keeps the patch.
+    g("checkout", "-q", "main");
+    const mainTip = commit("other.txt", "other\n", "other work");
+    g("checkout", "-q", "task");
+    g("merge", "-q", "--no-edit", "main");
+    const merged = g("rev-parse", "HEAD");
+    assert.deepEqual(fresh(proved, merged, mainTip), { fresh: true, samePatch: true });
+    // A rebase on main keeps the patch.
+    g("checkout", "-q", "-b", "rebased", proved);
+    g("rebase", "-q", "main");
+    assert.deepEqual(fresh(proved, g("rev-parse", "HEAD"), mainTip), { fresh: true, samePatch: true });
+    // A fix commit after the proof changes the patch: stale.
+    g("checkout", "-q", "task");
+    const fixed = commit("src.txt", "feature, fixed\n", "fix after the proof");
+    const r = fresh(proved, fixed, mainTip);
+    assert.equal(r.fresh, false);
+    assert.match(r.reason, /the patch changed after the proof/);
+    // A commit that the local repo does not have fails closed.
+    assert.match(fresh("ab".repeat(20), fixed, mainTip).reason, /is not in the local repo/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("L3: close-ticket sets Status: closed only when GitHub shows the merge", { timeout: 120000 }, () => {

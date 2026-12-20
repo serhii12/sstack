@@ -584,9 +584,10 @@ export { encodeRef, sleepMs };
 // ---------------------------------------------------------------------------
 
 /** Run git with an argument list. Never builds a shell string. */
-export function git(cwd, args) {
+export function git(cwd, args, input = undefined) {
   const r = spawnSync("git", ["--no-pager", "-c", "core.quotepath=off", ...args], {
     cwd,
+    input,
     encoding: "utf8",
     maxBuffer: 256 * 1024 * 1024,
     env: { ...process.env, GIT_OPTIONAL_LOCKS: "0", GIT_TERMINAL_PROMPT: "0" },

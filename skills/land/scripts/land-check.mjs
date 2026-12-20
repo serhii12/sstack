@@ -33,7 +33,11 @@
 //        skipped test, a snapshot change, a growing baseline file, a removed assertion) has an `Allowed:
 //        <file:line> <reason>` line in the review file. The reviewer writes that line
 //   [28] no acceptance check in the evidence index of the task has the status `fail` (`untested`
-//        does not block)
+//        does not block). The index must still prove the head: its commit is the head, or a commit with
+//        the same patch against the base of the pull request (`git patch-id --verbatim`, the same test
+//        as `evidence-check --strict-head` of `prove`). A clean merge of the base or a rebase keeps the
+//        proof. If the patch changed, or git cannot tell, the index is stale: each `pass` counts as
+//        `untested`, and each `fail` still blocks
 //   [21] the risk (land-lib.mjs computeRisk, config from the default branch) is low or medium. Or the
 //        risk is high and a person approved: a review APPROVED on the head sha, latest for that person,
 //        by an account of type User that is not a bot, not the PR author, not the gh user, not the author
@@ -326,6 +330,44 @@ export function acceptanceResults(text) {
 }
 
 /**
+ * Does the evidence index still prove the head of the pull request? The index names the commit that
+ * `prove` ran on. The index is fresh when that commit is the head, or when the patch of the commit
+ * against the base of the pull request is the same as the patch of the head (`git patch-id --verbatim`
+ * of merge-base(base, commit)..commit). This is the test of `evidence-check --strict-head` in `prove`.
+ * A clean merge of the base or a rebase keeps the proof. A fix commit after the proof does not.
+ * Returns null when the text is not an index, { fresh: true }, or { fresh: false, reason }. Fail closed.
+ */
+export function evidenceFreshness(text, headSha, repoGit, baseSha) {
+  let commit;
+  try {
+    commit = JSON.parse(text)?.commit;
+  } catch {
+    return null;
+  }
+  const stale = (reason) => ({ fresh: false, reason });
+  if (typeof commit !== "string" || !/^[0-9a-f]{7,40}$/i.test(commit)) return stale("the evidence index names no commit");
+  const full = repoGit.expand(commit);
+  if (!full) return stale(`commit ${commit.slice(0, 12)} of the evidence index is not in the local repo`);
+  if (full === headSha) return { fresh: true };
+  const what = `commit ${full.slice(0, 12)} of the evidence index is not the head ${String(headSha).slice(0, 12)}`;
+  if (!baseSha) return stale(`${what}, and the pull request has no base sha to compare the patch`);
+  const fromA = repoGit.mergeBase(baseSha, full);
+  const fromB = repoGit.mergeBase(baseSha, headSha);
+  if (!fromA || !fromB) return stale(`${what}, and git found no merge base with the base of the pull request`);
+  const a = repoGit.patchId(fromA, full);
+  const b = repoGit.patchId(fromB, headSha);
+  if (!a || !b) return stale(`${what}, and git gave no patch id for one of the two diffs`);
+  if (a === b) return { fresh: true, samePatch: true };
+  return stale(`${what}, and the patch changed after the proof`);
+}
+
+/** Stale evidence proves nothing new: each `pass` counts as `untested`. Each `fail` still blocks. */
+export function staleAcceptance(acceptance, reason) {
+  if (!acceptance) return acceptance;
+  return { pass: 0, fail: acceptance.fail, untested: [...acceptance.untested, ...Array.from({ length: acceptance.pass }, (_, i) => `pass ${i + 1} of a stale index`)], stale: reason };
+}
+
+/**
  * Close a local ticket after a merge: set its `Status:` line to `closed` and add one line under
  * `## Comments`. Returns the new text, or null when the text has no `Status:` line.
  */
@@ -362,6 +404,14 @@ export function localGit(dir = ".") {
       const r = git(dir, ["merge-base", a, b]);
       return r.ok && FULL_SHA.test(r.out.trim()) ? r.out.trim() : null;
     },
+    // The stable patch id of a..b, or null when the diff is empty or git fails. --verbatim keeps white space.
+    patchId(a, b) {
+      const d = git(dir, ["diff", "--no-renames", "--binary", a, b]);
+      if (!d.ok || d.out === "") return null;
+      const p = git(dir, ["patch-id", "--verbatim"], d.out);
+      const id = p.ok ? p.out.trim().split(/\s+/)[0] : "";
+      return id || null;
+    },
     // The tree of a merge of b into a. Null on a conflict, on any error, and on a git older than 2.38
     // (no `merge-tree --write-tree`). Null makes the check fail closed.
     mergeTree(a, b) {
@@ -381,6 +431,7 @@ export function simulatedGit(sim = {}) {
     countCommits: (a, b) => ((sim.notForward ?? []).some(([x, y]) => x === a && y === b) ? null : sim.coversBranch === false ? 0 : Number.MAX_SAFE_INTEGER),
     mergeBase: () => sim.mergeBase ?? null,
     mergeTree: () => sim.mergeTree ?? null,
+    patchId: (a, b) => sim.patchIds?.[`${a}..${b}`] ?? null,
   };
 }
 
@@ -696,7 +747,7 @@ export function decide(state, { review = { state: "missing" }, branch = null, ac
     pr: n, head, risk: { level: risk.level, rule: risk.rule, path: risk.path },
     approvedBy: approvals.map((a) => a.user.login),
     ownerWord: wordUsed ? word : null,
-    review: rv, acceptance: acceptance ? { pass: acceptance.pass, fail: acceptance.fail.length, untested: acceptance.untested.length } : null,
+    review: rv, acceptance: acceptance ? { pass: acceptance.pass, fail: acceptance.fail.length, untested: acceptance.untested.length, stale: acceptance.stale ?? null } : null,
     failures: fails, mergeMethod: config.mergeMethod, checksMode: checks.mode, noChecks: checks.none,
     warnings: testWarning(files).length ? [`the pull request changes ${testWarning(files).length} source file(s) (${testWarning(files).slice(0, 3).map((p) => quoteName(p, 80)).join(", ")}) and no test file. The build report must say "Tests: none because <reason>", and the reviewer reads that reason`] : [],
     configFound: cfg.found, configErrors: cfg.errors,
@@ -912,7 +963,8 @@ export function main(argv, { fetcher = ghFetcher(), out = (s) => process.stdout.
   try {
     let review;
     // The evidence index of the task sits beside the review file: <git common dir>/sstack/<task>/evidence/index.json.
-    const acceptance = o.review ? acceptanceResults(readSmall(join(dirname(resolve(cwd, o.review)), "evidence", "index.json"))) : null;
+    const indexText = o.review ? readSmall(join(dirname(resolve(cwd, o.review)), "evidence", "index.json")) : null;
+    let acceptance = acceptanceResults(indexText);
     if (o.input) {
       state = JSON.parse(readFileSync(o.input, "utf8"));
       if (!state || typeof state !== "object" || !FULL_SHA.test(String(state.pr?.head?.sha ?? "")) || !state.repo || typeof state.repo !== "object") throw new UsageError(msg(`${quoteName(o.input, 200)} has no pr.head.sha or repo`, "write the state in the shape that gather() returns"));
@@ -928,6 +980,12 @@ export function main(argv, { fetcher = ghFetcher(), out = (s) => process.stdout.
         state = gather(fetcher, { repo, number: Number(o.pr) });
       }
       review = reviewEvidence(readReviewText(o.review), state.pr.head.sha, repoGit ?? localGit(cwd), { prCommits: state.pr.commits, prShas: prShas(state), baseSha: baseSha(state) });
+    }
+    if (acceptance) {
+      // An index that no longer proves the head counts as untested. The table step of land refuses it too.
+      const g = o.input && !o.review ? simulatedGit(state.review ?? {}) : repoGit ?? localGit(cwd);
+      const fresh = evidenceFreshness(indexText, state.pr.head.sha, g, baseSha(state));
+      if (fresh && !fresh.fresh) acceptance = staleAcceptance(acceptance, fresh.reason);
     }
     const cheats = cheatsOf(state, o.review ? readReviewText(o.review) : state.review?.text ?? null);
     verdict = decide(state, { review, branch: o.branch ?? null, cheats, ownerWord: o.ownerWord ?? null, headless: isHeadless(env), acceptance: acceptance ?? acceptanceResults(typeof state.evidenceIndex === "string" ? state.evidenceIndex : null) });
@@ -959,6 +1017,7 @@ export function main(argv, { fetcher = ghFetcher(), out = (s) => process.stdout.
   out(`Human approval on the head: ${verdict.approvedBy.length ? verdict.approvedBy.map((a) => quoteName(a)).join(", ") : "none"}`);
   if (verdict.ownerWord) out(`Approval by the word of the user in this session: ${quoteName(verdict.ownerWord, WORD_CAP + 10)}. The script cannot check these words. Put them in the report.`);
   out(`Review file: ${verdict.review.state}${verdict.review.openLow?.length ? `, open low findings: ${verdict.review.openLow.slice(0, 20).map((id) => quoteName(id, 40)).join(", ")}` : ""}`);
+  if (verdict.acceptance?.stale) out(`Evidence index: stale (${cleanText(verdict.acceptance.stale, 300)}). Each pass result counts as untested. To prove the head, load prove again and gather the evidence on the head.`);
   if (verdict.acceptance) out(`Acceptance checks in the evidence index: ${verdict.acceptance.pass} pass, ${verdict.acceptance.fail} fail, ${verdict.acceptance.untested} untested.`);
   else out("Acceptance checks: no evidence index was found beside the review file. Report every check as untested.");
   for (const w of verdict.warnings ?? []) out(`WARN: ${w}.`);
