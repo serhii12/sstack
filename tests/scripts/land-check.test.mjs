@@ -836,6 +836,9 @@ test("reviewEvidence with a state file: mergeTree drives the clean-merge rule", 
 test("applyRoundCap: at the cap a review that needs a round asks for a person", () => {
   const stale = { state: "stale", ranges: 3, changedAfter: ["a.mjs"] };
   assert.equal(applyRoundCap(stale, 3).state, "round-cap");
+  const twice = applyRoundCap({ state: "open-findings", ranges: 2, blocking: ["S2"] }, 2);
+  assert.match(REVIEW_STATES["round-cap"].what(twice), /Still open after 2 rounds: "S2"/);
+  assert.match(REVIEW_STATES["round-cap"].fix, /failed twice/);
   assert.equal(applyRoundCap({ state: "open-findings", ranges: 3 }, 3).state, "round-cap");
   assert.equal(applyRoundCap({ state: "fresh", ranges: 3 }, 3).state, "fresh", "a clean review at the cap passes");
   assert.equal(applyRoundCap({ state: "stale", ranges: 2 }, 3).state, "stale", "below the cap the gate asks for one more round");
@@ -846,9 +849,9 @@ test("applyRoundCap: at the cap a review that needs a round asks for a person", 
 });
 
 test("decide: the config maxReviewRounds sets the cap", () => {
-  const rv = { state: "stale", ranges: 3, reviewed: OLD, changedAfter: ["a.mjs"] };
-  assert.equal(decide(stateWith({}), { review: rv }).review.state, "round-cap");
-  assert.equal(decide(stateWith({ config: { maxReviewRounds: 5 } }), { review: rv }).review.state, "stale");
+  const rv = { state: "stale", ranges: 2, reviewed: OLD, changedAfter: ["a.mjs"] };
+  assert.equal(decide(stateWith({}), { review: rv }).review.state, "round-cap", "the default cap is 2");
+  assert.equal(decide(stateWith({ config: { maxReviewRounds: 3 } }), { review: rv }).review.state, "stale");
   assert.deepEqual(readConfig({ maxReviewRounds: 0 }).errors, ["maxReviewRounds is not a whole number from 1 to 10"]);
-  assert.equal(readConfig(null).config.maxReviewRounds, 3);
+  assert.equal(readConfig(null).config.maxReviewRounds, 2);
 });

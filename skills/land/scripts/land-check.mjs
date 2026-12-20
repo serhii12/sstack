@@ -27,7 +27,7 @@
 //   [19] no review thread is unresolved (outdated threads are ignored only if the config says so)
 //   [20] the ranges of the peer-review file make one chain with no gap, from the merge base of the head
 //        and the base of the pull request to the head commit, and no finding is open unless its severity
-//        is low. The file holds no more review rounds than `maxReviewRounds` of the config (default 3).
+//        is low. The file holds no more review rounds than `maxReviewRounds` of the config (default 2).
 //        At the cap, a review that needs one more round asks for a person
 //   [23] every hit of land-cheats.mjs in the lines that the pull request adds (a lint-disable comment, a
 //        skipped test, a snapshot change, a growing baseline file, a removed assertion) has an `Allowed:
@@ -373,7 +373,7 @@ export const REVIEW_STATES = {
   stale: { blocks: true, what: (rv) => `the review is stale: ${(rv.changedAfter ?? []).length} file(s) changed after the reviewed commit ${quoteName(rv.reviewed ?? "")}`, fix: REVIEW_AGAIN },
   partial: { blocks: true, what: (rv) => (rv.startsInPr ? `the first review range starts at a commit of the pull request (${quoteName(String(rv.startsInPr).slice(0, 12))}), so the commits before it have no review` : rv.startsBefore ? `the first review range starts at ${quoteName(String(rv.startsBefore).slice(0, 12))}, but the pull request diff starts at the merge base ${quoteName(String(rv.mergeBase).slice(0, 12))}, so a merge of the default branch has no review` : `the review range does not cover every commit of the pull request (${Number(rv.covered)} of ${Number(rv.prCommits)})`), fix: "load peer-review with the default branch as the base, and let it write a new review file in place of the old one. Then run this check again" },
   "open-findings": { blocks: true, what: (rv) => `the review has open findings that are not of severity low, or a high finding with won't fix: ${ids(rv.blocking)}`, fix: "take one round. Fix each true high or medium finding inside the ticket and set its status to fixed. Set a wrong or unrelated low or medium finding to won't fix: <reason>. Leave a high finding that you think is wrong open, and report it for a person" },
-  "round-cap": { blocks: true, what: (rv) => `the review used ${Number(rv.ranges)} of ${Number(rv.maxRounds)} rounds${rv.capped ? ` and is still ${quoteName(rv.capped)}` : ""}. Hitting the cap is not approval`, fix: "stop. Do not start another review round. Report the open findings and the head to a person. A person merges by hand, narrows the ticket, or sets a higher maxReviewRounds in .stack/risk.json on the default branch" },
+  "round-cap": { blocks: true, what: (rv) => `the review used ${Number(rv.ranges)} of ${Number(rv.maxRounds)} rounds${rv.capped ? ` and is still ${quoteName(rv.capped)}` : ""}${rv.blocking?.length ? `. Still open after ${Number(rv.ranges)} rounds: ${ids(rv.blocking)}` : ""}. Hitting the cap is not approval`, fix: 'stop. Do not fix again and do not start another review round. Report each open finding as "<id> failed twice: <title>. Decide or reassign." A person decides, gives the ticket to a fresh agent, narrows the ticket, or sets a higher maxReviewRounds in .stack/risk.json on the default branch' },
   unknown: { blocks: true, what: () => "the review state is not known", fix: REVIEW_AGAIN },
 };
 

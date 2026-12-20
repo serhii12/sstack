@@ -180,7 +180,7 @@ export function computeRisk(paths, config, { incomplete = false } = {}) {
 
 export const MERGE_METHODS = ["squash", "merge", "rebase"];
 /** The default cap of review rounds (the first review plus each follow-up) for one pull request. */
-export const DEFAULT_MAX_REVIEW_ROUNDS = 3;
+export const DEFAULT_MAX_REVIEW_ROUNDS = 2;
 const CONFIG_KEYS = new Set(["levels", "requiredChecks", "allowNoChecks", "mergeMethod", "ignoreOutdatedThreads", "notHuman", "ownerWord", "maxReviewRounds"]);
 
 const defaultConfig = () => ({

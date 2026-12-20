@@ -15,9 +15,11 @@
 //   where       the file in `Where:` is relative, stays inside `--root` and exists
 //   empty       a section with zero findings writes `No findings.`
 //   rounds      the file holds no more review rounds (the first review plus each `## Follow-up`) than
-//               `--max-rounds` (default 3, the default `maxReviewRounds` of the merge gate)
+//               `--max-rounds` (default 2, the default `maxReviewRounds` of the merge gate)
 //   follow-up-low  a `## Follow-up` block adds no finding of severity `low`. A low finding never
 //               starts a round. The reviewer puts it in the report, not in the file
+//   follow-up-new  a finding in a `## Follow-up` block has `Caused by: <sha>`: the fix commit that made
+//               the break. A follow-up checks only the open findings, and finds nothing else new
 //
 // Usage (from project root):
 //   node scripts/review-lint.mjs [--root <dir>] [--max-rounds <n>] <review.md>
@@ -29,14 +31,14 @@ import { fileURLToPath } from "node:url";
 
 const USAGE = "Usage: node scripts/review-lint.mjs [--root <dir>] [--max-rounds <n>] <review.md>";
 /** The default cap of review rounds. It matches the default `maxReviewRounds` of the merge gate. */
-export const DEFAULT_MAX_ROUNDS = 3;
+export const DEFAULT_MAX_ROUNDS = 2;
 export const MODES = ["parallel subagents", "same context (weaker)"];
 export const SEVERITIES = ["high", "medium", "low"];
 export const STATUSES = ["open", "fixed", "won't fix: <reason>"];
 
 const RANGE_RE = /^Range:\s+\S.*?\(merge base ([0-9a-f]{7,40})\)\s+to\s+([0-9a-f]{7,40})\s*$/i;
 const FINDING_HEAD = /^###\s+([SP])(\d+):\s*(\S.*)$/;
-const FIELD_RE = /^(Status|Severity|Where|Finding|Cite|Resolution):\s*(.*)$/;
+const FIELD_RE = /^(Status|Severity|Where|Finding|Cite|Resolution|Caused by):\s*(.*)$/;
 const WHERE_RE = /^`?([^`:\s]+)(?::(\d+(?:-\d+)?))?`?/;
 
 export class ReviewLintError extends Error {}
@@ -210,6 +212,10 @@ export function checkReview(text, rootDir = ".", { maxRounds = DEFAULT_MAX_ROUND
         const sevLine = sectionLines.find((x) => x.n > fHead.n && x.n < fEnd && /^Severity:/i.test(x.t.trim()));
         if (sevLine && /^Severity:\s*low\s*$/i.test(sevLine.t.trim())) {
           add(fHead.n, "follow-up-low", `follow-up finding \`${id}\` is of severity low`, "remove it from the file. A low finding never starts a round. Name it in the report under `Deferred lows:`.");
+        }
+        const caused = sectionLines.find((x) => x.n > fHead.n && x.n < fEnd && /^Caused by:/i.test(x.t.trim()));
+        if (!caused || !/^Caused by:\s*`?[0-9a-f]{7,40}`?(\s|$)/i.test(caused.t.trim())) {
+          add(fHead.n, "follow-up-new", `follow-up finding \`${id}\` has no \`Caused by: <sha>\` line`, "a follow-up checks only the open findings. Keep a new finding only when a fix commit made the break, and name that commit in `Caused by: <sha>`. Else remove it, and name it in the report.");
         }
       }
       if (seenIds.has(id)) {

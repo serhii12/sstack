@@ -119,29 +119,28 @@ test("checkReview: Allowed lines in the header do not raise a problem", () => {
 
 const followUp = (from, to, body = "No findings.") => ["## Follow-up", `Range: ${from} (merge base ${from}) to ${to}`, "", body, ""].join("\n");
 
-test("checkReview: rounds: three rounds pass, a fourth round fails", () => {
+test("checkReview: rounds: two rounds pass, a third round fails", () => {
   withTemp((root) => {
+    assert.deepEqual(checkReview(GOOD_REVIEW, root).problems, []);
+    assert.equal(checkReview(GOOD_REVIEW, root).rounds, 2);
     const three = GOOD_REVIEW + followUp("3333333", "4444444");
-    assert.deepEqual(checkReview(three, root).problems, []);
-    assert.equal(checkReview(three, root).rounds, 3);
-    const four = three + followUp("4444444", "5555555");
-    const r = checkReview(four, root);
+    const r = checkReview(three, root);
     assert.deepEqual(r.problems.map((p) => p.rule), ["rounds"]);
     assert.match(r.problems[0].fix, /not approval/);
-    assert.deepEqual(checkReview(four, root, { maxRounds: 4 }).problems, []);
+    assert.deepEqual(checkReview(three, root, { maxRounds: 3 }).problems, []);
   });
 });
 
-test("checkReview: follow-up-low: a follow-up adds no low finding", () => {
+test("checkReview: a follow-up adds no low finding, and a new finding names the fix commit", () => {
   withTemp((root) => {
-    const low = ["### S2: Name is long", "Status: open", "Severity: low", "Where: src/app.mjs:1", "Finding: Long name.", "Cite: AGENTS.md"].join("\n");
-    const r = checkReview(GOOD_REVIEW + followUp("3333333", "4444444", low), root);
-    assert.deepEqual(r.problems.map((p) => p.rule), ["follow-up-low"]);
-    const medium = low.replace("Severity: low", "Severity: medium");
-    assert.deepEqual(checkReview(GOOD_REVIEW + followUp("3333333", "4444444", medium), root).problems, []);
+    const f = (sev, caused) => ["### S2: Upload error is lost", "Status: open", `Severity: ${sev}`, "Where: src/app.mjs:1", "Finding: The fix drops the error.", "Cite: AGENTS.md", ...(caused ? [caused] : [])].join("\n");
+    const run = (body) => checkReview(GOOD_REVIEW.replace(/## Follow-up[\s\S]*$/, followUp("2222222", "3333333", body)), root).problems.map((p) => p.rule);
+    assert.deepEqual(run(f("low", "Caused by: 3333333")), ["follow-up-low"]);
+    assert.deepEqual(run(f("medium")), ["follow-up-new"]);
+    assert.deepEqual(run(f("medium", "Caused by: not-a-sha")), ["follow-up-new"]);
+    assert.deepEqual(run(f("high", "Caused by: 3333333")), []);
     // The first review can still hold low findings.
-    const first = GOOD_REVIEW.replace("Severity: medium", "Severity: low");
-    assert.deepEqual(checkReview(first, root).problems, []);
+    assert.deepEqual(checkReview(GOOD_REVIEW.replace("Severity: medium", "Severity: low"), root).problems, []);
   });
 });
 
