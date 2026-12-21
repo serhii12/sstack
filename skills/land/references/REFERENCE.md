@@ -140,7 +140,9 @@ This version does not support GitLab. Other hosts are not supported either.
 
 ## The quarantine file
 
-The file `docs/agents/flaky.md` lists the flaky tests. A missing file is clean. Write one entry for each test, as a table row or a list item. Separate the five fields with `|`, in this order:
+The folder `docs/agents/flaky/` holds the flaky tests, one markdown file for each test. Name the file after the test, for example `docs/agents/flaky/a.test.md`. When two branches each add a flaky test, they add two different files, so the merge has no conflict. The lint also reads the older single file `docs/agents/flaky.md`, if it exists. A missing folder and a missing file are clean.
+
+Write one entry in each file, as a table row or a list item. Separate the five fields with `|`, in this order:
 
 ```
 | Test | Added | Owner | Exit | Reason |
@@ -152,9 +154,9 @@ The file `docs/agents/flaky.md` lists the flaky tests. A missing file is clean. 
 - Added: the date of the entry, as `yyyy-mm-dd`.
 - Owner: the person who fixes the test or removes the entry.
 - Exit: a `yyyy-mm-dd` date, at most 30 days after the added date. After this date, the lint fails. Fix the test and remove the entry. Do not extend the date.
-- Reason: one line.
+- Reason: one line. A server error (an HTTP status from 500 to 599) is never a flake. The lint fails a reason that names one.
 
-Run `node scripts/flaky-lint.mjs [--file <path>] [--root <dir>] [--today <yyyy-mm-dd>]`. Exit 0 is clean, 1 means problems, 2 is a usage error. Each line reads `path:line  rule  message. Fix: ...`. The rules are `field`, `path`, `date`, `window`, `expired` and `duplicate`.
+Run `node scripts/flaky-lint.mjs [--dir <path>] [--file <path>] [--root <dir>] [--today <yyyy-mm-dd>]`. Exit 0 is clean, 1 means problems, 2 is a usage error. Each line reads `path:line  rule  message. Fix: ...`. The rules are `field`, `path`, `date`, `window`, `expired`, `duplicate`, `one-entry` and `server-error`.
 
 ## GitHub rules that a person must enable
 

@@ -5,7 +5,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { checkFlaky, dayNumber, main } from "../../skills/land/scripts/flaky-lint.mjs";
+import { checkFlaky, dayNumber, lint, main, namesServerError } from "../../skills/land/scripts/flaky-lint.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SCRIPT = join(HERE, "..", "..", "skills", "land", "scripts", "flaky-lint.mjs");
@@ -97,6 +97,72 @@ test("duplicate: a path twice fails", () => {
   const root = project();
   try {
     assert.deepEqual(rules(TABLE(GOOD, GOOD), root), ["duplicate"]);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("server-error: a reason that names a server error fails, a time in ms passes", () => {
+  const root = project();
+  try {
+    for (const reason of ["returns 500 on the second call", "502 bad gateway under load", "Internal Server Error from the API", "status: 503", "service unavailable"]) {
+      assert.deepEqual(rules(TABLE(`| tests/a.test.mjs | 2026-12-01 | @kim | 2026-12-20 | ${reason} |`), root), ["server-error"], reason);
+    }
+    for (const reason of ["times out after 500 ms", "waits 503 ms for the drawer", "slow disk", "renders 550 rows"]) {
+      assert.equal(namesServerError(reason), false, reason);
+    }
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("folder: one file for each test passes, and two branches add two different files", () => {
+  const root = project({
+    "tests/a.test.mjs": "x",
+    "tests/b.test.mjs": "x",
+    "docs/agents/flaky/a.md": `- tests/a.test.mjs | 2026-12-01 | @kim | 2026-12-20 | slow disk\n`,
+    "docs/agents/flaky/b.md": TABLE("| tests/b.test.mjs | 2026-12-02 | @lee | 2026-12-21 | port race |"),
+  });
+  try {
+    const r = lint(undefined, { root, today: TODAY });
+    assert.equal(r.files, 2);
+    assert.equal(r.entries, 2);
+    assert.deepEqual(r.problems, []);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("one-entry: a folder file with no entry or two entries fails", () => {
+  const two = TABLE(GOOD, "| tests/b.test.mjs | 2026-12-01 | @kim | 2026-12-20 | r |");
+  for (const text of [two, "# nothing here\n"]) {
+    const root = project({ "tests/a.test.mjs": "x", "tests/b.test.mjs": "x", "docs/agents/flaky/x.md": text });
+    try {
+      const r = lint(undefined, { root, today: TODAY });
+      assert.deepEqual(r.problems.map((p) => p.rule), ["one-entry"]);
+      assert.equal(r.problems[0].file, join("docs/agents/flaky", "x.md"));
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  }
+});
+
+test("duplicate: a test in the file and in the folder fails and names both places", () => {
+  const root = project({
+    "tests/a.test.mjs": "x",
+    "docs/agents/flaky.md": TABLE(GOOD),
+    "docs/agents/flaky/a.md": `- ${GOOD.slice(2, -2)}\n`,
+  });
+  try {
+    const r = lint(undefined, { root, today: TODAY });
+    assert.deepEqual(r.problems.map((p) => p.rule), ["duplicate"]);
+    assert.match(r.problems[0].message, /docs\/agents\/flaky\.md:3/);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("main: a folder entry past its exit date fails with the path of its file, and --dir picks the folder", () => {
+  const root = project({ "tests/a.test.mjs": "x", "q/a.md": TABLE(GOOD) });
+  try {
+    const out = [];
+    assert.equal(main(["--root", root, "--dir", "q", "--today", TODAY], (l) => out.push(l)), 0);
+    assert.match(out.at(-1), /quarantine \(1 file\(s\)\): 1 entry\(ies\), 0 problem\(s\)/);
+    assert.equal(main(["--root", root, "--dir", "q", "--today", "2027-02-01"], (l) => out.push(l)), 1);
+    assert.match(out.join("\n"), /q\/a\.md:3 {2}expired {2}/);
+    const quiet = () => {};
+    assert.equal(main(["--dir"], quiet, quiet), 2);
+    assert.equal(main(["--root", root, "--dir", "tests/a.test.mjs"], quiet, quiet), 2);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
