@@ -445,14 +445,31 @@ test("fence: a checkbox only inside a ~~~ block that holds ``` does not count", 
 
 // ---- repro, door, blast radius and GitHub bodies ----
 
-const bugLabels = "Labels: bug, ready-for-agent\n";
+const READY_LINES = "Demo: Open /login and see the form.\nLimits: None\n";
+const bugLabels = `Labels: bug, ready-for-agent\n${READY_LINES}`;
 
 test("repro: a bug that is ready-for-agent needs a Repro line (planted-bug proof)", () => {
   const bad = run({ [`${T}/01-login-form.md`]: ticket({ extra: bugLabels }) });
   assert.deepEqual(rules(bad, "repro").length, 1);
   assert.equal(rules(run({ [`${T}/01-login-form.md`]: ticket({ extra: bugLabels + "Repro:\n" }) }), "repro").length, 1);
   assert.deepEqual(run({ [`${T}/01-login-form.md`]: ticket({ extra: bugLabels + "Repro: `npm test -- login` fails with a 500.\n" }) }).problems, []);
-  assert.deepEqual(run({ [`${T}/01-login-form.md`]: ticket({ extra: "Labels: enhancement, ready-for-agent\n" }) }).problems, []);
+  assert.deepEqual(run({ [`${T}/01-login-form.md`]: ticket({ extra: `Labels: enhancement, ready-for-agent\n${READY_LINES}` }) }).problems, []);
+});
+
+test("demo and limits: a ticket that is ready-for-agent needs both lines with text", () => {
+  const of = (extra) => run({ [`${T}/01-login-form.md`]: ticket({ extra }) }).problems.map((p) => p.rule);
+  const ready = "Labels: ready-for-agent\n";
+  assert.deepEqual(of(ready), ["demo", "limits"]);
+  assert.deepEqual(of(`${ready}Demo:\nLimits:\n`), ["demo", "limits"]);
+  assert.deepEqual(of(`${ready}Demo: Open /login and see the form.\n`), ["limits"]);
+  assert.deepEqual(of(`${ready}Limits: The session cookie keeps its name.\n`), ["demo"]);
+  assert.deepEqual(of(`${ready}\`\`\`\nDemo: in a code block\nLimits: None\n\`\`\`\n`), ["demo", "limits"]);
+  assert.deepEqual(of(ready + READY_LINES), []);
+});
+
+test("demo and limits: a ticket with no ready-for-agent label needs neither line", () => {
+  assert.deepEqual(run({ [`${T}/01-login-form.md`]: ticket({ extra: "Labels: bug\n" }) }).problems, []);
+  assert.deepEqual(run().problems, []);
 });
 
 test("door and blast: bad values fail, good values and no lines pass", () => {
@@ -461,7 +478,7 @@ test("door and blast: bad values fail, good values and no lines pass", () => {
   assert.deepEqual(run({ [`${T}/01-login-form.md`]: ticket({ extra: "Door: one-way\nBlast radius: the session table\n" }) }).problems, []);
 });
 
-const GH_BODY = "Part of #3\nBlocked by: #4, #5\nEvidence level: behavior\nRepro: `npm test` fails.\nDoor: two-way\nBlast radius: login\n\n## What to build\n\nx\n\n## Acceptance checks\n\n- [ ] The form shows.\n";
+const GH_BODY = "Part of #3\nBlocked by: #4, #5\nEvidence level: behavior\nRepro: `npm test` fails.\nDoor: two-way\nBlast radius: login\nDemo: Open /login and see the form.\nLimits: None\n\n## What to build\n\nx\n\n## Acceptance checks\n\n- [ ] The form shows.\n";
 
 test("issue body: a clean body passes and each planted bug fails", () => {
   assert.deepEqual(checkIssueBody(GH_BODY, ["bug", "ready-for-agent"]), []);
@@ -472,6 +489,9 @@ test("issue body: a clean body passes and each planted bug fails", () => {
   assert.deepEqual(r(GH_BODY.replace("#4, #5", "01-a.md")), ["blocked-by"]);
   assert.deepEqual(r(GH_BODY.replace("two-way", "both")), ["door"]);
   assert.deepEqual(checkIssueBody(GH_BODY.replace("#4, #5", "None (can start immediately)")), []);
+  assert.deepEqual(r(GH_BODY.replace(/Demo:.*\n/, ""), ["ready-for-agent"]), ["demo"]);
+  assert.deepEqual(r(GH_BODY.replace("Limits: None", "Limits:"), ["ready-for-agent"]), ["limits"]);
+  assert.deepEqual(r(GH_BODY.replace(/Demo:.*\n/, "").replace(/Limits:.*\n/, "")), []);
 });
 
 test("issue body: gh JSON and plain Markdown parse, and the CLI reads stdin", () => {

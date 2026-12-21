@@ -43,6 +43,12 @@ The implementation decisions that the user agreed. These are modules to build or
 
 - <decision>
 
+### Limits
+
+What the work must not change, and each limit that the user gave. A limit can be an interface or a behavior that must stay as it is. A limit can also be a bound on performance, security or compatibility. Write no source file paths.
+
+- <limit> (or "None")
+
 ## Testing Decisions
 
 The test boundaries that the user accepted in step 10 of SKILL.md. A test boundary is a public interface where a test can watch the behavior without reaching inside. Prefer a boundary that already exists. Prefer the highest boundary that works. Use as few boundaries as possible. One is ideal. A good test checks what a user can observe. A good test never checks how the code works inside.
@@ -75,6 +81,7 @@ Prior art: <existing tests in the code that look like these, or "None found">
 
 - Every line comes from the plan. Each statement traces to something the user said or confirmed, or to a file you read. A statement that the user never made is a defect. Matt Pocock's docs put it this way: "You remember making every decision in it. It invented nothing to fill a section."
 - Write short user stories. A story says who wants what and why. Write one story for each kind of user and each main goal in the plan. If the user gave no reason, leave out "so that". Do not pad the list. Matt's `to-spec` asked for an "extremely extensive" list, and users report that it adds stories nobody asked for. For a refactor or a change to an interface, skip the stories. Write "None" and use the decisions instead.
+- Write each limit as the user gave it. Name the interface, the behavior or the number. If the user gave no limit, write "None". A limit that the user never stated is a defect.
 - Write each behavior as a numbered "When ..." line. Write one line for each behavior the user will see, including the edge cases that were discussed. A story says who and why. A behavior line says exactly what happens. Do not put the same fact in both.
 - Write no source file paths and no code. They become wrong when the code changes. One exception: a prototype can produce a snippet that states a decision more exactly than prose. Examples are a state machine, a reducer, a schema or a type shape. Put the snippet inside its decision and say that it came from a prototype. Keep only the parts that carry the decision.
 - Link what you used. List each glossary term and each decision record that the spec relies on. In a local spec at `.scratch/<feature>/spec.md`, use relative links such as `../../GLOSSARY.md` and `../../docs/adr/0003-title.md`. In a GitHub or GitLab issue, write the repo path in a code span. Relative links do not resolve in an issue body.

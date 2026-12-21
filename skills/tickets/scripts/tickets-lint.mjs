@@ -18,6 +18,9 @@
 //   repro       a ticket with the `bug` and `ready-for-agent` labels has a `Repro:` line with text
 //   door        a `Door:` line, when present, says `one-way` or `two-way`
 //   blast       a `Blast radius:` line, when present, has text
+//   demo        a ticket with the `ready-for-agent` label has a `Demo:` line with text
+//   limits      a ticket with the `ready-for-agent` label has a `Limits:` line with text
+//               (`None` counts)
 //   cap         only with `--max <n>`: no tickets folder holds more than n ticket files
 //               (one spec, one folder). With no `--max` there is no cap.
 //
@@ -27,6 +30,7 @@
 //   gh issue view <n> --json body,labels | node scripts/tickets-lint.mjs --stdin
 // The two issue forms check one GitHub or GitLab ticket body: the acceptance checks, the
 // `Blocked by:` line (`None (can start immediately)` or `#<n>` entries) and the rules above.
+// The `demo` and `limits` rules read the `ready-for-agent` label, as the `repro` rule does.
 // Plain Markdown on stdin works too. Labels then come from a `Labels:` line, if any.
 // In the stack repo it is skills/tickets/scripts/tickets-lint.mjs.
 // Exit 0 clean, 1 problems found, 2 usage or read error.
@@ -46,6 +50,8 @@ const field = (name) => new RegExp(`^\\s*(?:[-*]\\s+)?(?:\\*\\*)?${name}:(?:\\*\
 const REPRO = field("Repro");
 const DOOR = field("Door");
 const BLAST = field("Blast radius");
+const DEMO = field("Demo");
+const LIMITS = field("Limits");
 const LABELS_LINE = field("Labels");
 export const DOORS = ["one-way", "two-way"];
 
@@ -174,7 +180,7 @@ function labelsOf(lines, extra = []) {
   return [...raw.split(","), ...extra].map((x) => x.replace(/`/g, "").trim().toLowerCase()).filter(Boolean);
 }
 
-/** The rules for the repro, door and blast radius lines. */
+/** The rules for the repro, door, blast radius, demo and limits lines. */
 function checkFields(lines, labels, add) {
   const prose = lines.filter((l) => !l.fence);
   const of = (re) => prose.filter((l) => re.test(l.t));
@@ -190,6 +196,16 @@ function checkFields(lines, labels, add) {
   }
   for (const l of of(BLAST)) {
     if (l.t.match(BLAST)[1] === "") add(l.n, "blast", "the `Blast radius:` line is empty", "write what breaks if this ticket is wrong, in a short phrase.");
+  }
+  if (labels.includes("ready-for-agent")) {
+    const d = of(DEMO)[0];
+    if (!d || d.t.match(DEMO)[1] === "") {
+      add(d?.n ?? 1, "demo", "the ticket is `ready-for-agent`, and has no `Demo:` line with text", "add `Demo: <what a person does and what they see when the ticket is done>`. If you can name only a layer, the ticket is a horizontal slice. Cut it again.");
+    }
+    const m = of(LIMITS)[0];
+    if (!m || m.t.match(LIMITS)[1] === "") {
+      add(m?.n ?? 1, "limits", "the ticket is `ready-for-agent`, and has no `Limits:` line with text", "add `Limits: <what the work must not change, and each limit that the spec gives>`, or `Limits: None`.");
+    }
   }
 }
 
