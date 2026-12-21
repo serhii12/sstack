@@ -29,6 +29,10 @@ Account owners who read the monthly report.
 
 - The export uses the same query as the report page.
 
+### Limits
+
+- The report page must not change.
+
 ## Testing Decisions
 
 Not agreed. See Open questions.

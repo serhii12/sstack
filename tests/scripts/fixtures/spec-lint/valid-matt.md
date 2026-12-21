@@ -32,6 +32,10 @@ Account owners who read the monthly report.
 
 - The export uses the same query as the report page.
 
+### Limits
+
+- The report page must not change.
+
 ## Testing Decisions
 
 - HTTP endpoint `/report.csv`: a test checks the body and the headers. existing

@@ -49,6 +49,7 @@ If the subject is a feature or a change that will get a spec, the frontier must 
 - The problem, who it is for, and what is in and out of scope.
 - What the user will see, with the edge cases.
 - Where tests will observe the behavior.
+- What must not change, and each limit on performance, security or compatibility. "None" is a valid answer.
 
 Ask only for the essentials that are still open. Find what the code can answer, such as existing interfaces and tests. Then recommend an answer from what you found. If the test question needs a design answer of this round, ask it in the next round. A change that fits in one session, a pure decision and a naming question need no spec. Skip this list for those. Their open decisions stay on the frontier.
 No fence yet

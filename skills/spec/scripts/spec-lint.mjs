@@ -50,6 +50,7 @@ const SECTIONS = [
   { level: 3, name: "User-visible behavior", essential: "User-visible behavior" },
   { level: 2, name: "User Stories" },
   { level: 2, name: "Implementation Decisions" },
+  { level: 3, name: "Limits" },
   { level: 2, name: "Testing Decisions", essential: "Test boundaries" },
   { level: 2, name: "Out of Scope", essential: "Out of scope" },
   { level: 2, name: "Further Notes", bodyless: true },

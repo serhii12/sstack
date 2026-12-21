@@ -418,7 +418,7 @@ test("form: a spec with the headings of Matt's template has no problems", () => 
 test("form: every section of Matt's template is checked", () => {
   const names = [
     "## Problem Statement", "## Solution", "### Who it is for", "### In scope", "### User-visible behavior",
-    "## User Stories", "## Implementation Decisions", "## Testing Decisions", "## Out of Scope", "## Further Notes",
+    "## User Stories", "## Implementation Decisions", "### Limits", "## Testing Decisions", "## Out of Scope", "## Further Notes",
     "### Assumed without asking", "### Open questions", "### Glossary terms and decision records",
   ];
   for (const n of names) {
@@ -428,6 +428,14 @@ test("form: every section of Matt's template is checked", () => {
     assert.equal(h.length, 1, `${n}: ${JSON.stringify(h)}`);
     assert.ok(h[0].message.includes(`\`${n}\``), `${n}: ${h[0].message}`);
   }
+});
+
+test("form: `### Limits` must have text and sit under `## Implementation Decisions`", () => {
+  const rules = (t) => checkSpec(t).map((p) => p.rule);
+  assert.deepEqual(rules(matt().replace("### Limits\n\n- The report page must not change.\n", "### Limits\n")), ["empty-section"]);
+  assert.deepEqual(rules(matt().replace("- The report page must not change.", "None")), []);
+  const moved = matt().replace("### Limits\n\n- The report page must not change.\n\n", "").replace("## Out of Scope\n", "## Out of Scope\n\n### Limits\n\n- The report page must not change.\n");
+  assert.ok(rules(moved).includes("section-parent"), JSON.stringify(rules(moved)));
 });
 
 test("form: a spec with no section names the headings of Matt's template", () => {
